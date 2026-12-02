@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, Upload, Loader2, Trash2, Play, Square, CheckCircle2, AlertCircle, GraduationCap, RotateCcw } from 'lucide-react';
+import { X, Upload, Loader2, Trash2, Play, Square, CheckCircle2, AlertCircle, GraduationCap, RotateCcw, ListMusic } from 'lucide-react';
 
 /** Status of an ACE voice (polled). */
 export function useAceVoice(voice = 'arijit', active = true, everyMs = 20000) {
@@ -31,6 +31,8 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
   const [uploading, setUploading] = useState(false);
   const [preset, setPreset] = useState('standard');
   const [error, setError] = useState('');
+  const [playlist, setPlaylist] = useState('');
+  const [limit, setLimit] = useState(40);
 
   useEffect(() => { if (open) setError(''); }, [open]);
   if (!open) return null;
@@ -59,6 +61,10 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
   const remove = (name) => call(`/api/ace_voices/${voice}/songs/${encodeURIComponent(name)}`, { method: 'DELETE' });
   const train = (restart = false) => call(`/api/ace_voices/${voice}/train`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preset, restart }),
+  }).then(load);
+  const importPlaylist = () => call(`/api/ace_voices/${voice}/import`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: playlist.trim(), limit, train: true, preset }),
   }).then(load);
   const stop = () => call(`/api/ace_voices/${voice}/stop`, { method: 'POST' }).then(load);
   const useCheckpoint = () => call(`/api/ace_voices/${voice}/use_checkpoint`, { method: 'POST' }).then(load);
@@ -97,6 +103,9 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
               <span className="font-mono text-[#e5a958]">{st.progress || 0}%</span>
             </div>
             <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#e5a958] transition-all" style={{ width: `${Math.max(2, st.progress || 0)}%` }} /></div>
+            {st.state === 'downloading' && st.download_total > 0 && (
+              <div className="text-[11px] text-white/55">Downloaded {st.downloaded || 0} of {st.download_total} songs{st.download_errors?.length ? ` · ${st.download_errors.length} failed` : ''}. Training starts by itself afterwards.</div>
+            )}
             <p className="text-[11px] text-white/40">Takes a few hours. You can close this window; keep Colab running. Progress is saved every 5 epochs.</p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={stop}><Square /> Stop</button>
           </div>
@@ -111,6 +120,32 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
               </div>
             )}
           </div>
+        )}
+
+        {/* songs from a YouTube playlist */}
+        {!running && (
+          <div className="rounded-xl border border-[#e5a958]/25 bg-[#e5a958]/[0.04] p-3 space-y-2">
+            <div className="text-xs text-white/75 flex items-center gap-2"><ListMusic className="w-4 h-4 text-[#e5a958]" /> From a YouTube playlist of his songs</div>
+            <div className="flex gap-2">
+              <input value={playlist} onChange={(e) => setPlaylist(e.target.value)} placeholder="https://youtube.com/playlist?list=..."
+                className="flex-1 min-w-0 rounded-lg bg-black/30 border border-white/10 px-3 py-2 text-xs font-mono outline-none focus:border-[#e5a958]/60" />
+              <select value={limit} onChange={(e) => setLimit(parseInt(e.target.value, 10))}
+                className="rounded-lg bg-black/30 border border-white/10 px-2 text-xs outline-none" title="How many songs to take">
+                {[20, 30, 40, 50].map((n) => <option key={n} value={n}>{n} songs</option>)}
+              </select>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm w-full" disabled={!playlist.includes('list=')} onClick={importPlaylist}>
+              <GraduationCap /> Download {limit} songs &amp; train
+            </button>
+            <p className="text-[11px] text-white/40">Skips slowed, lofi, live, mashup, jukebox and very long videos. Downloads go through your
+              computer's download helper when it's running (Colab is often blocked by YouTube).</p>
+          </div>
+        )}
+        {st.playlist_skipped?.length > 0 && !running && (
+          <div className="text-[11px] text-white/45">Left out from the playlist: {st.playlist_skipped.filter((x) => x.why !== 'already added').slice(0, 6).map((x) => `${x.song} (${x.why})`).join('; ')}</div>
+        )}
+        {st.download_errors?.length > 0 && !running && (
+          <div className="text-[11px] text-amber-200/80">Could not download: {st.download_errors.slice(0, 5).map((x) => x.song).join('; ')}{st.download_errors.length > 5 ? ` and ${st.download_errors.length - 5} more` : ''}</div>
         )}
 
         {/* songs */}

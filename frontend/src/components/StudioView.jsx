@@ -231,7 +231,7 @@ export default function StudioView({
   // Chosen neural engine for conversion: 'rvc' | 'seedvc'
   const [selectedEngine, setSelectedEngine] = useState('rvc');
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
-  const [aceVoice, , reloadAceVoice] = useAceVoice('arijit', true, 20000);
+  const [aceVoice, , reloadAceVoice] = useAceVoice('arijit', true, 8000);
   const [showAceTrainer, setShowAceTrainer] = useState(false);
   const [aceStrength, setAceStrength] = useState(0.7);
   const [aceLyrics, setAceLyrics] = useState('');
@@ -2255,7 +2255,7 @@ export default function StudioView({
                               setSelectedModel('arijit_singh');
                               setSelectedEngine('ace');
                             }}
-                            className="option-card col-span-2"
+                            className="option-card col-span-2 relative"
                             data-active={selectedEngine === 'ace'}
                             style={{ '--accent': '#f472b6' }}
                             title={aceVoice?.ready ? 'ACE-Step sings a new version of your song in Arijit\'s trained voice, no conversion' : 'Train Arijit\'s voice for ACE first'}
@@ -2267,10 +2267,15 @@ export default function StudioView({
                               <span className="block text-sm font-semibold">ACE · Arijit</span>
                               <span className="block text-[11px] text-white/45 truncate">
                                 {aceVoice?.ready ? 'New version in his voice · studio quality'
-                                  : aceVoice?.running ? `Training the voice… ${aceVoice.progress || 0}%` : 'Train his voice first (one time)'}
+                                  : aceVoice?.running ? `${aceVoice.message || 'Training the voice…'} (${aceVoice.progress || 0}%)` : 'Train his voice first (one time)'}
                               </span>
                             </span>
                             {!aceVoice?.ready && <GraduationCap className="w-4 h-4 text-white/40 shrink-0" />}
+                            {aceVoice?.running && (
+                              <span className="absolute left-3 right-3 bottom-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
+                                <span className="block h-full bg-[#f472b6] transition-all" style={{ width: `${Math.max(2, aceVoice.progress || 0)}%` }} />
+                              </span>
+                            )}
                           </button>
                         </div>
                         {selectedEngine === 'ace' ? (

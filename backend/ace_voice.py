@@ -157,7 +157,7 @@ def _checkpoints(voice: str) -> List[tuple]:
 def status(voice: str) -> dict:
     st = read_status(voice)
     running = _TRAINING["voice"] == voice
-    if st.get("state") in ("preparing", "training") and not running:
+    if st.get("state") in ("preparing", "training", "downloading") and not running:
         st["state"] = "interrupted"  # e.g. Colab restarted mid-training
         st["message"] = "Training was interrupted. Continue to pick up from the last checkpoint."
     ck = _checkpoints(voice)
@@ -169,6 +169,9 @@ def status(voice: str) -> dict:
         "pieces": st.get("pieces"), "skipped": st.get("skipped") or [],
         "songs": list_songs(voice), "checkpoints": [e for e, _ in ck],
         "trained_at": st.get("trained_at"), "running": running,
+        "download_total": st.get("download_total"), "downloaded": st.get("downloaded"),
+        "download_errors": st.get("download_errors") or [],
+        "playlist_skipped": st.get("playlist_skipped") or [],
     }
 
 
@@ -186,6 +189,155 @@ def _song_meta(path: str) -> dict:
         return {"bpm": float(melody.detect_tempo(y, sr)), "key": melody.key_name(tonic, mode) if conf > 0.3 else ""}
     except Exception:
         return {}
+
+
+# ---------------------------------------------------------------------------
+# songs from a YouTube playlist
+# ---------------------------------------------------------------------------
+
+SKIP_WORDS = ("slowed", "reverb", "lofi", "lo-fi", "mashup", "jukebox", "nonstop", "non-stop", "live", "concert",
+              "8d", "remix", "karaoke", "instrumental", "cover", "reprise", "dj ", "sped up", "teaser", "trailer",
+              "reaction", "status", "ringtone", "shorts")
+
+
+def _playlist_entries(url: str) -> List[dict]:
+    """Videos of a YouTube playlist (title, url, duration), without downloading anything."""
+    import yt_dlp
+    import audio_processor
+    opts = audio_processor._get_yt_dlp_opts()
+    opts.update({"extract_flat": "in_playlist", "noplaylist": False, "skip_download": True, "quiet": True})
+    opts.pop("postprocessors", None)
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+    out = []
+    for e in (info or {}).get("entries") or []:
+        if not e or not e.get("id"):
+            continue
+        out.append({"title": e.get("title") or e["id"], "duration": e.get("duration") or 0,
+                    "url": f"https://www.youtube.com/watch?v={e['id']}"})
+    return out
+
+
+def _usable(entry: dict) -> Optional[str]:
+    """Why a playlist video is not a clean solo studio song, or None if it looks fine."""
+    t = (entry.get("title") or "").lower()
+    word = next((w for w in SKIP_WORDS if w in t), None)
+    if word:
+        return f"looks like a '{word.strip()}' version"
+    d = entry.get("duration") or 0
+    if d and d > 600:
+        return "longer than 10 minutes (a jukebox?)"
+    if d and d < 60:
+        return "shorter than a minute"
+    return None
+
+
+def _download_one(entry: dict, work: str) -> str:
+    """Audio of one video as a file: through the user's download helper when it is running
+    (YouTube blocks cloud servers), else on the server."""
+    import helper_bridge
+    os.makedirs(work, exist_ok=True)
+    if helper_bridge.BRIDGE.is_online():
+        got = helper_bridge.BRIDGE.request({"kind": "url", "url": entry["url"]}, work, timeout=600)
+        return got["path"]
+    import yt_dlp
+    import audio_processor
+    opts = audio_processor._get_yt_dlp_opts(os.path.join(work, "dl.%(ext)s"))
+    opts.pop("postprocessors", None)
+    opts.pop("postprocessor_args", None)
+    opts["format"] = "bestaudio/best"
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        ydl.extract_info(entry["url"], download=True)
+    files = [os.path.join(work, f) for f in os.listdir(work) if f.startswith("dl.") and not f.endswith(".part")]
+    if not files:
+        raise RuntimeError("nothing was downloaded")
+    return max(files, key=os.path.getsize)
+
+
+def start_import(voice: str, url: str, limit: int = 40, then_train: bool = True, epochs: int = 100) -> dict:
+    """Download up to `limit` songs from a YouTube playlist into this voice, then (optionally) train."""
+    import full_song
+    with _LOCK:
+        if _TRAINING["voice"]:
+            raise RuntimeError("This voice is already downloading or training.")
+        _TRAINING.update(voice=voice, proc=None, stop=False)
+    _set(voice, state="downloading", progress=0, message="Reading the playlist...", epochs=int(epochs),
+         started_at=time.time(), download_errors=[])
+    threading.Thread(target=_import, args=(voice, url, int(limit), then_train, int(epochs), full_song),
+                     daemon=True).start()
+    return status(voice)
+
+
+def _import(voice: str, url: str, limit: int, then_train: bool, epochs: int, full_song):
+    import helper_bridge
+    import song_source
+    vdir = voice_dir(voice)
+    errors = []
+    try:
+        entries = _playlist_entries(url)
+        if not entries:
+            raise RuntimeError("No videos found in that playlist (is it public?).")
+        have = {os.path.splitext(s["name"])[0].lower() for s in list_songs(voice)}
+        picked, skipped = [], []
+        for e in entries:
+            why = _usable(e)
+            name = _safe_name(e["title"] + ".mp3")
+            if why:
+                skipped.append({"song": e["title"], "why": why})
+            elif os.path.splitext(name)[0].lower() in have:
+                skipped.append({"song": e["title"], "why": "already added"})
+            else:
+                picked.append(e)
+            if len(picked) >= limit:
+                break
+        via = "your computer (download helper)" if helper_bridge.BRIDGE.is_online() else "the server"
+        _set(voice, message=f"Downloading {len(picked)} songs through {via}...", download_total=len(picked),
+             downloaded=0, playlist_skipped=skipped)
+        got = 0
+        for i, e in enumerate(picked):
+            if _TRAINING["stop"]:
+                raise InterruptedError()
+            _set(voice, progress=int(100 * i / max(1, len(picked))),
+                 message=f"Downloading song {i + 1} of {len(picked)}: {e['title'][:50]}")
+            work = os.path.join(vdir, "_incoming", f"dl_{i}")
+            try:
+                src = _download_one(e, work)
+                mp3 = os.path.join(vdir, "_incoming", f"song_{i}.mp3")
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-ac", "2", "-ar", "44100",
+                                "-b:a", "256k", mp3], capture_output=True, check=True)
+                add_song(voice, mp3, e["title"] + ".mp3")
+                got += 1
+                _set(voice, downloaded=got)
+            except Exception as ex:
+                msg = str(ex)
+                errors.append({"song": e["title"], "why": msg[:160]})
+                _set(voice, download_errors=errors)
+                if song_source.is_bot_block(msg) and not helper_bridge.BRIDGE.is_online():
+                    raise RuntimeError("YouTube blocked this server's downloads. Start the download helper on your "
+                                       "computer (under the link box: 'Download through your computer'), then "
+                                       f"press Download & train again. {got} songs were saved so far.")
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+        total = len(list_songs(voice))
+        if not then_train:
+            _set(voice, state="new" if not lora_path(voice) else "ready", progress=100,
+                 message=f"Downloaded {got} songs ({len(errors)} failed). You now have {total} songs.")
+            return
+        if total < 5:
+            raise RuntimeError(f"Only {total} songs could be downloaded; at least 5 are needed to train.")
+        _set(voice, message=f"Downloaded {got} songs. Starting training...")
+    except InterruptedError:
+        _set(voice, state="stopped", message="Download stopped. The songs downloaded so far are kept.")
+        _TRAINING.update(voice=None, proc=None, stop=False)
+        return
+    except Exception as e:
+        logger.error(f"Playlist import failed: {e}", exc_info=True)
+        _set(voice, state="error", message=str(e)[:600])
+        _TRAINING.update(voice=None, proc=None, stop=False)
+        return
+    # continue straight into training (this thread keeps the voice marked busy)
+    _set(voice, state="preparing", progress=0)
+    _train(voice, epochs, False, full_song)
 
 
 def start_training(voice: str, epochs: int = 100, restart: bool = False) -> dict:

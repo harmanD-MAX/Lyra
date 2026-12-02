@@ -1860,6 +1860,23 @@ async def ace_voice_train(voice: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
+@app.post("/api/ace_voices/{voice}/import")
+async def ace_voice_import(voice: str, request: Request):
+    """Body: {url: YouTube playlist link, limit?: 40, train?: true, preset?: quick|standard|best}."""
+    _require_user(request)
+    _ace_voice_or_404(voice)
+    body = await request.json()
+    url = str(body.get("url") or "").strip()
+    if not re.match(r"^https?://(www\.|m\.|music\.)?(youtube\.com|youtu\.be)/", url) or "list=" not in url:
+        raise HTTPException(status_code=400, detail="Paste a YouTube playlist link (it contains 'list=').")
+    epochs = ace_voice.EPOCH_PRESETS.get(body.get("preset") or "standard", 100)
+    try:
+        return ace_voice.start_import(voice, url, limit=max(5, min(60, int(body.get("limit") or 40))),
+                                      then_train=bool(body.get("train", True)), epochs=epochs)
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 @app.post("/api/ace_voices/{voice}/stop")
 async def ace_voice_stop(voice: str, request: Request):
     _require_user(request)
