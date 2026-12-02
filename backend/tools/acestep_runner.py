@@ -32,6 +32,33 @@ def progress(pct, msg):
     print(f"LYRA_PROGRESS {int(pct)} {msg}", flush=True)
 
 
+def _avoid_float16_overflow():
+    """
+    On GPUs older than Ampere (T4, P100, V100) ACE-Step picks float16, which overflows into NaN
+    ("Generation produced NaN or Inf latents"), most of all with a trained voice LoRA. Voice
+    training on those GPUs runs in bfloat16 and works, so generation uses bfloat16 too: ACE-Step
+    is told the GPU supports it wherever it asks. LYRA_ACE_DTYPE=float16 keeps ACE-Step's choice.
+    """
+    import torch
+    if os.environ.get("LYRA_ACE_DTYPE", "bfloat16") != "bfloat16" or not torch.cuda.is_available():
+        return
+    if torch.cuda.get_device_capability(0)[0] >= 8:
+        return  # Ampere or newer already uses bfloat16
+    yes = lambda *a, **k: True
+    import importlib
+    for name in ("acestep.gpu_config", "acestep.core.generation.handler.memory_utils",
+                 "acestep.core.generation.handler.init_service_orchestrator",
+                 "acestep.core.generation.handler.init_service_loader"):
+        try:
+            importlib.import_module(name)
+        except Exception:
+            pass
+    for name, mod in list(sys.modules.items()):
+        if name.startswith("acestep") and hasattr(mod, "cuda_supports_bfloat16"):
+            setattr(mod, "cuda_supports_bfloat16", yes)
+    progress(34, "Older GPU: using bfloat16 so the song does not overflow...")
+
+
 def read_lyrics(vocal_path, language):
     """Lyrics from the song's own vocal (Whisper large-v3), split into sections at long pauses."""
     import whisper
@@ -86,6 +113,7 @@ def main():
         from acestep.handler import AceStepHandler
         from acestep.llm_inference import LLMHandler
         from acestep.inference import GenerationParams, GenerationConfig, generate_music
+        _avoid_float16_overflow()
 
         model = req.get("model") or "acestep-v15-turbo"
         dit = AceStepHandler()
