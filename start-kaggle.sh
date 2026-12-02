@@ -11,7 +11,7 @@ echo "Preparing Lyra Studio on Kaggle..."
 # models) and the big, rebuildable voice-training files live in /tmp instead; songs, saved
 # lyrics and finished voices stay in /kaggle/working.
 export LYRA_ACESTEP_DIR="${LYRA_ACESTEP_DIR:-/tmp/lyra-ace/ACE-Step-1.5}"
-export LYRA_ACE_WORK_DIR="${LYRA_ACE_WORK_DIR:-/tmp/lyra-ace/work}"
+export LYRA_ACE_WORK_DIR="${LYRA_ACE_WORK_DIR:-/tmp/lyra-ace/work}"   # older layout; files there are moved into ACE-Step/lyra_work
 mkdir -p "$(dirname "$LYRA_ACESTEP_DIR")" "$LYRA_ACE_WORK_DIR"
 OLD_ACE="$ROOT_DIR/backend/third_party/ACE-Step-1.5"
 if [ -d "$OLD_ACE" ] && [ ! -e "$LYRA_ACESTEP_DIR" ]; then

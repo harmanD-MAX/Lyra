@@ -60,12 +60,28 @@ def voice_dir(voice: str) -> str:
 
 def work_dir(voice: str) -> str:
     """
-    Big, rebuildable training files (song pieces, converted tensors, checkpoints). On Kaggle
-    they go outside /kaggle/working (LYRA_ACE_WORK_DIR), which only holds about 20 GB; songs,
-    saved lyrics and the finished voice stay in voice_dir.
+    Big, rebuildable training files (song pieces, converted tensors, checkpoints). They must sit
+    inside ACE-Step's own folder: its trainer refuses paths outside the folder it runs in
+    ("Path escapes safe root"). On Kaggle that folder is in /tmp, away from the 20 GB
+    /kaggle/working limit. Songs, saved lyrics and the finished voice stay in voice_dir.
+    Files from older layouts are moved here, so nothing is converted twice.
     """
-    base = os.environ.get("LYRA_ACE_WORK_DIR")
-    d = os.path.join(base, voice) if base else voice_dir(voice)
+    import full_song
+    d = os.path.join(full_song.ACESTEP_DIR, "lyra_work", voice)
+    if not os.path.isdir(os.path.join(d, "tensors")):
+        olds = [os.path.join(_root(), voice)]
+        if os.environ.get("LYRA_ACE_WORK_DIR"):
+            olds.insert(0, os.path.join(os.environ["LYRA_ACE_WORK_DIR"], voice))
+        for old in olds:
+            if os.path.abspath(old) == os.path.abspath(d):
+                continue
+            parts = [x for x in ("dataset", "tensors", "train") if os.path.isdir(os.path.join(old, x))]
+            if parts:
+                os.makedirs(d, exist_ok=True)
+                for x in parts:
+                    if not os.path.exists(os.path.join(d, x)):
+                        shutil.move(os.path.join(old, x), os.path.join(d, x))
+                break
     os.makedirs(d, exist_ok=True)
     return d
 
