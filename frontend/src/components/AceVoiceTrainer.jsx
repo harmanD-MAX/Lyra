@@ -33,6 +33,7 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
   const [error, setError] = useState('');
   const [playlist, setPlaylist] = useState('');
   const [limit, setLimit] = useState(40);
+  const [showLog, setShowLog] = useState(false);
 
   useEffect(() => { if (open) setError(''); }, [open]);
   if (!open) return null;
@@ -111,12 +112,28 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
               <div className="text-[11px] text-white/55">Downloaded {st.downloaded || 0} of {st.download_total} songs{st.download_errors?.length ? ` · ${st.download_errors.length} failed` : ''}. Training starts by itself afterwards.</div>
             )}
             <p className="text-[11px] text-white/40">Takes a few hours. You can close this window; keep Colab running. Progress is saved every 5 epochs.</p>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={stop}><Square /> Stop</button>
+            <div className="flex items-center gap-3">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={stop}><Square /> Stop</button>
+              {st.log_tail?.length > 0 && (
+                <button type="button" className="text-[11px] text-white/45 hover:text-white underline" onClick={() => setShowLog((v) => !v)}>
+                  {showLog ? 'Hide details' : 'Show details'}
+                </button>
+              )}
+            </div>
+            {showLog && st.log_tail?.length > 0 && (
+              <pre className="max-h-48 overflow-auto rounded-lg bg-black/40 border border-white/10 p-2 text-[10px] leading-snug text-white/60 whitespace-pre-wrap select-text">{st.log_tail.join('\n')}</pre>
+            )}
           </div>
         )}
         {!running && ['interrupted', 'stopped', 'error'].includes(st.state) && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100 space-y-2">
             <div className="flex gap-2"><AlertCircle className="w-4 h-4 text-amber-300 shrink-0" /> <span className="break-words">{st.message}</span></div>
+            {st.log_tail?.length > 0 && (
+              <details className="text-[10px] text-white/50">
+                <summary className="cursor-pointer">Show details</summary>
+                <pre className="mt-1 max-h-48 overflow-auto rounded-lg bg-black/40 border border-white/10 p-2 leading-snug whitespace-pre-wrap select-text">{st.log_tail.join('\n')}</pre>
+              </details>
+            )}
             {canResume && (
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => train(false)}><Play /> Continue training (from epoch {st.checkpoints[st.checkpoints.length - 1]})</button>

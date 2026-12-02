@@ -155,6 +155,19 @@ def _checkpoints(voice: str) -> List[tuple]:
     return sorted(out)
 
 
+def _log_tail(voice: str, lines: int = 14) -> List[str]:
+    """Last lines of the most recently written process log (what is happening right now)."""
+    d = os.path.join(voice_dir(voice), "logs")
+    try:
+        logs = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".log")]
+        latest = max(logs, key=os.path.getmtime)
+        with open(latest, errors="ignore") as f:
+            out = [re.sub(r"\x1b\[[0-9;]*m|\[\d*m", "", ln.rstrip()) for ln in f.readlines()[-lines:]]
+        return [ln[:220] for ln in out if ln.strip()]
+    except Exception:
+        return []
+
+
 def status(voice: str) -> dict:
     st = read_status(voice)
     running = _TRAINING["voice"] == voice
@@ -173,6 +186,7 @@ def status(voice: str) -> dict:
         "download_total": st.get("download_total"), "downloaded": st.get("downloaded"),
         "download_errors": st.get("download_errors") or [],
         "playlist_skipped": st.get("playlist_skipped") or [],
+        "log_tail": _log_tail(voice),
     }
 
 
@@ -413,7 +427,8 @@ def _run_parallel(jobs: List[tuple], cwd: str, monitor, log_dir: str) -> List[tu
         env["MPLBACKEND"] = "Agg"  # Jupyter/Kaggle set an inline backend these environments lack
         log = open(os.path.join(log_dir, f"gpu{gpu}_{k}.log"), "w")
         logs.append(log)
-        procs.append(subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT))
+        procs.append(subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log,
+                                      stderr=subprocess.STDOUT))
     _TRAINING["procs"] = procs
     try:
         while any(p.poll() is None for p in procs):
@@ -455,13 +470,19 @@ def _run(voice: str, cmd: List[str], cwd: str, on_line) -> tuple:
     env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
     env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     env["MPLBACKEND"] = "Agg"  # Jupyter/Kaggle set an inline backend these environments lack
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
     _TRAINING["proc"] = proc
     tail = []
-    for line in proc.stdout:
-        line = line.rstrip()
-        tail = (tail + [line])[-40:]
-        on_line(line)
+    log_dir = os.path.join(voice_dir(voice), "logs")
+    os.makedirs(log_dir, exist_ok=True)
+    with open(os.path.join(log_dir, "current.log"), "w") as log:
+        for line in proc.stdout:
+            line = line.rstrip()
+            tail = (tail + [line])[-40:]
+            log.write(line + "\n")
+            log.flush()
+            on_line(line)
     return proc.wait(), "\n".join(tail)
 
 
@@ -565,7 +586,7 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
             stage["now"] = "converting the pieces"
             gpus = _gpu_count()
             os.makedirs(tensors, exist_ok=True)
-            base_cmd = [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
+            base_cmd = [py, "train.py", "--yes", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
                         "--model-variant", "turbo", "--preprocess", "--audio-dir", dataset,
                         "--tensor-output", tensors, "--max-duration", "90",
                         # required by ACE-Step's option checker even when only converting
@@ -611,8 +632,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         # 3. train (resumes from the last checkpoint when there is one)
         stage["now"] = "training"
         _set(voice, state="training", progress=40, message="Training the voice...")
-        cmd = [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"), "--model-variant", "turbo",
-               "--dataset-dir", tensors, "--output-dir", train_dir, "--epochs", str(epochs),
+        cmd = [py, "train.py", "--yes", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
+               "--model-variant", "turbo", "--dataset-dir", tensors, "--output-dir", train_dir, "--epochs", str(epochs),
                "--rank", "64", "--alpha", "128", "--lr", "1e-4", "--shift", "3.0",
                "--save-every", "5", "--gradient-checkpointing", "--offload-encoder"]
         gpus = _gpu_count()
