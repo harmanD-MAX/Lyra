@@ -60,28 +60,51 @@ def main():
         req = json.load(f)
     out_dir = req["out_dir"]
     os.makedirs(out_dir, exist_ok=True)
-    import whisper
     import torch
 
-    progress(1, "Loading Whisper to read the lyrics...")
-    model = whisper.load_model("large-v3")
+    # Lyrics already read are kept per song (outside the dataset folder), so a stop or a
+    # crash only loses the song being read, not the whole step.
+    cache_dir = req.get("cache_dir") or os.path.join(out_dir, "_lyrics")
+    os.makedirs(cache_dir, exist_ok=True)
+    model = {"m": None}
+
+    def read(path):
+        st = os.stat(path)
+        key = os.path.join(cache_dir, f"{os.path.basename(path)}.{st.st_size}.json")
+        if os.path.exists(key):
+            with open(key, encoding="utf-8") as f:
+                return json.load(f), True
+        if model["m"] is None:
+            import whisper
+            progress(3, "Loading Whisper to read the lyrics...")
+            model["m"] = whisper.load_model("large-v3")
+        res = model["m"].transcribe(path, language=req.get("language") or None, task="transcribe",
+                                    condition_on_previous_text=False)
+        segs = [{"start": s["start"], "end": s["end"], "text": s.get("text", ""),
+                 "no_speech_prob": s.get("no_speech_prob", 0)} for s in res.get("segments", [])]
+        with open(key + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(segs, f, ensure_ascii=False)
+        os.replace(key + ".tmp", key)
+        return segs, False
+
     samples, skipped = [], []
     songs = req["songs"]
     for i, song in enumerate(songs):
         name = song.get("name") or os.path.basename(song["path"])
         progress(5 + 90 * i / max(1, len(songs)), f"Reading lyrics {i + 1}/{len(songs)}: {name[:40]}")
+
         total = duration_of(song["path"])
         if total < 40:
             skipped.append({"song": name, "why": "shorter than 40 seconds"})
             continue
         try:
-            res = model.transcribe(song["path"], language=req.get("language") or None, task="transcribe",
-                                   condition_on_previous_text=False)
+            raw, cached = read(song["path"])
         except Exception as e:
             skipped.append({"song": name, "why": f"could not read it ({e})"})
             continue
-        segs = [s for s in res.get("segments", []) if s.get("text", "").strip()
-                and s.get("no_speech_prob", 0) < 0.6]
+        if cached:
+            progress(5 + 90 * i / max(1, len(songs)), f"Lyrics {i + 1}/{len(songs)} already read: {name[:40]}")
+        segs = [s for s in raw if s.get("text", "").strip() and s.get("no_speech_prob", 0) < 0.6]
         if len(segs) < 6:
             skipped.append({"song": name, "why": "almost no singing found"})
             continue
@@ -119,7 +142,7 @@ def main():
                 "genre": "bollywood",
                 "language": req.get("language") or "",
             })
-    del model
+    model["m"] = None
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     dataset = {"metadata": {"name": req.get("tag", "voice"), "custom_tag": req.get("tag", ""),

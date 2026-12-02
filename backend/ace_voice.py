@@ -418,6 +418,7 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
     ace = full_song.ACESTEP_DIR
     py = full_song._venv_python()
     dataset, tensors, train_dir = (os.path.join(vdir, d) for d in ("dataset", "tensors", "train"))
+    stage = {"now": "getting ready"}
     try:
         full_song.ensure_installed(lambda **kw: _set(voice, message=kw.get("message", ""), progress=1))
         audio_processor.unload_vc_cache()
@@ -432,12 +433,14 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         if not os.path.exists(os.path.join(dataset, "dataset.json")) or st.get("prepared_songs") != songs_now:
             shutil.rmtree(dataset, ignore_errors=True)
             shutil.rmtree(tensors, ignore_errors=True)
+            stage["now"] = "reading the lyrics"
             _set(voice, state="preparing", progress=2, message="Analysing tempo and key of each song...")
             songs = []
             for name in songs_now:
                 p = os.path.join(vdir, "songs", name)
                 songs.append({"path": p, "name": name, **_song_meta(p)})
-            req = {"songs": songs, "out_dir": dataset, "tag": cfg["tag"], "caption": cfg["caption"], "language": "hi"}
+            req = {"songs": songs, "out_dir": dataset, "tag": cfg["tag"], "caption": cfg["caption"], "language": "hi",
+                   "cache_dir": os.path.join(vdir, "lyrics_cache")}
             os.makedirs(dataset, exist_ok=True)
             req_path = os.path.join(dataset, "_request.json")
             with open(req_path, "w") as f:
@@ -462,6 +465,7 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
 
         # 2. preprocess to tensors (VAE + text encoder, then DiT encoder)
         if not os.path.isdir(tensors) or not any(f.endswith(".pt") for f in os.listdir(tensors)):
+            stage["now"] = "converting the pieces"
             _set(voice, state="preparing", progress=26, message="Converting the pieces for training...")
             rc, tail = _run(voice, [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
                                     "--model-variant", "turbo", "--preprocess",
@@ -474,6 +478,7 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
                 raise RuntimeError("Converting the pieces failed: " + tail[-500:])
 
         # 3. train (resumes from the last checkpoint when there is one)
+        stage["now"] = "training"
         _set(voice, state="training", progress=40, message="Training the voice...")
         cmd = [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"), "--model-variant", "turbo",
                "--dataset-dir", tensors, "--output-dir", train_dir, "--epochs", str(epochs),
@@ -516,8 +521,12 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         _set(voice, state="ready", progress=100, message=f"{cfg['name']} voice is ready", trained_at=time.time())
     except InterruptedError:
         ck = _checkpoints(voice)
-        _set(voice, state="stopped", message="Training stopped." + (" You can continue it or use the last checkpoint."
-                                                                    if ck else ""))
+        kept = {
+            "reading the lyrics": "Lyrics already read are saved; the rest are read when you train again.",
+            "converting the pieces": "All lyrics are saved; Prepare & train goes straight to converting.",
+            "training": "You can continue it" + (" or use the last checkpoint." if ck else "."),
+        }.get(stage["now"], "")
+        _set(voice, state="stopped", message=f"Stopped by you while {stage['now']}. {kept}".strip())
     except Exception as e:
         logger.error(f"ACE voice training failed: {e}", exc_info=True)
         _set(voice, state="error", message=str(e)[:600])
