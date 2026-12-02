@@ -386,6 +386,17 @@ def _install_lora(voice: str, src_dir: str):
     os.replace(tmp, dest)
 
 
+def _gpu_count() -> int:
+    """GPUs to train on (all of them; LYRA_TRAIN_GPUS overrides)."""
+    if os.environ.get("LYRA_TRAIN_GPUS"):
+        return max(1, int(os.environ["LYRA_TRAIN_GPUS"]))
+    try:
+        out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=10).stdout
+        return max(1, sum(1 for line in out.splitlines() if line.startswith("GPU ")))
+    except Exception:
+        return 1
+
+
 def _run(voice: str, cmd: List[str], cwd: str, on_line) -> tuple:
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
@@ -468,16 +479,30 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
                "--dataset-dir", tensors, "--output-dir", train_dir, "--epochs", str(epochs),
                "--rank", "64", "--alpha", "128", "--lr", "1e-4", "--shift", "3.0",
                "--save-every", "5", "--gradient-checkpointing", "--offload-encoder"]
+        gpus = _gpu_count()
+        if gpus > 1:  # e.g. Kaggle T4 x2: train on all of them (DDP), close to twice as fast
+            cmd += ["--num-devices", str(gpus), "--strategy", "ddp"]
         ck = _checkpoints(voice)
         if ck:
             cmd += ["--resume-from", ck[-1][1]]
 
+        times = []  # seconds per finished epoch, for the time-left estimate
+
         def train_line(line):
+            done = re.search(r"\[OK\] Epoch (\d+)/(\d+) in ([\d.]+)s", line)
+            if done:
+                times.append(float(done.group(3)))
             m = re.search(r"Epoch (\d+)/(\d+)", line)
             if m:
                 e, total = int(m.group(1)), int(m.group(2))
+                left = ""
+                if times:
+                    recent = times[-5:]
+                    secs = sum(recent) / len(recent) * max(0, total - e)
+                    left = f" · about {int(secs // 3600)}h {int(secs % 3600 // 60):02d}m left"
+                gpu_note = f" on {gpus} GPUs" if gpus > 1 else ""
                 _set(voice, epoch=e, progress=40 + int(58 * e / max(1, total)),
-                     message=f"Training the voice: epoch {e} of {total}")
+                     message=f"Training the voice{gpu_note}: epoch {e} of {total}{left}")
         rc, tail = _run(voice, cmd, ace, train_line)
         if _TRAINING["stop"]:
             raise InterruptedError()
