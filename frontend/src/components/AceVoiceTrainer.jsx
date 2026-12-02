@@ -42,7 +42,11 @@ export default function AceVoiceTrainer({ open, onClose, voice = 'arijit' }) {
     try {
       const res = await fetch(url, opts);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Something went wrong');
+      if (!res.ok) {
+        throw new Error(data.detail || (res.status >= 500
+          ? `The server didn't answer (${res.status}). If training is running, it keeps going; refresh in a moment.`
+          : `Request failed (${res.status})`));
+      }
       if (data.songs) setStatus(data);
       return data;
     } catch (e) {

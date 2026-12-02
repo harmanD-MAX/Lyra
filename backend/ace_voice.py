@@ -574,9 +574,17 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
             note = f" on {gpus} GPUs" if gpus > 1 else ""
 
             def convert_progress():
+                # ACE-Step converts in two passes: first every piece gets a .tmp.pt (audio + text),
+                # then each becomes its final .pt (DiT encoder). Count both, so it never sits at 0.
                 done = _final_tensors(tensors)
-                _set(voice, state="preparing", progress=26 + 13 * done // max(1, pieces),
-                     message=f"Converting the pieces for training{note}: {done}/{pieces}")
+                first = sum(1 for f in os.listdir(tensors) if f.endswith(".tmp.pt")) if os.path.isdir(tensors) else 0
+                if done == 0 and first == 0:
+                    msg = f"Converting the pieces for training{note}: loading the models..."
+                else:
+                    msg = (f"Converting the pieces for training{note}: first pass {min(first + done, pieces)}/{pieces}"
+                           f" · finished {done}/{pieces}")
+                half = (min(first + done, pieces) + done) / 2.0
+                _set(voice, state="preparing", progress=26 + int(13 * half / max(1, pieces)), message=msg)
             convert_progress()
             if gpus > 1:
                 jobs = []
