@@ -163,7 +163,67 @@ def default_caption(job_dir: str) -> str:
     return ", ".join(bits)
 
 
-def start(job_dir: str, lyrics: str = "", caption: str = "", strength: float = 0.7) -> dict:
+def generate_with_ace(source: str, lyrics_from: Optional[str], lyrics: str, caption: str, strength: float,
+                      out_dir: str, set_status, lo: int = 0, hi: int = 70, lora: Optional[str] = None) -> dict:
+    """
+    Run ACE-Step 1.5 cover mode on `source`. Returns {"path", "lyrics", "language"}.
+    With `lora`, ACE-Step sings in that trained voice itself (no conversion needed).
+    """
+    import ace_voice
+    import audio_processor
+    if ace_voice._TRAINING.get("voice"):
+        raise RuntimeError("The GPU is busy training a voice. Try again when training finishes.")
+    ensure_installed(set_status)
+    audio_processor.unload_vc_cache()  # ACE-Step needs the GPU memory
+    audio_processor.clear_memory()
+    os.makedirs(out_dir, exist_ok=True)
+    req = {"acestep_dir": ACESTEP_DIR, "source": source, "lyrics_from": lyrics_from, "lyrics": lyrics or "",
+           "language": "hi", "caption": caption, "strength": strength, "duration": 0, "model": ACESTEP_MODEL,
+           "seed": int(time.time()) % 100000, "out_dir": out_dir, "lora_path": lora or "", "lora_scale": 1.0}
+    req_path = os.path.join(out_dir, "request.json")
+    with open(req_path, "w") as f:
+        json.dump(req, f)
+    set_status(progress=lo + 2, message="Starting the song engine...")
+    rc, tail = _stream([_venv_python(), os.path.join(BASE_DIR, "tools", "acestep_runner.py"), req_path],
+                       _progress_lines(set_status, lo, hi), cwd=ACESTEP_DIR)
+    try:
+        with open(os.path.join(out_dir, "result.json")) as f:
+            res = json.load(f)
+    except Exception:
+        res = {"ok": False, "error": tail[-600:]}
+    if not res.get("ok"):
+        err = RuntimeError(res.get("error") or "The song engine failed")
+        err.lyrics = res.get("lyrics")
+        raise err
+    return res
+
+
+def master_direct(song_wav: str, out_dir: str) -> dict:
+    """Light master for ACE-Step output: 44.1 kHz, streaming loudness. No EQ, no conversion."""
+    import librosa
+    import numpy as np
+    import soundfile as sf
+    import audio_processor
+    y, sr = sf.read(song_wav, dtype="float32", always_2d=True)
+    if sr != 44100:
+        y = librosa.resample(y.T, orig_sr=sr, target_sr=44100).T
+        sr = 44100
+    if y.shape[1] == 1:
+        y = np.repeat(y, 2, axis=1)
+    y = audio_processor.master_for_streaming(y[:, :2], sr)
+    out = {}
+    for name in ("master_remastered", "master_clean"):
+        wav = os.path.join(out_dir, f"{name}.wav")
+        sf.write(wav, y, sr, subtype="PCM_24")
+        mp3 = os.path.join(out_dir, f"{name}.mp3")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "2", mp3],
+                       capture_output=True)
+        out[name] = wav
+    return {"master_wav": out["master_remastered"], "master_mp3": os.path.join(out_dir, "master_remastered.mp3"),
+            "master_clean_wav": out["master_clean"], "master_clean_mp3": os.path.join(out_dir, "master_clean.mp3")}
+
+
+def start(job_dir: str, lyrics: str = "", caption: str = "", strength: float = 0.7, mode: str = "auto") -> dict:
     """Start a full song in the background. Returns its first status."""
     with _LOCK:
         if _BUSY["run"]:
@@ -173,7 +233,10 @@ def start(job_dir: str, lyrics: str = "", caption: str = "", strength: float = 0
         rdir = run_dir(job_dir, run_id)
         os.makedirs(rdir, exist_ok=True)
         set_status = _writer(rdir)
+        import ace_voice
+        direct = mode != "convert" and bool(ace_voice.lora_path("arijit"))
         set_status(id=run_id, status="running", progress=0, message="Starting...", created_at=time.time(),
+                   mode="direct" if direct else "convert",
                    voice="Arijit Singh", caption=(caption or default_caption(job_dir))[:512],
                    strength=max(0.1, min(1.0, float(strength))), lyrics=(lyrics or "").strip()[:4096])
         _BUSY["run"] = run_id
@@ -190,32 +253,29 @@ def _run(job_dir: str, rdir: str, inputs: dict, set_status):
     try:
         st = read_status(rdir)
 
-        # 1. ACE-Step: the new full song with a natural voice
-        ensure_installed(set_status)
-        audio_processor.unload_vc_cache()  # ACE-Step needs the GPU memory
-        audio_processor.clear_memory()
-        ace_dir = os.path.join(rdir, "ace")
-        os.makedirs(ace_dir, exist_ok=True)
-        req = {"acestep_dir": ACESTEP_DIR, "source": inputs["source"], "lyrics_from": inputs["lyrics_from"],
-               "lyrics": st.get("lyrics") or "", "language": "hi", "caption": st["caption"],
-               "strength": st["strength"], "duration": 0, "model": ACESTEP_MODEL, "seed": int(time.time()) % 100000,
-               "out_dir": ace_dir}
-        req_path = os.path.join(ace_dir, "request.json")
-        with open(req_path, "w") as f:
-            json.dump(req, f)
-        set_status(progress=18, message="Starting the song engine...")
-        rc, tail = _stream([_venv_python(), os.path.join(BASE_DIR, "tools", "acestep_runner.py"), req_path],
-                           _progress_lines(set_status, 0, 70), cwd=ACESTEP_DIR)
+        # 1. ACE-Step: the new full song (in Arijit's trained voice when there is one)
+        import ace_voice
+        direct = st.get("mode") == "direct" and bool(ace_voice.lora_path("arijit"))
+        caption = ace_voice.caption_for("arijit", st["caption"]) if direct else st["caption"]
         try:
-            with open(os.path.join(ace_dir, "result.json")) as f:
-                res = json.load(f)
-        except Exception:
-            res = {"ok": False, "error": tail[-600:]}
+            res = generate_with_ace(inputs["source"], inputs["lyrics_from"], st.get("lyrics") or "", caption,
+                                    st["strength"], os.path.join(rdir, "ace"), set_status, 0, 85 if direct else 70,
+                                    lora=ace_voice.lora_path("arijit") if direct else None)
+        except RuntimeError as e:
+            if getattr(e, "lyrics", None):
+                set_status(lyrics=e.lyrics)
+            raise
         if res.get("lyrics"):
             set_status(lyrics=res["lyrics"])
-        if not res.get("ok"):
-            raise RuntimeError(res.get("error") or "The song engine failed")
         song = res["path"]
+
+        if direct:
+            # ACE-Step already sings as Arijit: no separation, no conversion, just a light master
+            set_status(progress=92, message="Mastering...")
+            master_direct(song, rdir)
+            set_status(status="done", progress=100, message="Your full song is ready", finished_at=time.time(),
+                       engine="ACE-Step · Arijit voice", language=res.get("language"))
+            return
 
         # 2. separate ACE-Step's song into vocal and music
         set_status(progress=72, message="Separating the new song's vocal and music...")

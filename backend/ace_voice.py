@@ -1,0 +1,352 @@
+"""
+ACE-Step voice LoRAs: teach ACE-Step 1.5 a singer's voice, so it sings in that voice itself.
+
+    upload songs  ->  prepare (lyrics, captions, 30-60 s pieces; tools/ace_voice_prep.py)
+                  ->  preprocess to ACE-Step tensors (train.py fixed --preprocess)
+                  ->  train a LoRA (train.py fixed, checkpoints every few epochs, resumable)
+                  ->  lora/ (adapter_config.json + adapter_model.safetensors)
+
+Used by the "ACE · Arijit" engine (studio_pipeline) and Make full song (full_song).
+Everything for a voice lives in one folder, on Google Drive when it is mounted so
+training survives Colab restarts:  <root>/<voice id>/{songs,dataset,tensors,train,lora}.
+"""
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+from typing import List, Optional
+
+logger = logging.getLogger(__name__)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+AUDIO_EXT = (".mp3", ".wav", ".flac", ".m4a", ".ogg", ".opus", ".aac")
+
+VOICES = {
+    "arijit": {
+        "name": "Arijit Singh",
+        "model_id": "arijit_singh",                 # Lyra singer this ACE voice belongs to
+        "tag": "arijit voice",                      # trigger word in every caption
+        "caption": "soulful emotional male vocals, soft breathy highs, romantic Bollywood Hindi song",
+    },
+}
+EPOCH_PRESETS = {"quick": 60, "standard": 100, "best": 150}
+
+_LOCK = threading.Lock()
+_TRAINING = {"voice": None, "proc": None, "stop": False}
+
+
+def _root() -> str:
+    d = os.environ.get("LYRA_ACE_VOICES_DIR")
+    if not d:
+        drive = "/content/drive/MyDrive"
+        d = os.path.join(drive, "lyra-voices", "ace") if os.path.isdir(drive) else os.path.join(BASE_DIR, "models", "ace_voices")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def voice_dir(voice: str) -> str:
+    if voice not in VOICES:
+        raise KeyError(voice)
+    d = os.path.join(_root(), voice)
+    os.makedirs(os.path.join(d, "songs"), exist_ok=True)
+    return d
+
+
+def voice_for_model(model_id: str) -> Optional[str]:
+    return next((v for v, c in VOICES.items() if c["model_id"] == model_id), None)
+
+
+def lora_path(voice: str) -> Optional[str]:
+    """The trained LoRA folder, or None when this voice is not trained yet."""
+    if voice not in VOICES:
+        return None
+    d = os.path.join(_root(), voice, "lora")
+    ok = os.path.exists(os.path.join(d, "adapter_config.json")) and os.path.exists(os.path.join(d, "adapter_model.safetensors"))
+    return d if ok else None
+
+
+def caption_for(voice: str, extra: str = "") -> str:
+    """Generation caption with the trigger word first, as in training."""
+    cfg = VOICES[voice]
+    return ", ".join(x for x in (cfg["tag"], extra or cfg["caption"]) if x)[:512]
+
+
+# ---------------------------------------------------------------------------
+# songs
+# ---------------------------------------------------------------------------
+
+def _safe_name(name: str) -> str:
+    base, ext = os.path.splitext(os.path.basename(name or "song"))
+    base = re.sub(r"[^\w\- ]+", "", base).strip()[:80] or "song"
+    return base + (ext.lower() if ext.lower() in AUDIO_EXT else ".mp3")
+
+
+def list_songs(voice: str) -> List[dict]:
+    d = os.path.join(voice_dir(voice), "songs")
+    out = []
+    for f in sorted(os.listdir(d)):
+        if f.lower().endswith(AUDIO_EXT):
+            out.append({"name": f, "size_mb": round(os.path.getsize(os.path.join(d, f)) / 1e6, 1)})
+    return out
+
+
+def add_song(voice: str, src_path: str, name: str) -> str:
+    d = os.path.join(voice_dir(voice), "songs")
+    dest = os.path.join(d, _safe_name(name))
+    base, ext = os.path.splitext(dest)
+    n = 2
+    while os.path.exists(dest):
+        dest = f"{base} ({n}){ext}"
+        n += 1
+    shutil.move(src_path, dest)
+    return os.path.basename(dest)
+
+
+def remove_song(voice: str, name: str) -> bool:
+    p = os.path.join(voice_dir(voice), "songs", os.path.basename(name))
+    if os.path.isfile(p):
+        os.remove(p)
+        return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# status
+# ---------------------------------------------------------------------------
+
+def _status_path(voice: str) -> str:
+    return os.path.join(voice_dir(voice), "status.json")
+
+
+def read_status(voice: str) -> dict:
+    try:
+        with open(_status_path(voice)) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _set(voice: str, **changes) -> dict:
+    with _LOCK:
+        st = read_status(voice)
+        st.update(changes)
+        st["updated_at"] = time.time()
+        with open(_status_path(voice) + ".tmp", "w") as f:
+            json.dump(st, f, indent=2)
+        os.replace(_status_path(voice) + ".tmp", _status_path(voice))
+        return st
+
+
+def _checkpoints(voice: str) -> List[tuple]:
+    """[(epoch, path)] of saved training checkpoints, oldest first."""
+    d = os.path.join(voice_dir(voice), "train", "checkpoints")
+    out = []
+    if os.path.isdir(d):
+        for name in os.listdir(d):
+            m = re.match(r"^epoch_(\d+)", name)
+            if m and os.path.exists(os.path.join(d, name, "adapter_model.safetensors")):
+                out.append((int(m.group(1)), os.path.join(d, name)))
+    return sorted(out)
+
+
+def status(voice: str) -> dict:
+    st = read_status(voice)
+    running = _TRAINING["voice"] == voice
+    if st.get("state") in ("preparing", "training") and not running:
+        st["state"] = "interrupted"  # e.g. Colab restarted mid-training
+        st["message"] = "Training was interrupted. Continue to pick up from the last checkpoint."
+    ck = _checkpoints(voice)
+    return {
+        "voice": voice, "name": VOICES[voice]["name"], "ready": bool(lora_path(voice)),
+        "state": st.get("state") or ("ready" if lora_path(voice) else "new"),
+        "progress": st.get("progress", 0), "message": st.get("message", ""),
+        "epochs": st.get("epochs"), "epoch": st.get("epoch") or (ck[-1][0] if ck else 0),
+        "pieces": st.get("pieces"), "skipped": st.get("skipped") or [],
+        "songs": list_songs(voice), "checkpoints": [e for e, _ in ck],
+        "trained_at": st.get("trained_at"), "running": running,
+    }
+
+
+# ---------------------------------------------------------------------------
+# training
+# ---------------------------------------------------------------------------
+
+def _song_meta(path: str) -> dict:
+    """Tempo and key for a song's caption (Lyra's own analysis)."""
+    try:
+        import librosa
+        import melody
+        y, sr = librosa.load(path, sr=22050, mono=True, duration=240)
+        tonic, mode, conf = melody.detect_key_from_audio(y, sr)
+        return {"bpm": float(melody.detect_tempo(y, sr)), "key": melody.key_name(tonic, mode) if conf > 0.3 else ""}
+    except Exception:
+        return {}
+
+
+def start_training(voice: str, epochs: int = 100, restart: bool = False) -> dict:
+    import full_song
+    with _LOCK:
+        if _TRAINING["voice"]:
+            raise RuntimeError("A voice is already training. Wait for it, or stop it first.")
+        if _TRAINING.get("busy_generation"):
+            raise RuntimeError("The GPU is busy making a song. Try again when it finishes.")
+        songs = list_songs(voice)
+        if len(songs) < 5:
+            raise RuntimeError("Add at least 5 songs (15-30 clean studio songs work best).")
+        _TRAINING.update(voice=voice, proc=None, stop=False)
+    _set(voice, state="preparing", progress=0, message="Starting...", epochs=int(epochs), started_at=time.time())
+    threading.Thread(target=_train, args=(voice, int(epochs), restart, full_song), daemon=True).start()
+    return status(voice)
+
+
+def stop_training(voice: str) -> bool:
+    if _TRAINING["voice"] != voice:
+        return False
+    _TRAINING["stop"] = True
+    proc = _TRAINING.get("proc")
+    if proc and proc.poll() is None:
+        proc.terminate()
+    return True
+
+
+def use_latest_checkpoint(voice: str) -> dict:
+    """Use the newest checkpoint as the voice (e.g. training was stopped early)."""
+    ck = _checkpoints(voice)
+    if not ck:
+        raise RuntimeError("No training checkpoint saved yet.")
+    _install_lora(voice, ck[-1][1])
+    return _set(voice, state="ready", message=f"Using the voice from epoch {ck[-1][0]}", trained_at=time.time())
+
+
+def _install_lora(voice: str, src_dir: str):
+    dest = os.path.join(voice_dir(voice), "lora")
+    tmp = dest + ".tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    for f in ("adapter_config.json", "adapter_model.safetensors"):
+        shutil.copy2(os.path.join(src_dir, f), os.path.join(tmp, f))
+    shutil.rmtree(dest, ignore_errors=True)
+    os.replace(tmp, dest)
+
+
+def _run(voice: str, cmd: List[str], cwd: str, on_line) -> tuple:
+    env = dict(os.environ)
+    env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
+    env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    _TRAINING["proc"] = proc
+    tail = []
+    for line in proc.stdout:
+        line = line.rstrip()
+        tail = (tail + [line])[-40:]
+        on_line(line)
+    return proc.wait(), "\n".join(tail)
+
+
+def _train(voice: str, epochs: int, restart: bool, full_song):
+    import audio_processor
+    vdir = voice_dir(voice)
+    cfg = VOICES[voice]
+    ace = full_song.ACESTEP_DIR
+    py = full_song._venv_python()
+    dataset, tensors, train_dir = (os.path.join(vdir, d) for d in ("dataset", "tensors", "train"))
+    try:
+        full_song.ensure_installed(lambda **kw: _set(voice, message=kw.get("message", ""), progress=1))
+        audio_processor.unload_vc_cache()
+        audio_processor.clear_memory()
+        if restart:
+            for d in (dataset, tensors, train_dir):
+                shutil.rmtree(d, ignore_errors=True)
+
+        # 1. prepare: lyrics, captions, pieces (only when songs changed or never done)
+        songs_now = [s["name"] for s in list_songs(voice)]
+        st = read_status(voice)
+        if not os.path.exists(os.path.join(dataset, "dataset.json")) or st.get("prepared_songs") != songs_now:
+            shutil.rmtree(dataset, ignore_errors=True)
+            shutil.rmtree(tensors, ignore_errors=True)
+            _set(voice, state="preparing", progress=2, message="Analysing tempo and key of each song...")
+            songs = []
+            for name in songs_now:
+                p = os.path.join(vdir, "songs", name)
+                songs.append({"path": p, "name": name, **_song_meta(p)})
+            req = {"songs": songs, "out_dir": dataset, "tag": cfg["tag"], "caption": cfg["caption"], "language": "hi"}
+            os.makedirs(dataset, exist_ok=True)
+            req_path = os.path.join(dataset, "_request.json")
+            with open(req_path, "w") as f:
+                json.dump(req, f)
+
+            def prep_line(line):
+                m = re.match(r"^LYRA_PROGRESS (\d+) (.*)$", line)
+                if m:
+                    _set(voice, progress=3 + int(m.group(1)) * 22 // 100, message=m.group(2))
+            rc, tail = _run(voice, [py, os.path.join(BASE_DIR, "tools", "ace_voice_prep.py"), req_path], ace, prep_line)
+            if _TRAINING["stop"]:
+                raise InterruptedError()
+            try:
+                with open(os.path.join(dataset, "prep_report.json")) as f:
+                    report = json.load(f)
+            except Exception:
+                raise RuntimeError("Preparing the songs failed: " + tail[-500:])
+            if report.get("pieces", 0) < 10:
+                raise RuntimeError(f"Only {report.get('pieces', 0)} usable pieces were found. Add more clean songs "
+                                   "where he sings most of the time.")
+            _set(voice, pieces=report["pieces"], skipped=report.get("skipped", []), prepared_songs=songs_now)
+
+        # 2. preprocess to tensors (VAE + text encoder, then DiT encoder)
+        if not os.path.isdir(tensors) or not any(f.endswith(".pt") for f in os.listdir(tensors)):
+            _set(voice, state="preparing", progress=26, message="Converting the pieces for training...")
+            rc, tail = _run(voice, [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
+                                    "--model-variant", "turbo", "--preprocess",
+                                    "--dataset-json", os.path.join(dataset, "dataset.json"), "--audio-dir", dataset,
+                                    "--tensor-output", tensors, "--max-duration", "90"],
+                            ace, lambda line: None)
+            if _TRAINING["stop"]:
+                raise InterruptedError()
+            if rc != 0 or not os.path.isdir(tensors) or not any(f.endswith(".pt") for f in os.listdir(tensors)):
+                raise RuntimeError("Converting the pieces failed: " + tail[-500:])
+
+        # 3. train (resumes from the last checkpoint when there is one)
+        _set(voice, state="training", progress=40, message="Training the voice...")
+        cmd = [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"), "--model-variant", "turbo",
+               "--dataset-dir", tensors, "--output-dir", train_dir, "--epochs", str(epochs),
+               "--rank", "64", "--alpha", "128", "--lr", "1e-4", "--shift", "3.0",
+               "--save-every", "5", "--gradient-checkpointing", "--offload-encoder"]
+        ck = _checkpoints(voice)
+        if ck:
+            cmd += ["--resume-from", ck[-1][1]]
+
+        def train_line(line):
+            m = re.search(r"Epoch (\d+)/(\d+)", line)
+            if m:
+                e, total = int(m.group(1)), int(m.group(2))
+                _set(voice, epoch=e, progress=40 + int(58 * e / max(1, total)),
+                     message=f"Training the voice: epoch {e} of {total}")
+        rc, tail = _run(voice, cmd, ace, train_line)
+        if _TRAINING["stop"]:
+            raise InterruptedError()
+        final = os.path.join(train_dir, "final")
+        if rc != 0 or not os.path.exists(os.path.join(final, "adapter_model.safetensors")):
+            if "out of memory" in tail.lower():
+                raise RuntimeError("The GPU ran out of memory while training. Use Kaggle or a bigger GPU, "
+                                   "or continue (it resumes from the last checkpoint).")
+            raise RuntimeError("Training stopped: " + tail[-500:])
+        _install_lora(voice, final)
+        _set(voice, state="ready", progress=100, message=f"{cfg['name']} voice is ready", trained_at=time.time())
+    except InterruptedError:
+        ck = _checkpoints(voice)
+        _set(voice, state="stopped", message="Training stopped." + (" You can continue it or use the last checkpoint."
+                                                                    if ck else ""))
+    except Exception as e:
+        logger.error(f"ACE voice training failed: {e}", exc_info=True)
+        _set(voice, state="error", message=str(e)[:600])
+    finally:
+        _TRAINING.update(voice=None, proc=None, stop=False)
+        try:
+            audio_processor.clear_memory()
+        except Exception:
+            pass

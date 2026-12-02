@@ -6,12 +6,13 @@ import { X, Sparkles, Download, Loader2, AlertCircle, Music2, RotateCcw } from '
  * melody and music style, new arrangement), then Lyra re-sings the vocal as Arijit Singh
  * and masters it. See backend/full_song.py.
  */
-export default function FullSong({ open, onClose, job }) {
+export default function FullSong({ open, onClose, job, onTrainVoice }) {
   const jobId = job?.id;
   const [info, setInfo] = useState(null);       // {installed, default_caption, runs}
   const [lyrics, setLyrics] = useState('');
   const [caption, setCaption] = useState('');
   const [strength, setStrength] = useState(0.7);
+  const [mode, setMode] = useState('direct'); // direct: ACE sings as Arijit (trained voice); convert: Lyra converts
   const [current, setCurrent] = useState(null); // run being made or shown
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,7 +54,7 @@ export default function FullSong({ open, onClose, job }) {
     try {
       const res = await fetch(`/api/jobs/${jobId}/full_song`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lyrics, caption, strength }),
+        body: JSON.stringify({ lyrics, caption, strength, mode: info?.ace_voice_ready ? mode : 'convert' }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Could not start');
@@ -151,8 +152,25 @@ export default function FullSong({ open, onClose, job }) {
               style={{ background: `linear-gradient(90deg, #e5a958 ${((strength - 0.3) / 0.7) * 100}%, rgba(255,255,255,0.1) ${((strength - 0.3) / 0.7) * 100}%)` }} />
             <div className="flex justify-between text-[10px] text-white/35 mt-1"><span>More creative</span><span>Same melody &amp; feel</span></div>
           </label>
-          <div className="flex items-center gap-2 text-xs text-white/60">
-            Voice: <span className="chip chip-gold">Arijit Singh</span>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs text-white/60">Voice: <span className="chip chip-gold">Arijit Singh</span></div>
+            {info?.ace_voice_ready ? (
+              <div className="flex flex-wrap gap-1.5">
+                {[{ id: 'direct', label: 'ACE sings as Arijit', sub: 'best quality, no conversion' },
+                  { id: 'convert', label: 'Convert with Lyra', sub: 'closest timbre' }].map((o) => (
+                  <button key={o.id} type="button" onClick={() => setMode(o.id)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs ${mode === o.id ? 'border-[#e5a958]/60 bg-[#e5a958]/15 text-[#ffd9a1]' : 'border-white/10 bg-white/[0.03] text-white/70'}`}>
+                    {o.label} <span className="text-white/40">· {o.sub}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-white/45">
+                The song engine's voice is converted to Arijit by Lyra.{' '}
+                {onTrainVoice && <button type="button" className="underline hover:text-white" onClick={onTrainVoice}>Train his voice for ACE</button>}
+                {' '}to skip conversion for cleaner audio.
+              </p>
+            )}
           </div>
           {info && !info.installed && (
             <p className="text-[11px] text-amber-200/80">First time only: Lyra installs the song engine (ACE-Step 1.5) before making the song. That adds about 5–10 minutes.</p>

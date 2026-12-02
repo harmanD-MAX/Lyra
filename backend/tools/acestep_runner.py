@@ -13,6 +13,8 @@ request.json:
     strength      audio_cover_strength, how closely the new song follows the source (0..1)
     duration      seconds (<= 0: same as the source)
     model         ACE-Step DiT model, e.g. acestep-v15-turbo
+    lora_path     optional trained voice LoRA folder (adapter_config.json + adapter_model.safetensors)
+    lora_scale    its strength (default 1.0)
     seed          random seed
     out_dir       where to write song.wav, lyrics.txt and result.json
 
@@ -89,6 +91,11 @@ def main():
         dit = AceStepHandler()
         dit.initialize_service(project_root=ace, config_path=model, device="cuda")
         llm = LLMHandler()  # cover mode skips the language model; not loading it saves GPU memory
+        if req.get("lora_path"):
+            progress(36, "Loading the trained voice...")
+            msg = dit.add_voice_lora(req["lora_path"], float(req.get("lora_scale", 1.0)))
+            if not str(msg).startswith("✅"):
+                raise RuntimeError(f"Could not load the trained voice: {msg}")
 
         duration = float(req.get("duration") or 0)
         if duration <= 0:
@@ -98,7 +105,8 @@ def main():
         last_err = ""
         langs = [req.get("language") or "hi", "unknown"]
         for lang in dict.fromkeys(langs):
-            progress(40, "Writing the new song (music + natural voice)...")
+            progress(40, "Singing the new song in the trained voice..." if req.get("lora_path")
+                     else "Writing the new song (music + natural voice)...")
             t0 = time.time()
             try:  # an unknown language code may be refused here or during generation
                 params = GenerationParams(

@@ -39,6 +39,7 @@ import studio_pipeline
 import voices
 import reel_studio
 import full_song
+import ace_voice
 import helper_bridge
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -571,6 +572,8 @@ async def start_conversion(
     guide_file: Optional[UploadFile] = File(None),
     guide_url: Optional[str] = Form(None),
     align_timing: bool = Form(True),
+    ace_strength: float = Form(0.7),
+    ace_lyrics: Optional[str] = Form(None),
 ):
     _require_user(request)
     url = spotify_url or youtube_url
@@ -580,6 +583,13 @@ async def start_conversion(
         raise HTTPException(status_code=400, detail="mode must be 'convert' or 'my_voice'")
     if model_name == "raw" and mode != "my_voice":
         raise HTTPException(status_code=400, detail="'Keep my voice (raw)' is only available in My Voice mode.")
+
+    if engine == "ace":
+        v = ace_voice.voice_for_model(model_name)
+        if not v:
+            raise HTTPException(status_code=400, detail="The ACE engine is available for Arijit Singh only.")
+        if not ace_voice.lora_path(v):
+            raise HTTPException(status_code=400, detail="Train the Arijit ACE voice first (Engine: ACE, then Train voice).")
 
     source_type = "file" if audio_file else _url_source(url)
     job_id = job_manager.create_job(metadata={
@@ -599,7 +609,9 @@ async def start_conversion(
         file_path=_save_upload(audio_file, job_id) if audio_file else None,
         url=None if audio_file else url,
         model_name=model_name,
-        engine=engine if engine in ("auto", "rvc", "seedvc") else "auto",
+        engine=engine if engine in ("auto", "rvc", "seedvc", "ace") else "auto",
+        ace_strength=max(0.1, min(1.0, ace_strength)),
+        ace_lyrics=(ace_lyrics or "")[:4096],
         pitch_shift=pitch_shift,
         f0_method=f0_method,
         index_rate=index_rate,
@@ -1794,12 +1806,84 @@ async def helper_task_result(task_id: str, request: Request, file: UploadFile = 
 
 
 # ---------------------------------------------------------------------------
+# ACE voices: train ACE-Step 1.5 to sing in a singer's voice (LoRA), used by engine "ace"
+# ---------------------------------------------------------------------------
+
+def _ace_voice_or_404(voice: str) -> str:
+    if voice not in ace_voice.VOICES:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+    return voice
+
+
+@app.get("/api/ace_voices/{voice}")
+async def ace_voice_status(voice: str):
+    return ace_voice.status(_ace_voice_or_404(voice))
+
+
+@app.post("/api/ace_voices/{voice}/songs")
+async def ace_voice_add_songs(voice: str, request: Request, files: list[UploadFile] = File(...)):
+    _require_user(request)
+    _ace_voice_or_404(voice)
+    added, tmp_dir = [], os.path.join(ace_voice.voice_dir(voice), "_incoming")
+    os.makedirs(tmp_dir, exist_ok=True)
+    for up in files[:60]:
+        name = os.path.basename(up.filename or "song")
+        if not name.lower().endswith(ace_voice.AUDIO_EXT):
+            continue
+        tmp = os.path.join(tmp_dir, f"{time.time_ns()}_{re.sub(r'[^A-Za-z0-9._-]', '_', name)}")
+        with open(tmp, "wb") as f:
+            shutil.copyfileobj(up.file, f)
+        added.append(ace_voice.add_song(voice, tmp, name))
+    return {"added": added, **ace_voice.status(voice)}
+
+
+@app.delete("/api/ace_voices/{voice}/songs/{name}")
+async def ace_voice_remove_song(voice: str, name: str, request: Request):
+    _require_user(request)
+    ace_voice.remove_song(_ace_voice_or_404(voice), name)
+    return ace_voice.status(voice)
+
+
+@app.post("/api/ace_voices/{voice}/train")
+async def ace_voice_train(voice: str, request: Request):
+    """Body: {epochs?: int (default 100) | preset?: quick|standard|best, restart?: bool}."""
+    _require_user(request)
+    _ace_voice_or_404(voice)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    epochs = ace_voice.EPOCH_PRESETS.get(body.get("preset") or "", 0) or int(body.get("epochs") or 100)
+    try:
+        return ace_voice.start_training(voice, epochs=max(10, min(400, epochs)), restart=bool(body.get("restart")))
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/ace_voices/{voice}/stop")
+async def ace_voice_stop(voice: str, request: Request):
+    _require_user(request)
+    ace_voice.stop_training(_ace_voice_or_404(voice))
+    return ace_voice.status(voice)
+
+
+@app.post("/api/ace_voices/{voice}/use_checkpoint")
+async def ace_voice_use_checkpoint(voice: str, request: Request):
+    _require_user(request)
+    try:
+        ace_voice.use_latest_checkpoint(_ace_voice_or_404(voice))
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return ace_voice.status(voice)
+
+
+# ---------------------------------------------------------------------------
 # Make full song: ACE-Step 1.5 re-sings the converted song, then Arijit Singh sings the vocal
 # ---------------------------------------------------------------------------
 
 def _full_song_public(job_id: str, st: dict) -> dict:
     out = {k: st.get(k) for k in ("id", "status", "progress", "message", "created_at", "finished_at", "voice",
-                                  "caption", "strength", "lyrics", "engine", "language")}
+                                  "caption", "strength", "lyrics", "engine", "language", "mode")}
     if st.get("status") == "done":
         stamp = int(st.get("finished_at") or 0)
         base = f"/api/jobs/{job_id}/full_song/{st['id']}/media"
@@ -1811,7 +1895,7 @@ def _full_song_public(job_id: str, st: dict) -> dict:
 @app.get("/api/jobs/{job_id}/full_song")
 async def full_song_list(job_id: str):
     job_dir = _find_job_dir(job_id, job_manager.get_job(job_id))
-    return {"installed": full_song.installed(), "voice": "Arijit Singh",
+    return {"installed": full_song.installed(), "voice": "Arijit Singh", "ace_voice_ready": bool(ace_voice.lora_path("arijit")),
             "default_caption": full_song.default_caption(job_dir),
             "runs": [_full_song_public(job_id, st) for st in full_song.list_runs(job_dir)]}
 
@@ -1829,7 +1913,7 @@ async def full_song_start(job_id: str, request: Request):
         body = {}
     try:
         st = full_song.start(job_dir, lyrics=str(body.get("lyrics") or ""), caption=str(body.get("caption") or ""),
-                             strength=float(body.get("strength") or 0.7))
+                             strength=float(body.get("strength") or 0.7), mode=str(body.get("mode") or "auto"))
     except (RuntimeError, ValueError) as e:
         raise HTTPException(status_code=409, detail=str(e))
     return _full_song_public(job_id, st)

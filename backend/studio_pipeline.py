@@ -77,6 +77,9 @@ class JobParams:
     warmth: float = 0.55
     clarity: float = 0.85
     master_reference: Optional[str] = None  # a finished song to match when mastering (optional)
+    # engine "ace": ACE-Step 1.5 sings a new version of the song in the trained voice
+    ace_strength: float = 0.7             # how closely it follows the uploaded song (0.3..1)
+    ace_lyrics: str = ""                  # lyrics; empty = read from the song
 
     def to_dict(self):
         return asdict(self)
@@ -435,6 +438,8 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     progress(5, f"Starting Lyra pipeline ({'My Voice' if p.mode == 'my_voice' else 'Convert'} → {target_name})...")
     src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
     meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader")}
+    if p.engine == "ace" and not is_raw:
+        return _run_ace(job_dir, p, progress, src, meta, target_name)
 
     # The engine is known before separation: Seed-VC copies everything it hears
     # (reverb, backing harmonies, music bleed), so its input is always fully cleaned.
@@ -647,6 +652,87 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         "autotune": autotuned,
         "master": master,
     }
+
+
+def _run_ace(job_dir: str, p: JobParams, progress: Callable, src: dict, meta: dict, target_name: str) -> dict:
+    """
+    Engine "ace": the uploaded song goes straight to ACE-Step 1.5 (cover mode) with the
+    singer's trained voice LoRA, so ACE-Step itself sings it in that voice. No voice
+    conversion. The finished song is only lightly mastered; it is separated afterwards
+    just to fill the Solo vocal / Instrumental players and stems.
+    """
+    import ace_voice
+    import full_song
+    voice = ace_voice.voice_for_model(p.model_name)
+    lora = ace_voice.lora_path(voice) if voice else None
+    if not lora:
+        raise RuntimeError(f"The ACE voice for {target_name} isn't trained yet. Train it first "
+                           "(Engine: ACE, then 'Train voice').")
+
+    # 1. lyrics and musical analysis come from the uploaded song's own stems
+    progress(22, "Finding the lyrics and key of your song...")
+    sep = separation.separate_pro(src["audio_path"], job_dir, has_music=p.has_music, split_backing=False,
+                                  dereverb=False, progress_cb=progress)
+    key, analysis = _resolve_key(p, sep["instrumental_path"] or None)
+    audio_processor.clear_memory()
+
+    # 2. ACE-Step sings the song in the trained voice
+    last = {"pct": 30}
+    report = progress
+
+    def set_status(**kw):  # ACE-Step progress -> this job's progress bar
+        if kw.get("progress") is not None:
+            last["pct"] = int(kw["progress"])
+        if kw.get("message"):
+            report(last["pct"], kw["message"])
+    extra = ", ".join(x for x in (f"{round(float(analysis['bpm']))} BPM" if analysis.get("bpm") else "",
+                                  analysis.get("key") or analysis.get("detected_key") or "") if x)
+    caption = ace_voice.caption_for(voice, ", ".join(x for x in (ace_voice.VOICES[voice]["caption"], extra) if x))
+    res = full_song.generate_with_ace(src["audio_path"], sep["lead_dry_path"] or sep["vocals_path"], p.ace_lyrics,
+                                      caption, max(0.1, min(1.0, float(p.ace_strength))),
+                                      os.path.join(job_dir, "ace"), set_status, 30, 80, lora=lora)
+    analysis.update(engine=f"ACE-Step · {target_name} voice", engine_reason="trained ACE voice, no conversion",
+                    ace_strength=p.ace_strength, lyrics=res.get("lyrics", ""), autotune=False, pitch_mode="off")
+
+    # 3. light master (no EQ chain, no conversion)
+    progress(84, "Mastering...")
+    master = full_song.master_direct(res["path"], job_dir)
+
+    # 4. stems of the finished song for the players (the master is not touched)
+    progress(90, "Splitting the new song for the Solo vocal and Instrumental players...")
+    lead_out = os.path.join(job_dir, "converted_vocals.wav")
+    accompaniment = None
+    try:
+        ace_sep = separation.separate_pro(master["master_wav"], os.path.join(job_dir, "ace_stems"), has_music=True,
+                                          split_backing=False, dereverb=False)
+        shutil.copyfile(ace_sep["vocals_path"], lead_out)
+        accompaniment = ace_sep["instrumental_path"] or None
+        if accompaniment:
+            shutil.copyfile(accompaniment, os.path.join(job_dir, "accompaniment.wav"))
+    except Exception as e:
+        logger.warning(f"Stems of the ACE song skipped: {e}")
+    audio_processor.clear_memory()
+    master.update(vocal_wav=lead_out if os.path.exists(lead_out) else "", raw_vocal_wav=sep["lead_dry_path"],
+                  inst_wav=accompaniment or "")
+
+    stems = export_stems(job_dir, {
+        "full_song": master["master_wav"],
+        "lead_vocal_converted": lead_out if os.path.exists(lead_out) else None,
+        "lead_vocal_original_dry": sep["lead_dry_path"],
+        "instrumental": accompaniment,
+    })
+    state = {"params": p.to_dict(), "converter_input": sep["lead_dry_path"], "accompaniment": accompaniment,
+             "guide_lead": None, "key": list(key) if key else None, "pitch_options": None, "engine": "ace",
+             "engine_reason": analysis["engine_reason"], "strength": 0.0, "separation_engine": sep["engine"],
+             "autotune": False}
+    with open(os.path.join(job_dir, "pipeline_state.json"), "w") as f:
+        json.dump(state, f, indent=2)
+    with open(os.path.join(job_dir, "analysis.json"), "w") as f:
+        json.dump(analysis, f, indent=2)
+    progress(99, "Done")
+    return {"meta": meta, "target_name": target_name, "analysis": analysis, "stems": stems, "midi": False,
+            "engine": "ace", "engine_label": analysis["engine"], "engine_reason": analysis["engine_reason"],
+            "separation_engine": sep["engine"], "autotune": False, "master": master}
 
 
 def rerender_section(job_dir: str, start: float, end: float, overrides: dict,

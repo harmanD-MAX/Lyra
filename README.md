@@ -55,6 +55,10 @@ YouTube and Instagram block downloads from cloud servers like Colab, but not fro
 
 After a conversion, **Make full song** makes a new full song from it: same lyrics, melody and music style with a fresh arrangement, always sung by Arijit Singh. [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) (cover mode) writes the song, then Lyra separates its vocal, re-sings it as Arijit Singh and masters the mix. The first time, Lyra installs ACE-Step automatically (`backend/tools/setup_acestep.sh`, about 5-10 minutes and several GB). Needs a GPU (Colab T4 is enough).
 
+### ACE · Arijit (trained voice, no conversion)
+
+Train ACE-Step 1.5 to sing in Arijit Singh's voice once (**Engine → ACE · Arijit → Train his voice**): add 15-30 clean studio songs, and Lyra reads their lyrics, cuts them into 30-60 s pieces and trains a LoRA (a few hours on a Colab T4; Kaggle is safer for long runs). Songs, checkpoints and the finished voice are kept on Google Drive (`MyDrive/lyra-voices/ace/arijit`), and training continues from the last checkpoint after a disconnect. Then pick the **ACE · Arijit** engine: your uploaded song goes straight to ACE-Step, which sings a new version in his voice with only a light master, so nothing is lost to conversion. Make full song uses the trained voice too. Personal use only.
+
 ## Architecture
 
 ![System overview](docs/architecture/system-overview.png)
