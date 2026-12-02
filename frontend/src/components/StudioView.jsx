@@ -235,7 +235,6 @@ export default function StudioView({
   const [showAceTrainer, setShowAceTrainer] = useState(false);
   const [aceStrength, setAceStrength] = useState(0.7);
   const [aceLyrics, setAceLyrics] = useState('');
-  const [showAceLyrics, setShowAceLyrics] = useState(false);
   useEffect(() => {
     // the ACE engine sings as Arijit only; another singer goes back to RVC
     if (selectedEngine === 'ace' && selectedModel !== 'arijit_singh') setSelectedEngine('rvc');
@@ -1071,7 +1070,7 @@ export default function StudioView({
     (ingestMethod === 'spotify' && spotifyUrl && spotifyUrl.trim()) ||
     (ingestMethod === 'youtube' && youtubeUrl && youtubeUrl.trim()) ||
     (ingestMethod === 'record' && audioFile)
-  );
+  ) && (selectedEngine !== 'ace' || aceLyrics.trim().length > 0);
 
   const maxDuration = duration > 0 ? duration : (currentResults?.duration || 180);
   const playhead = isSeeking ? seekTime : currentTime;
@@ -2288,15 +2287,14 @@ export default function StudioView({
                               <FillRange value={aceStrength} min={0.3} max={1} step={0.05} color="#f472b6" onChange={(e) => setAceStrength(parseFloat(e.target.value))} />
                               <div className="flex justify-between text-[10px] text-white/35 mt-1"><span>More creative</span><span>Same melody &amp; music</span></div>
                             </label>
-                            {showAceLyrics ? (
-                              <textarea value={aceLyrics} onChange={(e) => setAceLyrics(e.target.value)} rows={4}
-                                placeholder="Lyrics (optional). Leave empty and Lyra reads them from the song."
+                            <label className="block">
+                              <div className="text-[11px] text-white/65 mb-1.5">Lyrics <span className="text-[#f472b6]">(required)</span></div>
+                              <textarea value={aceLyrics} onChange={(e) => setAceLyrics(e.target.value)} rows={5}
+                                placeholder="Paste the song's full lyrics here. Put a blank line between verses and chorus."
                                 className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-2 text-xs outline-none focus:border-[#f472b6]/60 resize-y" />
-                            ) : (
-                              <button type="button" className="text-[11px] text-white/45 hover:text-white underline" onClick={() => setShowAceLyrics(true)}>Add or fix lyrics (optional)</button>
-                            )}
+                            </label>
                             <div className="flex items-center justify-between text-[10px] text-white/35">
-                              <span>ACE re-creates the music; RVC / Seed-VC keep the original music exactly.</span>
+                              <span>Always a male voice, on your song's original music.</span>
                               <button type="button" className="underline hover:text-white" onClick={() => setShowAceTrainer(true)}>Voice</button>
                             </div>
                           </div>

@@ -590,6 +590,8 @@ async def start_conversion(
             raise HTTPException(status_code=400, detail="The ACE engine is available for Arijit Singh only.")
         if not ace_voice.lora_path(v):
             raise HTTPException(status_code=400, detail="Train the Arijit ACE voice first (Engine: ACE, then Train voice).")
+        if not (ace_lyrics or "").strip():
+            raise HTTPException(status_code=400, detail="Paste the song's lyrics for the ACE engine (they are required).")
 
     source_type = "file" if audio_file else _url_source(url)
     job_id = job_manager.create_job(metadata={
