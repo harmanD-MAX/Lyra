@@ -360,9 +360,9 @@ def stop_training(voice: str) -> bool:
     if _TRAINING["voice"] != voice:
         return False
     _TRAINING["stop"] = True
-    proc = _TRAINING.get("proc")
-    if proc and proc.poll() is None:
-        proc.terminate()
+    for proc in [_TRAINING.get("proc")] + list(_TRAINING.get("procs") or []):
+        if proc and proc.poll() is None:
+            proc.terminate()
     return True
 
 
@@ -395,6 +395,57 @@ def _gpu_count() -> int:
         return max(1, sum(1 for line in out.splitlines() if line.startswith("GPU ")))
     except Exception:
         return 1
+
+
+def _run_parallel(jobs: List[tuple], cwd: str, monitor, log_dir: str) -> List[tuple]:
+    """
+    Run one process per GPU at the same time. jobs: [(cmd, gpu index)]. Each sees only its GPU
+    (CUDA_VISIBLE_DEVICES). monitor() is called every 2 s for progress. Returns [(exit code, last lines)].
+    """
+    os.makedirs(log_dir, exist_ok=True)
+    procs, logs = [], []
+    for k, (cmd, gpu) in enumerate(jobs):
+        env = dict(os.environ)
+        env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
+        env["CUDA_VISIBLE_DEVICES"] = str(gpu)
+        env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+        log = open(os.path.join(log_dir, f"gpu{gpu}_{k}.log"), "w")
+        logs.append(log)
+        procs.append(subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT))
+    _TRAINING["procs"] = procs
+    try:
+        while any(p.poll() is None for p in procs):
+            monitor()
+            if _TRAINING["stop"]:
+                for p in procs:
+                    if p.poll() is None:
+                        p.terminate()
+            time.sleep(2)
+        monitor()
+    finally:
+        _TRAINING["procs"] = []
+        for log in logs:
+            log.close()
+    out = []
+    for p, log in zip(procs, logs):
+        try:
+            with open(log.name, errors="ignore") as f:
+                tail = "".join(f.readlines()[-30:])
+        except Exception:
+            tail = ""
+        out.append((p.returncode, tail))
+    return out
+
+
+def _lyrics_cache_key(cache_dir: str, path: str) -> str:
+    """Same file name tools/ace_voice_prep.py uses for a song's cached lyrics."""
+    return os.path.join(cache_dir, f"{os.path.basename(path)}.{os.stat(path).st_size}.json")
+
+
+def _final_tensors(tensors: str) -> int:
+    if not os.path.isdir(tensors):
+        return 0
+    return sum(1 for f in os.listdir(tensors) if f.endswith(".pt") and not f.endswith(".tmp.pt"))
 
 
 def _run(voice: str, cmd: List[str], cwd: str, on_line) -> tuple:
@@ -435,10 +486,47 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
             shutil.rmtree(tensors, ignore_errors=True)
             stage["now"] = "reading the lyrics"
             _set(voice, state="preparing", progress=2, message="Analysing tempo and key of each song...")
-            songs = []
-            for name in songs_now:
+            cache_dir = os.path.join(vdir, "lyrics_cache")
+            os.makedirs(cache_dir, exist_ok=True)
+
+            def meta_of(name):
                 p = os.path.join(vdir, "songs", name)
-                songs.append({"path": p, "name": name, **_song_meta(p)})
+                key = _lyrics_cache_key(cache_dir, p)[:-5] + ".meta.json"
+                if os.path.exists(key):
+                    with open(key) as f:
+                        return {"path": p, "name": name, **json.load(f)}
+                m = _song_meta(p)
+                with open(key, "w") as f:
+                    json.dump(m, f)
+                return {"path": p, "name": name, **m}
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=max(1, min(4, os.cpu_count() or 1))) as pool:
+                songs = list(pool.map(meta_of, songs_now))
+            if _TRAINING["stop"]:
+                raise InterruptedError()
+
+            # lyrics: with several GPUs, each reads its share of the songs at the same time
+            gpus = _gpu_count()
+            todo = [sg for sg in songs if not os.path.exists(_lyrics_cache_key(cache_dir, sg["path"]))]
+            if gpus > 1 and len(todo) > 1:
+                jobs = []
+                for g in range(gpus):
+                    part = todo[g::gpus]
+                    if not part:
+                        continue
+                    part_req = os.path.join(vdir, f"_lyrics_gpu{g}.json")
+                    with open(part_req, "w") as f:
+                        json.dump({"songs": part, "out_dir": dataset, "language": "hi", "cache_dir": cache_dir,
+                                   "transcribe_only": True}, f)
+                    jobs.append(([py, os.path.join(BASE_DIR, "tools", "ace_voice_prep.py"), part_req], g))
+
+                def lyrics_progress():
+                    done = sum(1 for sg in songs if os.path.exists(_lyrics_cache_key(cache_dir, sg["path"])))
+                    _set(voice, progress=3 + 20 * done // max(1, len(songs)),
+                         message=f"Reading lyrics on {gpus} GPUs: {done}/{len(songs)} songs")
+                _run_parallel(jobs, ace, lyrics_progress, os.path.join(vdir, "logs"))
+                if _TRAINING["stop"]:
+                    raise InterruptedError()
             req = {"songs": songs, "out_dir": dataset, "tag": cfg["tag"], "caption": cfg["caption"], "language": "hi",
                    "cache_dir": os.path.join(vdir, "lyrics_cache")}
             os.makedirs(dataset, exist_ok=True)
@@ -463,19 +551,46 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
                                    "where he sings most of the time.")
             _set(voice, pieces=report["pieces"], skipped=report.get("skipped", []), prepared_songs=songs_now)
 
-        # 2. preprocess to tensors (VAE + text encoder, then DiT encoder)
-        if not os.path.isdir(tensors) or not any(f.endswith(".pt") for f in os.listdir(tensors)):
+        # 2. preprocess to tensors (VAE + text encoder, then DiT encoder); pieces already
+        #    converted are skipped, and with several GPUs each converts its share at the same time
+        with open(os.path.join(dataset, "dataset.json"), encoding="utf-8") as f:
+            ds = json.load(f)
+        pieces = len(ds.get("samples", []))
+        if _final_tensors(tensors) < pieces:
             stage["now"] = "converting the pieces"
-            _set(voice, state="preparing", progress=26, message="Converting the pieces for training...")
-            rc, tail = _run(voice, [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
-                                    "--model-variant", "turbo", "--preprocess",
-                                    "--dataset-json", os.path.join(dataset, "dataset.json"), "--audio-dir", dataset,
-                                    "--tensor-output", tensors, "--max-duration", "90"],
-                            ace, lambda line: None)
+            gpus = _gpu_count()
+            os.makedirs(tensors, exist_ok=True)
+            base_cmd = [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
+                        "--model-variant", "turbo", "--preprocess", "--audio-dir", dataset,
+                        "--tensor-output", tensors, "--max-duration", "90"]
+            note = f" on {gpus} GPUs" if gpus > 1 else ""
+
+            def convert_progress():
+                done = _final_tensors(tensors)
+                _set(voice, state="preparing", progress=26 + 13 * done // max(1, pieces),
+                     message=f"Converting the pieces for training{note}: {done}/{pieces}")
+            convert_progress()
+            if gpus > 1:
+                jobs = []
+                for g in range(gpus):
+                    part = {"metadata": ds.get("metadata", {}), "samples": ds["samples"][g::gpus]}
+                    part_path = os.path.join(dataset, f"_part_gpu{g}.json")
+                    with open(part_path, "w", encoding="utf-8") as f:
+                        json.dump(part, f, ensure_ascii=False)
+                    jobs.append((base_cmd + ["--dataset-json", part_path], g))
+                results = _run_parallel(jobs, ace, convert_progress, os.path.join(vdir, "logs"))
+                tail = "\n".join(t for _, t in results)
+            else:
+                rc, tail = _run(voice, base_cmd + ["--dataset-json", os.path.join(dataset, "dataset.json")],
+                                ace, lambda line: None)
             if _TRAINING["stop"]:
                 raise InterruptedError()
-            if rc != 0 or not os.path.isdir(tensors) or not any(f.endswith(".pt") for f in os.listdir(tensors)):
+            if _final_tensors(tensors) == 0:
                 raise RuntimeError("Converting the pieces failed: " + tail[-500:])
+        # half-finished intermediates (from a stop) would be picked up as training samples
+        for f in os.listdir(tensors):
+            if f.endswith(".tmp.pt"):
+                os.remove(os.path.join(tensors, f))
 
         # 3. train (resumes from the last checkpoint when there is one)
         stage["now"] = "training"

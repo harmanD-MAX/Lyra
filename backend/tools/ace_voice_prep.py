@@ -87,8 +87,19 @@ def main():
         os.replace(key + ".tmp", key)
         return segs, False
 
-    samples, skipped = [], []
     songs = req["songs"]
+    if req.get("transcribe_only"):
+        # one GPU's share of the songs: only read their lyrics into the cache
+        for i, song in enumerate(songs):
+            name = song.get("name") or os.path.basename(song["path"])
+            try:
+                read(song["path"])
+            except Exception as e:
+                print(f"could not read {name}: {e}", flush=True)
+            progress(100 * (i + 1) / max(1, len(songs)), f"read {i + 1}/{len(songs)}")
+        return
+
+    samples, skipped = [], []
     for i, song in enumerate(songs):
         name = song.get("name") or os.path.basename(song["path"])
         progress(5 + 90 * i / max(1, len(songs)), f"Reading lyrics {i + 1}/{len(songs)}: {name[:40]}")
