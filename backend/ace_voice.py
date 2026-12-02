@@ -193,7 +193,7 @@ def _checkpoints(voice: str) -> List[tuple]:
     if os.path.isdir(d):
         for name in os.listdir(d):
             m = re.match(r"^epoch_(\d+)", name)
-            if m and os.path.exists(os.path.join(d, name, "adapter_model.safetensors")):
+            if m and _adapter_dir(os.path.join(d, name)):
                 out.append((int(m.group(1)), os.path.join(d, name)))
     return sorted(out)
 
@@ -211,9 +211,28 @@ def _log_tail(voice: str, lines: int = 14) -> List[str]:
         return []
 
 
+def _recover_finished(voice: str):
+    """A run that finished (final adapter on disk) but was not installed: install it now."""
+    final = _adapter_dir(os.path.join(work_dir(voice), "train", "final"))
+    if not final:
+        return
+    current = lora_path(voice)
+    newer = not current or os.path.getmtime(os.path.join(final, "adapter_model.safetensors")) > \
+        os.path.getmtime(os.path.join(current, "adapter_model.safetensors")) + 1
+    if newer:
+        _install_lora(voice, final)
+        _set(voice, state="ready", progress=100, message=f"{VOICES[voice]['name']} voice is ready",
+             trained_at=os.path.getmtime(final))
+
+
 def status(voice: str) -> dict:
-    st = read_status(voice)
     running = _TRAINING["voice"] == voice
+    if not running:
+        try:
+            _recover_finished(voice)
+        except Exception as e:
+            logger.warning(f"Could not recover the finished voice: {e}")
+    st = read_status(voice)
     if st.get("state") in ("preparing", "training", "downloading") and not running:
         st["state"] = "interrupted"  # e.g. Colab restarted mid-training
         st["message"] = "Training was interrupted. Continue to pick up from the last checkpoint."
@@ -433,7 +452,18 @@ def use_latest_checkpoint(voice: str) -> dict:
     return _set(voice, state="ready", message=f"Using the voice from epoch {ck[-1][0]}", trained_at=time.time())
 
 
+def _adapter_dir(d: str) -> Optional[str]:
+    """Folder holding adapter_config.json + adapter_model.safetensors: `d` itself, or `d/adapter`
+    (ACE-Step saves there when the flat save is unavailable, e.g. two-GPU training)."""
+    for cand in (d, os.path.join(d, "adapter")):
+        if os.path.exists(os.path.join(cand, "adapter_model.safetensors")) and \
+                os.path.exists(os.path.join(cand, "adapter_config.json")):
+            return cand
+    return None
+
+
 def _install_lora(voice: str, src_dir: str):
+    src_dir = _adapter_dir(src_dir) or src_dir
     dest = os.path.join(voice_dir(voice), "lora")
     tmp = dest + ".tmp"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -690,27 +720,39 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
             cmd += ["--resume-from", ck[-1][1]]
 
         times = []  # seconds per finished epoch, for the time-left estimate
+        marks = []  # (time, epoch) at each saved checkpoint
+
+        def report(e: int, total: int):
+            left = ""
+            if times:
+                recent = times[-5:]
+                secs = sum(recent) / len(recent) * max(0, total - e)
+                left = f" · about {int(secs // 3600)}h {int(secs % 3600 // 60):02d}m left"
+            gpu_note = f" on {gpus} GPUs" if gpus > 1 else ""
+            _set(voice, epoch=e, progress=40 + int(58 * e / max(1, total)),
+                 message=f"Training the voice{gpu_note}: epoch {e} of {total}{left}")
 
         def train_line(line):
+            ck_line = re.search(r"checkpoint saved to .*\(epoch (\d+), step \d+\)", line, re.IGNORECASE)
+            if ck_line:
+                e = int(ck_line.group(1))
+                marks.append((time.time(), e))
+                if len(marks) >= 2 and marks[-1][1] > marks[-2][1]:
+                    per = (marks[-1][0] - marks[-2][0]) / (marks[-1][1] - marks[-2][1])
+                    times.extend([per] * (marks[-1][1] - marks[-2][1]))
+                report(e, epochs)
+                return
             done = re.search(r"\[OK\] Epoch (\d+)/(\d+) in ([\d.]+)s", line)
             if done:
                 times.append(float(done.group(3)))
             m = re.search(r"Epoch (\d+)/(\d+)", line)
             if m:
-                e, total = int(m.group(1)), int(m.group(2))
-                left = ""
-                if times:
-                    recent = times[-5:]
-                    secs = sum(recent) / len(recent) * max(0, total - e)
-                    left = f" · about {int(secs // 3600)}h {int(secs % 3600 // 60):02d}m left"
-                gpu_note = f" on {gpus} GPUs" if gpus > 1 else ""
-                _set(voice, epoch=e, progress=40 + int(58 * e / max(1, total)),
-                     message=f"Training the voice{gpu_note}: epoch {e} of {total}{left}")
+                report(int(m.group(1)), int(m.group(2)))
         rc, tail = _run(voice, cmd, ace, train_line)
         if _TRAINING["stop"]:
             raise InterruptedError()
         final = os.path.join(train_dir, "final")
-        if rc != 0 or not os.path.exists(os.path.join(final, "adapter_model.safetensors")):
+        if rc != 0 or not _adapter_dir(final):
             if "out of memory" in tail.lower():
                 raise RuntimeError("The GPU ran out of memory while training. Use Kaggle or a bigger GPU, "
                                    "or continue (it resumes from the last checkpoint).")
