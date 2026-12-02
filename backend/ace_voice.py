@@ -490,13 +490,36 @@ def start_training(voice: str, epochs: int = 100, restart: bool = False) -> dict
     return status(voice)
 
 
+def _end_group(proc, grace: float = 15.0):
+    """
+    End a process and everything it started. ACE-Step's multi-GPU training starts one worker per
+    GPU; ending only the main process leaves those running (and Lyra waiting for them). Each
+    process Lyra starts leads its own process group, so the whole group is ended; anything still
+    alive after `grace` seconds is killed.
+    """
+    import signal
+    if not proc or proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except Exception:
+        proc.terminate()
+
+    def force():
+        time.sleep(grace)
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except Exception:
+            pass
+    threading.Thread(target=force, daemon=True).start()
+
+
 def stop_training(voice: str) -> bool:
     if _TRAINING["voice"] != voice:
         return False
     _TRAINING["stop"] = True
     for proc in [_TRAINING.get("proc")] + list(_TRAINING.get("procs") or []):
-        if proc and proc.poll() is None:
-            proc.terminate()
+        _end_group(proc)
     return True
 
 
@@ -558,6 +581,7 @@ def _run_parallel(jobs: List[tuple], cwd: str, monitor, log_dir: str) -> List[tu
         log = open(os.path.join(log_dir, f"gpu{gpu}_{k}.log"), "w")
         logs.append(log)
         procs.append(subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log,
+                                      start_new_session=True,  # own process group: Stop ends its workers too
                                       stderr=subprocess.STDOUT))
     _TRAINING["procs"] = procs
     try:
@@ -566,7 +590,7 @@ def _run_parallel(jobs: List[tuple], cwd: str, monitor, log_dir: str) -> List[tu
             if _TRAINING["stop"]:
                 for p in procs:
                     if p.poll() is None:
-                        p.terminate()
+                        _end_group(p)
             time.sleep(2)
         monitor()
     finally:
@@ -601,6 +625,7 @@ def _run(voice: str, cmd: List[str], cwd: str, on_line) -> tuple:
     env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     env["MPLBACKEND"] = "Agg"  # Jupyter/Kaggle set an inline backend these environments lack
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            start_new_session=True,  # own process group: Stop ends the per-GPU workers too
                             stderr=subprocess.STDOUT, text=True, bufsize=1)
     _TRAINING["proc"] = proc
     tail = []
