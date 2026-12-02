@@ -786,11 +786,24 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
                 recent = times[-5:]
                 secs = sum(recent) / len(recent) * max(0, total - e)
                 left = f" · about {int(secs // 3600)}h {int(secs % 3600 // 60):02d}m left"
+            elif e < total:
+                nxt = (e // 5 + 1) * 5  # ACE-Step reports when it saves a checkpoint, every 5 epochs
+                left = f" · time left shows at epoch {min(nxt, total)}"
             gpu_note = f" on {gpus} GPUs" if gpus > 1 else ""
             _set(voice, epoch=e, progress=40 + int(58 * e / max(1, total)),
                  message=f"Training the voice{gpu_note}: epoch {e} of {total}{left}")
 
         def train_line(line):
+            # the clock starts when training starts or resumes, so the first checkpoint gives a speed
+            resumed = re.search(r"Resumed from epoch (\d+)", line)
+            if resumed:
+                marks[:] = [(time.time(), int(resumed.group(1)))]
+                report(int(resumed.group(1)), epochs)
+                return
+            if "Starting training" in line and not marks:
+                marks.append((time.time(), 0))
+                report(0, epochs)
+                return
             ck_line = re.search(r"checkpoint saved to .*\(epoch (\d+), step \d+\)", line, re.IGNORECASE)
             if ck_line:
                 e = int(ck_line.group(1))
