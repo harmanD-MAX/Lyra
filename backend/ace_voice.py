@@ -186,9 +186,7 @@ def _set(voice: str, **changes) -> dict:
         return st
 
 
-def _checkpoints(voice: str) -> List[tuple]:
-    """[(epoch, path)] of saved training checkpoints, oldest first."""
-    d = os.path.join(work_dir(voice), "train", "checkpoints")
+def _list_checkpoints(d: str) -> List[tuple]:
     out = []
     if os.path.isdir(d):
         for name in os.listdir(d):
@@ -196,6 +194,65 @@ def _checkpoints(voice: str) -> List[tuple]:
             if m and _adapter_dir(os.path.join(d, name)):
                 out.append((int(m.group(1)), os.path.join(d, name)))
     return sorted(out)
+
+
+def _backup_dir(voice: str) -> str:
+    """Latest training checkpoint, kept next to the songs (Google Drive on Colab, /kaggle/working
+    on Kaggle) so training can continue after the session ends."""
+    return os.path.join(voice_dir(voice), "progress_backup")
+
+
+def _checkpoints(voice: str) -> List[tuple]:
+    """[(epoch, path)] of saved training checkpoints, oldest first (the backup when none are here)."""
+    here = _list_checkpoints(os.path.join(work_dir(voice), "train", "checkpoints"))
+    return here or _list_checkpoints(_backup_dir(voice))
+
+
+_BACKUP_LOCK = threading.Lock()
+
+
+def _backup_latest(voice: str):
+    """Copy the newest checkpoint to the backup folder (keeps only that one)."""
+    with _BACKUP_LOCK:
+        here = _list_checkpoints(os.path.join(work_dir(voice), "train", "checkpoints"))
+        if not here:
+            return
+        epoch, src = here[-1]
+        bdir = _backup_dir(voice)
+        dest = os.path.join(bdir, os.path.basename(src))
+        if os.path.isdir(dest):
+            return
+        size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(src) for f in fs)
+        os.makedirs(bdir, exist_ok=True)
+        if _free_gb(bdir) * 1e9 < size * 1.5:
+            logger.warning("Not enough space to back up the training checkpoint")
+            return
+        tmp = dest + ".tmp"
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(src, tmp)
+        os.replace(tmp, dest)
+        for name in os.listdir(bdir):  # only the newest is kept
+            if name != os.path.basename(dest):
+                shutil.rmtree(os.path.join(bdir, name), ignore_errors=True)
+        logger.info(f"Training progress backed up (epoch {epoch}) to {dest}")
+
+
+def _backup_quietly(voice: str):
+    try:
+        _backup_latest(voice)
+    except Exception as e:
+        logger.warning(f"Could not back up the training checkpoint: {e}")
+
+
+def _restore_backup(voice: str):
+    """New session: put the backed-up checkpoint back where ACE-Step can resume from it."""
+    ck_dir = os.path.join(work_dir(voice), "train", "checkpoints")
+    if _list_checkpoints(ck_dir):
+        return
+    backup = _list_checkpoints(_backup_dir(voice))
+    if backup:
+        os.makedirs(ck_dir, exist_ok=True)
+        shutil.copytree(backup[-1][1], os.path.join(ck_dir, os.path.basename(backup[-1][1])))
 
 
 def _log_tail(voice: str, lines: int = 14) -> List[str]:
@@ -715,7 +772,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         gpus = _gpu_count()
         if gpus > 1:  # e.g. Kaggle T4 x2: train on all of them (DDP), close to twice as fast
             cmd += ["--num-devices", str(gpus), "--strategy", "ddp"]
-        ck = _checkpoints(voice)
+        _restore_backup(voice)
+        ck = _list_checkpoints(os.path.join(train_dir, "checkpoints"))
         if ck:
             cmd += ["--resume-from", ck[-1][1]]
 
@@ -741,6 +799,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
                     per = (marks[-1][0] - marks[-2][0]) / (marks[-1][1] - marks[-2][1])
                     times.extend([per] * (marks[-1][1] - marks[-2][1]))
                 report(e, epochs)
+                # keep a copy where it survives the session ending (Drive / /kaggle/working)
+                threading.Thread(target=_backup_quietly, args=(voice,), daemon=True).start()
                 return
             done = re.search(r"\[OK\] Epoch (\d+)/(\d+) in ([\d.]+)s", line)
             if done:
@@ -775,6 +835,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
                    "latest start-kaggle.sh (it keeps big training files in /tmp), then continue.")
         _set(voice, state="error", message=msg[:600])
     finally:
+        if stage["now"] == "training":
+            _backup_quietly(voice)  # whatever happened, keep the newest checkpoint safe
         _TRAINING.update(voice=None, proc=None, stop=False)
         try:
             audio_processor.clear_memory()
