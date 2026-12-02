@@ -13,6 +13,7 @@ import {
 import ProcessingStatus from './ProcessingStatus';
 import ComposerTools from './ComposerTools';
 import ReelStudio from './ReelStudio';
+import FullSong from './FullSong';
 import DownloadHelper, { useHelperStatus } from './DownloadHelper';
 import VoiceRing from './VoiceRing';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
@@ -192,6 +193,7 @@ export default function StudioView({
 }) {
   const [showComposerTools, setShowComposerTools] = useState(false);
   const [showReelStudio, setShowReelStudio] = useState(false);
+  const [showFullSong, setShowFullSong] = useState(false);
   const [showHelper, setShowHelper] = useState(false);
   const helperStatus = useHelperStatus(true, 15000);
   // Optional reference mastering: master to sound like a finished song the user picks
@@ -1783,6 +1785,18 @@ export default function StudioView({
                       >
                         <Clapperboard /> Create reel
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Object.values(stemAudiosRef.current || {}).forEach((el) => { try { el?.pause(); } catch (e) { } });
+                          setIsPlaying(false);
+                          setShowFullSong(true);
+                        }}
+                        className="btn btn-outline-gold btn-sm"
+                        title="A new full song from this one, same lyrics, melody and style, sung by Arijit Singh"
+                      >
+                        <Sparkles /> Make full song
+                      </button>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {currentResults.saved_to_cloud ? (
@@ -2354,6 +2368,8 @@ export default function StudioView({
       )}
 
       <DownloadHelper open={showHelper} onClose={() => setShowHelper(false)} />
+
+      <FullSong open={showFullSong} onClose={() => setShowFullSong(false)} job={currentJob} />
 
       <ReelStudio
         open={showReelStudio}

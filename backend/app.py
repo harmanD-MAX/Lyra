@@ -38,6 +38,7 @@ import separation
 import studio_pipeline
 import voices
 import reel_studio
+import full_song
 import helper_bridge
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1790,6 +1791,77 @@ async def helper_task_result(task_id: str, request: Request, file: UploadFile = 
     except KeyError:
         raise HTTPException(status_code=404, detail="Unknown task")
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Make full song: ACE-Step 1.5 re-sings the converted song, then Arijit Singh sings the vocal
+# ---------------------------------------------------------------------------
+
+def _full_song_public(job_id: str, st: dict) -> dict:
+    out = {k: st.get(k) for k in ("id", "status", "progress", "message", "created_at", "finished_at", "voice",
+                                  "caption", "strength", "lyrics", "engine", "language")}
+    if st.get("status") == "done":
+        stamp = int(st.get("finished_at") or 0)
+        base = f"/api/jobs/{job_id}/full_song/{st['id']}/media"
+        out["urls"] = {k: f"{base}/{k}?t={stamp}" for k in full_song.MEDIA}
+        out["download"] = {k: f"{base}/{k}?download=true&t={stamp}" for k in ("master_mp3", "master_wav")}
+    return out
+
+
+@app.get("/api/jobs/{job_id}/full_song")
+async def full_song_list(job_id: str):
+    job_dir = _find_job_dir(job_id, job_manager.get_job(job_id))
+    return {"installed": full_song.installed(), "voice": "Arijit Singh",
+            "default_caption": full_song.default_caption(job_dir),
+            "runs": [_full_song_public(job_id, st) for st in full_song.list_runs(job_dir)]}
+
+
+@app.post("/api/jobs/{job_id}/full_song")
+async def full_song_start(job_id: str, request: Request):
+    """Body: {lyrics?: str (empty = the song's own lyrics), caption?: str, strength?: 0.1..1}."""
+    _require_user(request)
+    job_dir = _find_job_dir(job_id, job_manager.get_job(job_id))
+    if not os.path.isdir(job_dir):
+        raise HTTPException(status_code=404, detail="Song not found")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    try:
+        st = full_song.start(job_dir, lyrics=str(body.get("lyrics") or ""), caption=str(body.get("caption") or ""),
+                             strength=float(body.get("strength") or 0.7))
+    except (RuntimeError, ValueError) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return _full_song_public(job_id, st)
+
+
+@app.get("/api/jobs/{job_id}/full_song/{run_id}")
+async def full_song_status(job_id: str, run_id: str):
+    job_dir = _find_job_dir(job_id, job_manager.get_job(job_id))
+    try:
+        st = full_song.read_status(full_song.run_dir(job_dir, run_id))
+    except ValueError:
+        st = {}
+    if not st:
+        raise HTTPException(status_code=404, detail="Not found")
+    return _full_song_public(job_id, st)
+
+
+@app.api_route("/api/jobs/{job_id}/full_song/{run_id}/media/{kind}", methods=["GET", "HEAD"])
+async def full_song_media(job_id: str, run_id: str, kind: str, request: Request, download: bool = False):
+    job_dir = _find_job_dir(job_id, job_manager.get_job(job_id))
+    if kind not in full_song.MEDIA:
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        path = os.path.join(full_song.run_dir(job_dir, run_id), full_song.MEDIA[kind])
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Not found")
+    media = "audio/mpeg" if path.endswith(".mp3") else "audio/wav"
+    title = re.sub(r"[^A-Za-z0-9 _-]+", "", ((job_manager.get_job(job_id) or {}).get("results") or {}).get("title") or "Lyra")[:50]
+    return stream_audio_file(path, request, media, download=download,
+                             download_filename=f"{title} - Full Song (Arijit Singh){os.path.splitext(path)[1]}")
 
 
 # ---------------------------------------------------------------------------
