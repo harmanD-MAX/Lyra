@@ -584,14 +584,14 @@ async def start_conversion(
     if model_name == "raw" and mode != "my_voice":
         raise HTTPException(status_code=400, detail="'Keep my voice (raw)' is only available in My Voice mode.")
 
+    if engine in ("ace", "ace_ai") and not (ace_lyrics or "").strip():
+        raise HTTPException(status_code=400, detail="Paste the song's lyrics for the ACE engine (they are required).")
     if engine == "ace":
         v = ace_voice.voice_for_model(model_name)
         if not v:
             raise HTTPException(status_code=400, detail="The ACE engine is available for Arijit Singh only.")
         if not ace_voice.lora_path(v):
             raise HTTPException(status_code=400, detail="Train the Arijit ACE voice first (Engine: ACE, then Train voice).")
-        if not (ace_lyrics or "").strip():
-            raise HTTPException(status_code=400, detail="Paste the song's lyrics for the ACE engine (they are required).")
 
     source_type = "file" if audio_file else _url_source(url)
     job_id = job_manager.create_job(metadata={
@@ -611,7 +611,7 @@ async def start_conversion(
         file_path=_save_upload(audio_file, job_id) if audio_file else None,
         url=None if audio_file else url,
         model_name=model_name,
-        engine=engine if engine in ("auto", "rvc", "seedvc", "ace") else "auto",
+        engine=engine if engine in ("auto", "rvc", "seedvc", "ace", "ace_ai") else "auto",
         ace_strength=max(0.1, min(1.0, ace_strength)),
         ace_lyrics=(ace_lyrics or "")[:4096],
         pitch_shift=pitch_shift,

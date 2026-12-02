@@ -235,6 +235,7 @@ export default function StudioView({
   const [showAceTrainer, setShowAceTrainer] = useState(false);
   const [aceStrength, setAceStrength] = useState(0.7);
   const [aceLyrics, setAceLyrics] = useState('');
+  const isAceEngine = selectedEngine === 'ace' || selectedEngine === 'ace_ai';
   useEffect(() => {
     // the ACE engine sings as Arijit only; another singer goes back to RVC
     if (selectedEngine === 'ace' && selectedModel !== 'arijit_singh') setSelectedEngine('rvc');
@@ -1059,8 +1060,8 @@ export default function StudioView({
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
 
-    onStartConversion(ingestMethod, selectedEngine === 'ace'
-      ? { engine: 'ace', fixPitch: false, aceStrength, aceLyrics: aceLyrics.trim() }
+    onStartConversion(ingestMethod, isAceEngine
+      ? { engine: selectedEngine, fixPitch: false, aceStrength, aceLyrics: aceLyrics.trim() }
       : { engine: selectedEngine, fixPitch });
   };
 
@@ -1070,7 +1071,7 @@ export default function StudioView({
     (ingestMethod === 'spotify' && spotifyUrl && spotifyUrl.trim()) ||
     (ingestMethod === 'youtube' && youtubeUrl && youtubeUrl.trim()) ||
     (ingestMethod === 'record' && audioFile)
-  ) && (selectedEngine !== 'ace' || aceLyrics.trim().length > 0);
+  ) && (!isAceEngine || aceLyrics.trim().length > 0);
 
   const maxDuration = duration > 0 ? duration : (currentResults?.duration || 180);
   const playhead = isSeeking ? seekTime : currentTime;
@@ -2276,8 +2277,24 @@ export default function StudioView({
                               </span>
                             )}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedEngine('ace_ai')}
+                            className="option-card col-span-2"
+                            data-active={selectedEngine === 'ace_ai'}
+                            style={{ '--accent': '#60a5fa' }}
+                            title="ACE-Step sings your lyrics in its own clear male AI voice, following your song's melody, on your original music"
+                          >
+                            <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: '#60a5fa1a', color: '#60a5fa', border: '1px solid #60a5fa55' }}>
+                              <Sparkles className="w-4 h-4" />
+                            </span>
+                            <span className="min-w-0 flex-1 text-left">
+                              <span className="block text-sm font-semibold">ACE · AI voice</span>
+                              <span className="block text-[11px] text-white/45 truncate">Clear AI male voice · your music &amp; melody · no training</span>
+                            </span>
+                          </button>
                         </div>
-                        {selectedEngine === 'ace' ? (
+                        {isAceEngine ? (
                           <div className="mt-2 panel-inset p-3 space-y-2.5">
                             <label className="block">
                               <div className="flex justify-between text-[11px] mb-1.5">

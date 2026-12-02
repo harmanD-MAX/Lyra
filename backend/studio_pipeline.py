@@ -439,7 +439,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     progress(5, f"Starting Lyra pipeline ({'My Voice' if p.mode == 'my_voice' else 'Convert'} → {target_name})...")
     src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
     meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader")}
-    if p.engine == "ace" and not is_raw:
+    if p.engine in ("ace", "ace_ai") and not is_raw:
         return _run_ace(job_dir, p, progress, src, meta, target_name)
 
     # The engine is known before separation: Seed-VC copies everything it hears
@@ -721,9 +721,12 @@ def _run_ace(job_dir: str, p: JobParams, progress: Callable, src: dict, meta: di
     """
     import ace_voice
     import full_song
-    voice = ace_voice.voice_for_model(p.model_name)
+    ai_voice = p.engine == "ace_ai"  # ACE-Step's own voice, no trained singer
+    voice = None if ai_voice else ace_voice.voice_for_model(p.model_name)
     lora = ace_voice.lora_path(voice) if voice else None
-    if not lora:
+    if ai_voice:
+        target_name = "AI"
+    elif not lora:
         raise RuntimeError(f"The ACE voice for {target_name} isn't trained yet. Train it first "
                            "(Engine: ACE, then 'Train voice').")
     lyrics = _ace_lyrics(p.ace_lyrics)
@@ -756,12 +759,16 @@ def _run_ace(job_dir: str, p: JobParams, progress: Callable, src: dict, meta: di
         if kw.get("message"):
             report(last["pct"], kw["message"])
     extra = ", ".join(x for x in ("solo male singer, male vocals only, no female vocals",
+                                  "clear lead vocal, crisp diction, every word clearly sung",
                                   f"{round(float(analysis['bpm']))} BPM" if analysis.get("bpm") else "",
                                   analysis.get("key") or analysis.get("detected_key") or "") if x)
-    caption = ace_voice.caption_for(voice, ", ".join(x for x in (ace_voice.VOICES[voice]["caption"], extra) if x))
+    if ai_voice:
+        caption = ", ".join(x for x in ("warm emotional male vocals, romantic Bollywood Hindi song", extra) if x)[:512]
+    else:
+        caption = ace_voice.caption_for(voice, ", ".join(x for x in (ace_voice.VOICES[voice]["caption"], extra) if x))
     res = full_song.generate_with_ace(ace_source, None, lyrics, caption, max(0.1, min(1.0, float(p.ace_strength))),
                                       os.path.join(job_dir, "ace"), set_status, 32, 76, lora=lora)
-    analysis.update(engine=f"ACE-Step · {target_name} voice", engine_reason="trained ACE voice on the original music",
+    analysis.update(engine=f"ACE-Step · {target_name} voice", engine_reason=("ACE-Step's own voice" if ai_voice else "trained ACE voice") + " on the original music",
                     ace_strength=p.ace_strength, lyrics=lyrics, autotune=False, pitch_mode="off")
 
     # 4. keep only ACE-Step's vocal
