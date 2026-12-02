@@ -58,6 +58,33 @@ def voice_dir(voice: str) -> str:
     return d
 
 
+def work_dir(voice: str) -> str:
+    """
+    Big, rebuildable training files (song pieces, converted tensors, checkpoints). On Kaggle
+    they go outside /kaggle/working (LYRA_ACE_WORK_DIR), which only holds about 20 GB; songs,
+    saved lyrics and the finished voice stay in voice_dir.
+    """
+    base = os.environ.get("LYRA_ACE_WORK_DIR")
+    d = os.path.join(base, voice) if base else voice_dir(voice)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _free_gb(path: str) -> float:
+    try:
+        return shutil.disk_usage(path).free / 1e9
+    except Exception:
+        return 999.0
+
+
+def _need_space(path: str, gb: float, what: str):
+    free = _free_gb(path)
+    if free < gb:
+        raise RuntimeError(f"Not enough disk space to {what}: {free:.1f} GB free, about {gb:.0f} GB needed. "
+                           "On Kaggle, keep big files out of /kaggle/working (restart Lyra with the latest "
+                           "start-kaggle.sh), or delete old songs in My Songs.")
+
+
 def voice_for_model(model_id: str) -> Optional[str]:
     return next((v for v, c in VOICES.items() if c["model_id"] == model_id), None)
 
@@ -145,7 +172,7 @@ def _set(voice: str, **changes) -> dict:
 
 def _checkpoints(voice: str) -> List[tuple]:
     """[(epoch, path)] of saved training checkpoints, oldest first."""
-    d = os.path.join(voice_dir(voice), "train", "checkpoints")
+    d = os.path.join(work_dir(voice), "train", "checkpoints")
     out = []
     if os.path.isdir(d):
         for name in os.listdir(d):
@@ -492,7 +519,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
     cfg = VOICES[voice]
     ace = full_song.ACESTEP_DIR
     py = full_song._venv_python()
-    dataset, tensors, train_dir = (os.path.join(vdir, d) for d in ("dataset", "tensors", "train"))
+    wdir = work_dir(voice)
+    dataset, tensors, train_dir = (os.path.join(wdir, d) for d in ("dataset", "tensors", "train"))
     stage = {"now": "getting ready"}
     try:
         full_song.ensure_installed(lambda **kw: _set(voice, message=kw.get("message", ""), progress=1))
@@ -584,6 +612,7 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         pieces = len(ds.get("samples", []))
         if _final_tensors(tensors) < pieces:
             stage["now"] = "converting the pieces"
+            _need_space(wdir, max(3.0, pieces * 0.03), "convert the pieces")
             gpus = _gpu_count()
             os.makedirs(tensors, exist_ok=True)
             base_cmd = [py, "train.py", "--yes", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
@@ -631,6 +660,7 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
 
         # 3. train (resumes from the last checkpoint when there is one)
         stage["now"] = "training"
+        _need_space(wdir, 3.0, "train (checkpoints)")
         _set(voice, state="training", progress=40, message="Training the voice...")
         cmd = [py, "train.py", "--yes", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
                "--model-variant", "turbo", "--dataset-dir", tensors, "--output-dir", train_dir, "--epochs", str(epochs),
@@ -681,7 +711,11 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         _set(voice, state="stopped", message=f"Stopped by you while {stage['now']}. {kept}".strip())
     except Exception as e:
         logger.error(f"ACE voice training failed: {e}", exc_info=True)
-        _set(voice, state="error", message=str(e)[:600])
+        msg = str(e)
+        if "no space left" in msg.lower():
+            msg = ("The disk is full. On Kaggle only about 20 GB fit in /kaggle/working; restart Lyra with the "
+                   "latest start-kaggle.sh (it keeps big training files in /tmp), then continue.")
+        _set(voice, state="error", message=msg[:600])
     finally:
         _TRAINING.update(voice=None, proc=None, stop=False)
         try:
