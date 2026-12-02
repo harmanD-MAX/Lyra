@@ -53,6 +53,7 @@ def _stream(cmd, on_line: Callable[[str], None], cwd: Optional[str] = None) -> t
     """Run a command, feeding each output line to on_line. Returns (exit code, last lines)."""
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
+    env["MPLBACKEND"] = "Agg"  # Jupyter/Kaggle set an inline backend these environments lack
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, bufsize=1)
     tail = []

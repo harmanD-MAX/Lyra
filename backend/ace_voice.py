@@ -35,6 +35,7 @@ VOICES = {
     },
 }
 EPOCH_PRESETS = {"quick": 60, "standard": 100, "best": 150}
+PREP_VERSION = 2   # bump when tools/ace_voice_prep.py changes how pieces are made (rebuilds from saved lyrics)
 
 _LOCK = threading.Lock()
 _TRAINING = {"voice": None, "proc": None, "stop": False}
@@ -409,6 +410,7 @@ def _run_parallel(jobs: List[tuple], cwd: str, monitor, log_dir: str) -> List[tu
         env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
         env["CUDA_VISIBLE_DEVICES"] = str(gpu)
         env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+        env["MPLBACKEND"] = "Agg"  # Jupyter/Kaggle set an inline backend these environments lack
         log = open(os.path.join(log_dir, f"gpu{gpu}_{k}.log"), "w")
         logs.append(log)
         procs.append(subprocess.Popen(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT))
@@ -452,6 +454,7 @@ def _run(voice: str, cmd: List[str], cwd: str, on_line) -> tuple:
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
     env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    env["MPLBACKEND"] = "Agg"  # Jupyter/Kaggle set an inline backend these environments lack
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
     _TRAINING["proc"] = proc
     tail = []
@@ -481,7 +484,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
         # 1. prepare: lyrics, captions, pieces (only when songs changed or never done)
         songs_now = [s["name"] for s in list_songs(voice)]
         st = read_status(voice)
-        if not os.path.exists(os.path.join(dataset, "dataset.json")) or st.get("prepared_songs") != songs_now:
+        if (not os.path.exists(os.path.join(dataset, "dataset.json")) or st.get("prepared_songs") != songs_now
+                or st.get("prep_version") != PREP_VERSION):
             shutil.rmtree(dataset, ignore_errors=True)
             shutil.rmtree(tensors, ignore_errors=True)
             stage["now"] = "reading the lyrics"
@@ -549,7 +553,8 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
             if report.get("pieces", 0) < 10:
                 raise RuntimeError(f"Only {report.get('pieces', 0)} usable pieces were found. Add more clean songs "
                                    "where he sings most of the time.")
-            _set(voice, pieces=report["pieces"], skipped=report.get("skipped", []), prepared_songs=songs_now)
+            _set(voice, pieces=report["pieces"], skipped=report.get("skipped", []), prepared_songs=songs_now,
+                 prep_version=PREP_VERSION)
 
         # 2. preprocess to tensors (VAE + text encoder, then DiT encoder); pieces already
         #    converted are skipped, and with several GPUs each converts its share at the same time

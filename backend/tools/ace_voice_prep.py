@@ -115,8 +115,10 @@ def main():
             continue
         if cached:
             progress(5 + 90 * i / max(1, len(songs)), f"Lyrics {i + 1}/{len(songs)} already read: {name[:40]}")
-        segs = [s for s in raw if s.get("text", "").strip() and s.get("no_speech_prob", 0) < 0.6]
-        if len(segs) < 6:
+        # Whisper often rates sung (a cappella) lines as "probably not speech"; keep any line
+        # with real text unless Whisper is nearly sure it is silence
+        segs = [s for s in raw if len(s.get("text", "").strip()) > 2 and s.get("no_speech_prob", 0) < 0.95]
+        if len(segs) < 3:
             skipped.append({"song": name, "why": "almost no singing found"})
             continue
         cuts = cut_points(segs, total)
