@@ -567,7 +567,10 @@ def _train(voice: str, epochs: int, restart: bool, full_song):
             os.makedirs(tensors, exist_ok=True)
             base_cmd = [py, "train.py", "fixed", "--checkpoint-dir", os.path.join(ace, "checkpoints"),
                         "--model-variant", "turbo", "--preprocess", "--audio-dir", dataset,
-                        "--tensor-output", tensors, "--max-duration", "90"]
+                        "--tensor-output", tensors, "--max-duration", "90",
+                        # required by ACE-Step's option checker even when only converting
+                        # (it returns before training); the same folders training uses
+                        "--dataset-dir", tensors, "--output-dir", train_dir]
             note = f" on {gpus} GPUs" if gpus > 1 else ""
 
             def convert_progress():
