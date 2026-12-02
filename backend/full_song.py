@@ -73,8 +73,33 @@ def _progress_lines(set_status, lo: int, hi: int) -> Callable[[str], None]:
     return on_line
 
 
+def _uv() -> Optional[str]:
+    for cand in (shutil.which("uv"), os.path.expanduser("~/.local/bin/uv"), os.path.expanduser("~/.cargo/bin/uv")):
+        if cand and os.path.exists(cand):
+            return cand
+    return None
+
+
+def _ensure_extras(set_status):
+    """Whisper (lyrics) must be importable in ACE-Step's Python; put it back if a sync removed it."""
+    ok = subprocess.run([_venv_python(), "-c", "import whisper, soundfile"], capture_output=True).returncode == 0
+    if ok:
+        return
+    set_status(message="Adding the lyrics reader (Whisper) to the song engine...")
+    uv = _uv()
+    if uv:
+        cmd = [uv, "pip", "install", "--python", _venv_python(), "openai-whisper", "soundfile"]
+    else:  # uv-made environments have no pip until ensurepip runs
+        subprocess.run([_venv_python(), "-m", "ensurepip", "--upgrade"], capture_output=True)
+        cmd = [_venv_python(), "-m", "pip", "install", "openai-whisper", "soundfile"]
+    rc, tail = _stream(cmd, lambda line: None)
+    if rc != 0 or subprocess.run([_venv_python(), "-c", "import whisper"], capture_output=True).returncode != 0:
+        raise RuntimeError("Could not install Whisper for reading lyrics: " + tail[-400:])
+
+
 def ensure_installed(set_status):
     if installed():
+        _ensure_extras(set_status)
         return
     set_status(progress=1, message="Installing the song engine (first time only, about 5-10 minutes)...")
     script = os.path.join(BASE_DIR, "tools", "setup_acestep.sh")
@@ -83,6 +108,7 @@ def ensure_installed(set_status):
     rc, tail = _stream(["bash", script], _progress_lines(set_status, 0, 100))
     if rc != 0 or not installed():
         raise RuntimeError("Could not install ACE-Step: " + tail[-600:])
+    _ensure_extras(set_status)
 
 
 # ---------------------------------------------------------------------------

@@ -99,6 +99,11 @@ def main():
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", song["path"],
                             "-ac", "2", "-ar", "48000", piece], capture_output=True, check=True)
             bits = [req.get("caption") or ""]
+            low = name.lower()
+            if any(w in low for w in ("vocals only", "vocal only", "without music", "acapella", "a cappella",
+                                      "a capella", "acappella")):
+                # so "no instruments" is learned from these words, not from the voice's trigger word
+                bits.append("a cappella, vocals only, no instruments")
             if song.get("bpm"):
                 bits.append(f"{round(float(song['bpm']))} BPM")
             if song.get("key"):

@@ -29,8 +29,12 @@ fi
 cd "$DEST"
 echo "LYRA_PROGRESS 8 Installing ACE-Step (first time takes a few minutes)..."
 uv sync
-uv pip install --quiet openai-whisper soundfile
 echo "LYRA_PROGRESS 14 Downloading ACE-Step models (first time only)..."
 uv run acestep-download || echo "Model download reported a problem; models will download on first use."
+# Whisper reads lyrics. Installed last and straight into ACE-Step's Python, because
+# "uv run" / "uv sync" can remove packages that are not in ACE-Step's own lock file.
+echo "LYRA_PROGRESS 15 Adding the lyrics reader (Whisper)..."
+uv pip install --python "$DEST/.venv/bin/python" openai-whisper soundfile
+"$DEST/.venv/bin/python" -c "import whisper, soundfile" || { echo "Whisper could not be installed"; exit 1; }
 touch "$DEST/.lyra_ready"
 echo "LYRA_PROGRESS 16 ACE-Step is installed."
