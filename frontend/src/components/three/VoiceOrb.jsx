@@ -50,15 +50,17 @@ void main(){
   float fres = pow(1.0 - max(dot(vNormal, vView), 0.0), 2.4);
   vec3 col = mix(uColorA, uColorB, smoothstep(-0.15, 0.25, vDisp));
   float bands = 0.5 + 0.5 * sin(vDisp * 60.0 + uTime);
-  vec3 c = col * (0.18 + 0.35 * bands) + col * fres * 1.6;
-  gl_FragColor = vec4(c, 0.55 + fres * 0.45);
+  // light theme: a pale, glassy body with flowing colour bands and a saturated rim
+  vec3 body = mix(col, vec3(1.0), 0.62 - 0.32 * bands);
+  vec3 c = mix(body, col * 1.1, clamp(fres * 1.3, 0.0, 1.0));
+  gl_FragColor = vec4(c, 0.78 + fres * 0.22);
 }`;
 
 /**
  * A living "voice" orb: noise-displaced sphere, particle halo and orbit rings.
  * Reacts to the cursor; pauses when off-screen.
  */
-export default function VoiceOrb({ className = '', colorA = '#635bff', colorB = '#00a99a', scale = 1, interactive = true, active = false, levelRef = null }) {
+export default function VoiceOrb({ className = '', colorA = '#635bff', colorB = '#e5468f', scale = 1, interactive = true, active = false, levelRef = null }) {
   const [wrapRef, inView] = useInView();
   const mountRef = useRef(null);
   const inViewRef = useRef(inView);
@@ -97,7 +99,7 @@ export default function VoiceOrb({ className = '', colorA = '#635bff', colorB = 
 
     const wire = new THREE.Mesh(
       new THREE.IcosahedronGeometry(1.75, 2),
-      new THREE.MeshBasicMaterial({ color: colorA, wireframe: true, transparent: true, opacity: 0.08 }),
+      new THREE.MeshBasicMaterial({ color: colorA, wireframe: true, transparent: true, opacity: 0.14 }),
     );
     group.add(wire);
 

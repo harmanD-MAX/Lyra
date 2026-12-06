@@ -48,13 +48,13 @@ export default function ProcessingStatus({ job, selectedModel, onReset }) {
             className="absolute inset-0"
             active={isProcessing}
             colorA={isError ? '#fb7185' : '#635bff'}
-            colorB={isError ? '#fda4af' : '#00a99a'}
+            colorB={isError ? '#fda4af' : '#e5468f'}
             interactive={false}
             scale={0.62}
           />
           </Suspense>
           <div className="absolute inset-0 grid place-items-center pointer-events-none">
-            <span className="text-2xl font-bold font-mono text-white ">{progress}%</span>
+            <span className="px-3 py-1 rounded-full bg-[#ffffff]/85 backdrop-blur shadow-[0_6px_16px_-6px_rgba(50,50,93,0.4)] text-xl font-bold font-mono text-white tabular-nums">{progress}%</span>
           </div>
         </div>
 
