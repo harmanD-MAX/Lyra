@@ -36,7 +36,7 @@ export default function AccountMenu({ user, onSignOut, onOpenSongs, align = 'rig
       {open && (
         <div
           role="menu"
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-2 w-64 rounded-2xl border border-white/10 bg-[#111216]/95 backdrop-blur-xl shadow-2xl p-2 z-[60] animate-fadeIn`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-2 w-64 rounded-2xl border border-white/10 bg-[#ffffff]/90 backdrop-blur-xl shadow-2xl p-2 z-[60] animate-fadeIn`}
         >
           <div className="px-3 py-2.5 border-b border-white/[0.06] mb-1">
             <div className="text-sm font-semibold text-white truncate">{user.name || 'Signed in'}</div>

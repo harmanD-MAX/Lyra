@@ -9,7 +9,7 @@ import {
   Sliders, CheckCircle2, AlertCircle,
   ChevronDown, ChevronUp, Disc, Loader2, X, RefreshCw,
   PlusCircle, Trash2, Check, Cloud, Headphones,
-  Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard, Wand2, AlertTriangle
+  Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard, Wand2, AlertTriangle, DoorOpen
 } from 'lucide-react';
 import ProcessingStatus from './ProcessingStatus';
 import ComposerTools from './ComposerTools';
@@ -1242,29 +1242,6 @@ export default function StudioView({
             </div>
           </nav>
 
-          {auth?.user ? (
-            <div className="panel-inset p-3 space-y-2.5">
-              <div className="flex items-center gap-2.5">
-                <AccountMenu user={auth.user} onSignOut={auth.signOut} onOpenSongs={() => { setActiveTab('my-songs'); setMobileNavOpen(false); }} align="left" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-white truncate">{auth.user.name || 'Signed in'}</div>
-                  <div className="text-[10px] text-white/45 truncate">{auth.user.email}</div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={auth.signOut}
-                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-300/90 hover:text-rose-100 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-all cursor-pointer"
-                title="Sign out of your account"
-              >
-                <LogOut className="w-3.5 h-3.5" /> Log out
-              </button>
-            </div>
-          ) : auth?.enabled && onLogin ? (
-            <button type="button" onClick={onLogin} className="btn btn-secondary w-full flex items-center justify-center gap-2 text-xs">
-              Log in with Google
-            </button>
-          ) : null}
 
           {/* Now playing mini card */}
           {currentResults && (
@@ -1283,6 +1260,30 @@ export default function StudioView({
           )}
         </div>
 
+        {/* Signed-in user: picture, name and a log-out door */}
+        {auth?.user ? (
+          <div className="panel-inset px-2.5 py-2 flex items-center gap-2.5">
+            <span className="w-9 h-9 shrink-0 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-[#635bff] to-[#e5468f] text-sm font-semibold text-[#ffffff]">
+              {auth.user.picture
+                ? <img src={auth.user.picture} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                : (auth.user.name || auth.user.email || '?').charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 text-sm font-semibold text-white truncate" title={auth.user.email}>{auth.user.name || 'Signed in'}</span>
+            <button
+              type="button"
+              onClick={auth.signOut}
+              className="w-9 h-9 shrink-0 rounded-full grid place-items-center text-[#e11d48] hover:bg-[#e11d48]/10 transition-colors cursor-pointer"
+              title="Log out"
+              aria-label="Log out"
+            >
+              <DoorOpen className="w-[18px] h-[18px]" />
+            </button>
+          </div>
+        ) : auth?.enabled && onLogin ? (
+          <button type="button" onClick={onLogin} className="btn btn-secondary w-full text-xs">
+            Log in with Google
+          </button>
+        ) : null}
       </aside>
 
       {/* =========================================================================
@@ -1452,13 +1453,9 @@ export default function StudioView({
                   {/* Stage: live aura + 3D orb, real waveform, scrubber */}
                   <div className="md:flex-1 md:min-h-0 flex">
                     <div className={`panel-inset player-stage ${isPlaying ? 'is-live' : ''} p-3 sm:p-4 flex flex-col gap-3 min-h-0 flex-1 min-w-0`}>
-                      <div className="stage-mesh" aria-hidden="true"><GradientMesh /></div>
+                      <div className="stage-mesh" aria-hidden="true"><GradientMesh paused={!isPlaying} /></div>
                       <div className="flex items-center justify-between gap-3 flex-shrink-0">
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="chip chip-gold max-w-full truncate">
-                            {activeTrack === 'vocal_arijit' ? `${singerName} · solo vocal` : activeStem.label}
-                          </span>
-                        </div>
+                        <div />
                         <div className="flex items-center gap-3 shrink-0">
                           <span className="font-mono text-xs text-white/50 tabular-nums">
                             <span className="text-[#635bff] font-semibold text-sm">{formatTime(playhead)}</span> / {formatTime(maxDuration)}
@@ -1505,12 +1502,7 @@ export default function StudioView({
                       <div className={`relative grid place-items-center overflow-hidden transition-[height,max-height] duration-300 ${showAcousticPanel
                         ? 'h-44 sm:h-52 md:h-auto md:flex-1 md:min-h-[140px] md:max-h-[240px]'
                         : 'h-64 sm:h-80 md:h-auto md:flex-1 md:min-h-[150px]'}`}>
-                        <ClassicSpectrum className="h-full" color={ringColor} getBands={getRingBands} />
-                        {!decoded && (
-                          <span className="absolute left-0 top-0 chip !h-6 animate-fadeIn">
-                            <span className="eq-loader text-[#635bff] !h-3"><span /><span /><span /></span> Analysing audio…
-                          </span>
-                        )}
+                        <ClassicSpectrum className="h-full" color={ringColor} getBands={getRingBands} paused={!isPlaying} />
                       </div>
 
                       {/* Real waveform of the track (click to seek) */}

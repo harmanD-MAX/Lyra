@@ -31,8 +31,14 @@ void main(){
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
-export default function GradientMesh({ className = '' }) {
+export default function GradientMesh({ className = '', paused = false }) {
   const ref = useRef(null);
+  const pausedRef = useRef(paused);
+  const resumeRef = useRef(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeRef.current?.();
+  }, [paused]);
   useEffect(() => {
     const canvas = ref.current;
     const gl = canvas?.getContext('webgl', { antialias: false, premultipliedAlpha: false });
@@ -55,7 +61,6 @@ export default function GradientMesh({ className = '' }) {
 
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let raf = 0, visible = true;
-    const start = performance.now() - 20000;
     const size = () => {
       const r = canvas.getBoundingClientRect();
       canvas.width = Math.max(64, Math.round(r.width / 4));
@@ -63,22 +68,31 @@ export default function GradientMesh({ className = '' }) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, canvas.width, canvas.height);
     };
+    let clock = 0, last = performance.now();   // paused time does not count, so it resumes where it stopped
     const draw = (now) => {
-      gl.uniform1f(uT, (now - start) / 1000);
+      if (!pausedRef.current) clock += now - last;
+      last = now;
+      gl.uniform1f(uT, (clock + 20000) / 1000);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (!still && visible && !pausedRef.current) raf = requestAnimationFrame(draw);
+    };
+    resumeRef.current = () => {
+      cancelAnimationFrame(raf);
+      last = performance.now();
       if (!still && visible) raf = requestAnimationFrame(draw);
     };
     size();
     draw(performance.now());
-    const ro = new ResizeObserver(() => { size(); if (still) draw(performance.now()); });
+    const ro = new ResizeObserver(() => { size(); if (still || pausedRef.current) draw(performance.now()); });  // a resize clears the canvas
     ro.observe(canvas);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       cancelAnimationFrame(raf);
-      if (visible && !still) raf = requestAnimationFrame(draw);
+      last = performance.now();
+      if (visible && !still && !pausedRef.current) raf = requestAnimationFrame(draw);
     });
     io.observe(canvas);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+    return () => { cancelAnimationFrame(raf); resumeRef.current = null; ro.disconnect(); io.disconnect(); };
   }, []);
   return <canvas ref={ref} aria-hidden="true" className={`block w-full h-full ${className}`} />;
 }

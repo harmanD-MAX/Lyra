@@ -14,10 +14,12 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 const TOP = [229, 70, 143];
 
-export default function ClassicSpectrum({ color = [99, 91, 255], getBands, className = '', children }) {
+export default function ClassicSpectrum({ color = [99, 91, 255], getBands, paused = false, className = '', children }) {
   const canvasRef = useRef(null);
   const colorRef = useRef(color);
   const bandsRef = useRef(getBands);
+  const pausedRef = useRef(paused);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
   useEffect(() => { colorRef.current = color; }, [color]);
   useEffect(() => { bandsRef.current = getBands; }, [getBands]);
 
@@ -29,7 +31,7 @@ export default function ClassicSpectrum({ color = [99, 91, 255], getBands, class
     const level = new Array(BARS).fill(0);
     const peak = new Array(BARS).fill(0);
     const hold = new Array(BARS).fill(0);
-    let raf, visible = true;
+    let raf, visible = true, drawnOnce = false;
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; });
     io.observe(canvas);
 
@@ -40,10 +42,14 @@ export default function ClassicSpectrum({ color = [99, 91, 255], getBands, class
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (w < 40 || h < 40) return;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      const resized = canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr);
+      // paused: the bars stay frozen where the song stopped (redrawn only if the size changes)
+      if (pausedRef.current && !resized && drawnOnce) return;
+      if (resized) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
       }
+      drawnOnce = true;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
