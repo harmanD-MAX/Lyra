@@ -2337,6 +2337,11 @@ export default function StudioView({
                             );
                           })}
                         </div>
+                        {titan && !(titan.running || titan.installed || titan.state === 'error' || titan.state === 'stopped') && titan.clips > 0 && (
+                          <button type="button" onClick={() => setShowSeedvcTrainer(true)} className="mt-1.5 block text-[11px] font-medium text-[#635bff] underline">
+                            New: train a smoother TITAN RVC model for this voice →
+                          </button>
+                        )}
                         {titan && (titan.running || titan.installed || titan.state === 'error' || titan.state === 'stopped') && (
                           <button type="button" onClick={() => setShowSeedvcTrainer(true)}
                             className={`mt-1.5 flex items-center gap-1.5 text-[11px] underline text-left ${titan.state === 'error' && !titan.running ? 'text-[#e11d48] font-medium' : titan.running ? 'text-[#635bff] font-medium' : 'text-white/45 hover:text-[#635bff]'}`}>

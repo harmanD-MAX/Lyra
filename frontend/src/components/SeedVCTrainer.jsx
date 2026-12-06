@@ -243,11 +243,18 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
           <p className="text-[11px] text-white/55 -mt-2">
             Seed-VC model file: {st.model_file.size_mb} MB, saved {new Date(st.model_file.saved_at * 1000).toLocaleString()}
             {st.installed_steps ? ` · trained ${st.installed_steps} steps` : ''}
+            {st.finished_steps ? (
+              <span className="block text-emerald-700 mt-0.5">Training finished: all {st.finished_steps} steps{st.preset ? ` (${st.preset} preset)` : ''}{st.clip_minutes ? ` on ${st.clip_minutes} min of singing` : ''}.</span>
+            ) : (
+              <span className="block text-amber-700 mt-0.5">The last training run didn't finish. Press Continue below to complete it.</span>
+            )}
             {st.installed_steps > 0 && st.installed_steps < 2000 && (
               <span className="block text-amber-700 mt-0.5">Only {st.installed_steps} steps: too few for a close likeness. Train again with Best.</span>
             )}
           </p>
         )}
+
+        {!isPersonal && <TitanPanel modelId={modelId} name={name} clips={st.clips || 0} />}
 
         {running && (
           <div className="panel-inset p-3 space-y-2">
@@ -366,7 +373,6 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
             )}
           </div>
         )}
-        {!isPersonal && <TitanPanel modelId={modelId} name={name} clips={st.clips || 0} />}
         {error && <p className="text-xs text-rose-600">{error}</p>}
         {isPersonal && !running && (
           <button type="button" onClick={deleteVoice} className="text-[11px] text-rose-600/80 hover:text-rose-600 underline inline-flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete this voice</button>

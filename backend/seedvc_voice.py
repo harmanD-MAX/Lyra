@@ -229,6 +229,9 @@ def status(model_id: str) -> dict:
         "clip_minutes": minutes,
         "saved_step": _saved_step(model_id),
         "model_file": _model_file(model_id),
+        # was the last training run completed? (the plan's preset steps, in one-GPU-equivalent steps)
+        "finished_steps": ((st.get("plan") or {}).get("preset_steps") or st.get("total_steps"))
+        if st.get("state") == "ready" and trained(model_id) else None,
         "gpu_count": _gpu_count(),
         "log_tail": _log_tail(model_id),
     }
