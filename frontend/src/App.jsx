@@ -9,7 +9,7 @@ import LoginModal from './components/LoginModal';
 import { useAuth } from './auth';
 import { DEFAULT_CREATIVE, resolveCreative } from './creative';
 
-export default /** Plain-words message for when the tunnel / proxy answers instead of the ReCover server. */
+/** Plain-words message for when the tunnel / proxy answers instead of the ReCover server. */
 function describeUnreachable(status, body = '') {
   const tunnel = /cloudflare|trycloudflare|tunnel/i.test(body) || [502, 503, 504, 520, 521, 522, 523, 524, 530].includes(status);
   if (tunnel) {
@@ -19,7 +19,7 @@ function describeUnreachable(status, body = '') {
   return `Couldn't start the conversion (server replied ${status})${text ? `: ${text}` : ''}`;
 }
 
-function App() {
+export default function App() {
   const auth = useAuth();
   const needsSignIn = auth.enabled && !auth.user;
   const [loginOpen, setLoginOpen] = useState(false);
