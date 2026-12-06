@@ -128,6 +128,7 @@ def find_phrases(y, sr, max_seconds):
 
 def main():
     argv = sys.argv[1:]
+    shard = _pop_arg(argv, "--shard")             # "k/n": render only this GPU's share of the phrases
     curve_path = _pop_arg(argv, "--lyra-f0")
     fps = float(_pop_arg(argv, "--lyra-f0-fps", "100"))
     args = _seedvc_args(argv)
@@ -179,7 +180,16 @@ def main():
     y, sr = sf.read(args.source, dtype="float32", always_2d=True)
     y = y.mean(axis=1)
     phrases = find_phrases(y, sr, max_piece)
-    print(f"[lyra] rendering {len(phrases)} phrase(s), cut only in pauses (max {max_piece:.0f}s each)")
+    if shard:
+        # balance by length: longest phrases first, each to the share with the least audio so far
+        k, n = (int(v) for v in shard.split("/"))
+        loads, owner = [0] * n, {}
+        for idx in sorted(range(len(phrases)), key=lambda i: phrases[i][1] - phrases[i][0], reverse=True):
+            j = loads.index(min(loads))
+            owner[idx] = j
+            loads[j] += phrases[idx][1] - phrases[idx][0]
+        phrases = [(a, b, v and owner[i] == k) for i, (a, b, v) in enumerate(phrases)]
+    print(f"[lyra] rendering {sum(1 for p in phrases if p[2])} phrase(s), cut only in pauses (max {max_piece:.0f}s each)")
 
     out_sr = 44100 if args.f0_condition else 22050
     out = np.zeros(int(round(len(y) / float(sr) * out_sr)), dtype=np.float32)

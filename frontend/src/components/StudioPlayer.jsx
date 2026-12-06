@@ -38,7 +38,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
 
   // Complementary Balance Sliders
   const [vocalGainDb, setVocalGainDb] = useState(2.8); // Lead vocal focus level
-  const [instGainDb, setInstGainDb] = useState(-7.5); // Backing music pocket ducking
+  const [instGainDb, setInstGainDb] = useState(-4.0); // Backing music pocket ducking
 
   const audioRef = useRef(null);
 

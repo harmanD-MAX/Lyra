@@ -85,7 +85,7 @@ const PLANS = [
   {
     id: 'plus', name: 'Plus', blurb: 'Every voice, both engines, full studio.', monthly: 7.99, yearly: 79.9, Art: PlusArt, popular: true,
     cta: 'Choose Plus', lead: 'Everything in Free, plus',
-    points: ['Sonu Nigam and KK', 'Seed-VC engine, best line wins', 'Vocal Take: tune your own singing', 'Fix this part: re-sing one line', 'Old-song restore', 'Breaths, consonants and vibrato kept', 'Harmony in key', 'Acoustic rack and mastering', 'WAV master, stems and MIDI'],
+    points: ['Sonu Nigam and KK', 'Seed-VC engine, best line wins', 'Vocal Take: tune your own singing', 'Clearer words with natural air', 'Old-song restore', 'Breaths, consonants and vibrato kept', 'Harmony in key', 'Acoustic rack and mastering', 'WAV master, stems and MIDI'],
   },
   {
     id: 'pro', name: 'Pro', blurb: 'Your own voice and Instagram reels.', monthly: 14.99, yearly: 149.9, Art: ProArt,
@@ -123,7 +123,7 @@ const TABLE = [
     ['Snap to key', Y, Y, Y],
     ['Vocal Take: tune your own singing', N, Y, Y],
     ['Follow a guide song', N, Y, Y],
-    ['Fix this part: re-sing one line', N, Y, Y],
+    ['Clearer words: consonants and air kept', N, Y, Y],
     ['Old-song restore: tape speed and hiss', N, Y, Y],
     ['Breaths and consonants kept', N, Y, Y],
     ['Vibrato and sharp leaps kept', N, Y, Y],

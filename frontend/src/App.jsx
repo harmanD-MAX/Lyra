@@ -312,7 +312,7 @@ export default function App() {
     formData.append('f0_method', 'rmvpe');
     formData.append('protect', 0.33);              // shields consonants & breaths
     formData.append('vocal_gain_db', 0.0);
-    formData.append('inst_gain_db', 0.0);
+    formData.append('inst_gain_db', -4.0);
     formData.append('reverb_amount', 0.0);
     formData.append('echo_amount', 0.0);
     formData.append('warmth', 0.50);

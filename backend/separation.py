@@ -30,6 +30,8 @@ _DEFAULTS = resources.SEPARATION_MODELS[resources.PROFILE]
 VOCAL_MODEL = os.environ.get("LYRA_VOCAL_MODEL", _DEFAULTS["vocals"])
 KARAOKE_MODEL = os.environ.get("LYRA_KARAOKE_MODEL", _DEFAULTS["karaoke"])
 DEREVERB_MODEL = os.environ.get("LYRA_DEREVERB_MODEL", _DEFAULTS["dereverb"])
+# Seed-VC copies any echo it hears into slurred words, so its input gets the stronger model
+DEREVERB_STRONG_MODEL = os.environ.get("LYRA_DEREVERB_STRONG_MODEL", "dereverb_mel_band_roformer_anvuew_sdr_19.1729")
 DOWNLOAD_SOURCE = os.environ.get("LYRA_MODEL_SOURCE", "huggingface")
 
 STEM_SR = 44100
@@ -208,6 +210,7 @@ def separate_pro(
     has_music: bool = True,
     split_backing: bool = True,
     dereverb: bool = True,
+    dereverb_model: Optional[str] = None,
     gate_bleed: bool = False,
     progress_cb=None,
     ensemble: bool = False,
@@ -299,8 +302,15 @@ def separate_pro(
     lead_dry = lead
     if dereverb:
         try:
-            res = _run_model(DEREVERB_MODEL, lead, progress_cb, "Removing reverb & echo from the lead vocal...",
-                             pct_start=52, pct_end=56)
+            try:
+                res = _run_model(dereverb_model or DEREVERB_MODEL, lead, progress_cb,
+                                 "Removing reverb & echo from the lead vocal...", pct_start=52, pct_end=56)
+            except Exception as e_strong:
+                if not dereverb_model or dereverb_model == DEREVERB_MODEL:
+                    raise
+                logger.warning(f"Strong de-reverb unavailable ({e_strong}); using the standard one")
+                res = _run_model(DEREVERB_MODEL, lead, progress_cb, "Removing reverb & echo from the lead vocal...",
+                                 pct_start=52, pct_end=56)
             dry = _pick(res, "noreverb", "dry", "no reverb", "vocals")
             if dry is not None:
                 lead_dry = dry

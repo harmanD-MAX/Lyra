@@ -73,7 +73,7 @@ class JobParams:
     align_timing: bool = True
     # mix
     vocal_gain_db: float = 0.0
-    inst_gain_db: float = 0.0
+    inst_gain_db: float = -4.0
     reverb_amount: float = 0.0
     echo_amount: float = 0.0
     warmth: float = 0.55
@@ -482,8 +482,8 @@ def _range_check(song_f0: Optional[np.ndarray], model_info: dict) -> Optional[di
     }
 
 
-LONG_NOTE_S = 1.0          # held notes longer than this get the long-note pass
-LONG_NOTE_STEPS = 80       # Seed-VC quality steps for them (the whole song uses 40)
+LONG_NOTE_S = 1.5          # held notes longer than this get the long-note pass
+LONG_NOTE_STEPS = 50       # Seed-VC quality steps for them (the whole song uses 30)
 LONG_NOTE_MAX_S = 90.0     # at most this much audio in the extra pass
 
 
@@ -578,6 +578,11 @@ def _phrases(path: str, max_len: float = 10.0, min_len: float = 1.2) -> list:
 
 
 SWITCH_MARGIN = 0.06       # the other engine's line must score this much higher to be used
+# Seed-VC carries the clearest words, so a Seed-VC line is only replaced by RVC when it really failed:
+# well off the melody, or words missing, AND RVC is clearly better there.
+SEEDVC_FAIL_PITCH = 0.45   # pitch score below this = median error above ~33 cents
+SEEDVC_FAIL_VOICING = 0.75 # sung on less than 75% of the frames where the melody is
+SEEDVC_SWITCH_MARGIN = 0.20
 
 
 def _pitch_track(path: str) -> tuple:
@@ -649,7 +654,11 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
         pm, vm = _line_pitch(main_f0, fps, main_p, mfps, a, b)
         pa, va = _line_pitch(r_alt.get("f0"), r_alt.get("fps", fps), alt_p, afps, a, b)
         sm, sa = 0.6 * pm + 0.4 * vm, 0.6 * pa + 0.4 * va
-        use_alt = sa > sm + SWITCH_MARGIN
+        if engine == "seedvc":
+            failed = pm < SEEDVC_FAIL_PITCH or vm < SEEDVC_FAIL_VOICING
+            use_alt = failed and sa > sm + SEEDVC_SWITCH_MARGIN
+        else:
+            use_alt = sa > sm + SWITCH_MARGIN
         if use_alt:
             patch = alt_audio[int(a * asr): int(b * asr)]
             ref = main_audio[int(a * msr): int(b * msr)]
@@ -731,6 +740,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         has_music=p.has_music,
         split_backing=p.split_backing and p.has_music and (full_clean or old_song or not resources.LITE),
         dereverb=(p.dereverb or old_song) and (full_clean or old_song or not resources.LITE),
+        dereverb_model=separation.DEREVERB_STRONG_MODEL if (full_clean and not old_song and not resources.LITE) else None,
         gate_bleed=(full_clean or old_song) and p.has_music,
         progress_cb=progress,
         ensemble=old_song and not resources.LITE,
@@ -843,10 +853,13 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         if p.expression or lowpass:
             try:
                 progress(87, "Bringing back the original's soft parts, breaths and consonants...")
+                modern = p.expression and not old_song
                 analysis["expression"] = expression.apply(
                     converter_input, lead_out, lead_out,
-                    loudness=0.7 if p.expression else 0.0, consonants=0.6 if p.expression else 0.0,
-                    breaths=0.5 if p.expression else 0.0, lowpass_hz=lowpass)
+                    loudness=0.7 if p.expression else 0.0,
+                    consonants=(0.8 if modern else 0.6) if p.expression else 0.0,
+                    breaths=(0.6 if modern else 0.5) if p.expression else 0.0,
+                    presence=1.0 if modern else 0.0, lowpass_hz=lowpass)
             except Exception as e_ex:
                 logger.warning(f"Expression transfer skipped: {e_ex}")
     if vintage:

@@ -219,7 +219,7 @@ const GUIDE = [
   {
     art: 'tune', title: 'Fix pitch',
     body: 'In tune, with vibrato and breaths kept.',
-    where: 'Fix Pitch switch · Fix this part',
+    where: 'Fix Pitch switch',
   },
   {
     art: 'mix', title: 'Listen & mix',
@@ -344,7 +344,7 @@ const FAQ = [
   ['Which engine should I pick?', 'RVC v2 for the tightest pitch and fastest renders. Seed-VC for the clearest Hindi words and the most natural soft lines. When a voice has both, ReCover can sing with both and keep the better version of every line.'],
   ['How long does training a voice take?', 'Seed-VC training on one singer takes about 4.5 hours on one Kaggle T4 GPU, or roughly 2.5 hours on both GPUs of a T4 x2. It is done once per voice, saves progress every 500 steps and continues after a restart.'],
   ['Does it work on old Kishore Kumar or Rafi songs?', 'Old recordings are detected automatically. ReCover corrects the tape speed, removes hiss, uses a second separation model for a cleaner vocal and matches the new voice to the old sound.'],
-  ['What do I get after a render?', 'A mastered song (WAV and MP3), the solo vocal, the instrumental, stems and MIDI. Rebalance in the Acoustic rack, re-sing a part with Fix this part, or put the song on a video in Reel Studio.'],
+  ['What do I get after a render?', 'A mastered song (WAV and MP3), the solo vocal, the instrumental, stems and MIDI. Rebalance in the Acoustic rack, or put the song on a video in Reel Studio.'],
   ['Which hardware do I need?', 'An NVIDIA GPU (Kaggle or Colab work well; Kaggle T4 x2 is best for training) or an Apple Silicon Mac. It also runs on a CPU, just much slower.'],
   ['Is it OK to use famous voices?', 'ReCover is a personal, for-fun project. Voice likeness is protected in many places, so keep celebrity-voice renders private and don\'t publish or monetise them. Your own voice is always yours to use.'],
 ];

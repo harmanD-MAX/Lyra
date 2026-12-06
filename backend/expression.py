@@ -50,6 +50,24 @@ def _highpass(y: np.ndarray, sr: int, hz: float) -> np.ndarray:
     return sosfiltfilt(sos, y, axis=0)
 
 
+def _presence(y: np.ndarray, sr: int, amount: float) -> np.ndarray:
+    """+~2.5 dB around 2.5-5 kHz (word clarity), +~2 dB above 9 kHz (air), sibilance tamed."""
+    from scipy.signal import butter, sosfiltfilt
+    nyq = sr / 2
+    mid = sosfiltfilt(butter(2, [2500 / nyq, min(5000, nyq - 100) / nyq], btype="band", output="sos"), y, axis=0)
+    air = sosfiltfilt(butter(2, min(9000, nyq - 200) / nyq, btype="high", output="sos"), y, axis=0)
+    out = y + amount * (0.33 * mid + 0.26 * air)
+    # de-esser: where the 5-9 kHz band jumps well above the voice's level, turn that band down
+    hop, win = int(sr * HOP_S), int(sr * WIN_S)
+    ess = sosfiltfilt(butter(2, [5000 / nyq, min(9000, nyq - 200) / nyq], btype="band", output="sos"), out, axis=0)
+    e_env = _frame_rms(_mono(ess), hop, win)
+    v_env = _frame_rms(_mono(out), hop, win)
+    over = np.clip((e_env / (v_env + 1e-9)) / 0.45 - 1.0, 0.0, 1.0)       # 0 = fine, 1 = harsh "s"
+    cut = 1.0 - 0.6 * gaussian_filter1d(over, sigma=1.5)
+    g = _to_samples(cut, hop, len(out))
+    return out - ess * (1.0 - g)[:, None]
+
+
 def noise_frames(y: np.ndarray, sr: int, hop: int, win: int) -> tuple:
     """
     Per frame: (consonant/breath mask 0..1, breath mask 0..1) of a dry vocal.
@@ -73,12 +91,13 @@ def noise_frames(y: np.ndarray, sr: int, hop: int, win: int) -> tuple:
 
 
 def apply(source: str, converted: str, out: str, loudness: float = 0.7, consonants: float = 0.6,
-          breaths: float = 0.5, lowpass_hz: Optional[float] = None) -> dict:
+          breaths: float = 0.5, lowpass_hz: Optional[float] = None, presence: float = 0.0) -> dict:
     """
     loudness:   0..1, how much of the original's loud/soft shape is copied
     consonants: 0..1, how much original consonant noise (above 1.5 kHz) is mixed in
     breaths:    0..1, how much of the original breaths replaces the converted ones
     lowpass_hz: soften the top end to match an old recording (None: off)
+    presence:   0..1, word clarity (2.5-5 kHz) and air (above 9 kHz) lift, with a de-esser
     """
     import librosa
     conv, sr = sf.read(converted, dtype="float32", always_2d=True)
@@ -119,7 +138,13 @@ def apply(source: str, converted: str, out: str, loudness: float = 0.7, consonan
         conv = conv * duck[:, None] + mix[:, None]
         report["consonant_share"] = round(float((noisy > 0.3).mean()), 3)
 
-    # 3. match an old recording's duller top end
+    # 3. word clarity and air: a gentle lift where consonants and breath live, then a de-esser
+    #    so the lift never turns "s" and "sh" harsh
+    if presence > 0 and not lowpass_hz:
+        conv = _presence(conv, sr, presence)
+        report["presence"] = round(float(presence), 2)
+
+    # 4. match an old recording's duller top end
     if lowpass_hz:
         from scipy.signal import butter, sosfiltfilt
         sos = butter(4, min(lowpass_hz, sr / 2 - 100) / (sr / 2), btype="low", output="sos")

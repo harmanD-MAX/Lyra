@@ -282,7 +282,7 @@ export default function StudioView({
 
   // Acoustic Remix parameters
   const [vocalGainDb, setVocalGainDb] = useState(2.8);
-  const [instGainDb, setInstGainDb] = useState(-7.5);
+  const [instGainDb, setInstGainDb] = useState(-4.0);
   const [hallReverb, setHallReverb] = useState(0.05);
   const [spatialDepth, setSpatialDepth] = useState(0.03);
   const [isRemixing, setIsRemixing] = useState(false);
@@ -1806,7 +1806,7 @@ export default function StudioView({
                         </span>
                       )}
                       {qa.long_notes?.notes > 0 && (
-                        <span className="chip !h-8 !px-3" title="Held notes sung again with twice the quality steps">
+                        <span className="chip !h-8 !px-3" title="Long held notes sung again with extra quality steps">
                           {qa.long_notes.notes} long notes polished
                         </span>
                       )}
@@ -1814,18 +1814,6 @@ export default function StudioView({
                         <span className="chip chip-rose !h-8 !px-3 max-w-full truncate" title={qa.range.warning}>
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
                         </span>
-                      )}
-                      {sysInfo?.seedvc_available && (
-                      <button
-                        type="button"
-                        disabled={!!fixingPart || isCloudOnly}
-                        onClick={() => fixPart(currentTime - 3, currentTime + 3, otherEngine)}
-                        className="btn btn-secondary btn-sm ml-auto"
-                        title={`Re-sing the 6 seconds around the playhead with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'}`}
-                      >
-                        {fixingPart ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Wand2 />}
-                        {fixingPart ? `Re-singing ${formatTime(fixingPart.start)}–${formatTime(fixingPart.end)}…` : 'Fix this part'}
-                      </button>
                       )}
                     </div>
                     {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}

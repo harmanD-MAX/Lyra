@@ -562,11 +562,9 @@ def _install(model_id: str, info: dict):
         os.remove(old)
     for cfg in glob.glob(os.path.join(_run_dir(model_id), "*.yml")):
         shutil.copy(cfg, dest)
-    clips = _clips(model_id)
-    if clips:
-        # the longest, cleanest clips make the sample Seed-VC listens to while singing
-        best = sorted(clips, key=lambda p: sf.info(p).duration, reverse=True)[:12]
-        engines.build_reference(best, engines.reference_path(info))
+    if _clips(model_id):
+        # the cleanest phrases (dry, steady, least echo) across all clips make the sample Seed-VC listens to
+        engines.best_reference_from_clips(info)
     shutil.rmtree(_backup_dir(model_id), ignore_errors=True)
     shutil.rmtree(_run_dir(model_id), ignore_errors=True)
 

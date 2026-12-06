@@ -179,11 +179,16 @@ def build_reference(audio_paths: List[str], out_path: str, seconds: float = REFE
         except Exception:
             continue
         for s, e in librosa.effects.split(y, top_db=35):
+            # echo / leftover music: how much sound hangs on right after the phrase ends
+            tail = y[e: e + int(sr * 0.3)]
+            body_db = 20.0 * np.log10(np.sqrt(np.mean(y[s:e] ** 2)) + 1e-9)
+            tail_db = (20.0 * np.log10(np.sqrt(np.mean(tail ** 2)) + 1e-9) - body_db) if len(tail) > sr * 0.1 else -60.0
             for seg in _split_long_phrase(y[s:e], sr):
                 if len(seg) < sr * REFERENCE_MIN_PHRASE:
                     continue
                 score = _phrase_score(seg, sr)
                 if score is not None:
+                    score["tail_db"] = tail_db
                     phrases.append((score, seg))
     if not phrases:
         return None
@@ -194,7 +199,8 @@ def build_reference(audio_paths: List[str], out_path: str, seconds: float = REFE
         sc, _ = item
         return (abs(sc["rms_db"] - typical) / 6.0
                 + sc["flatness"] * 20.0
-                + min(sc["jitter"], 2.0) * 2.0)
+                + min(sc["jitter"], 2.0) * 2.0
+                + max(0.0, sc.get("tail_db", -60.0) + 45.0) / 5.0)   # echoey / music-bleed phrases rank lower
     phrases.sort(key=rank)
 
     out, total = [], 0
@@ -218,9 +224,48 @@ def build_reference(audio_paths: List[str], out_path: str, seconds: float = REFE
     return out_path
 
 
+REFERENCE_MARK = ".reference_v2"     # sample picked with the echo-aware ranking (or chosen by the user)
+
+
+def _mark_reference(model_info: dict):
+    try:
+        open(os.path.join(model_info["dir"], REFERENCE_MARK), "w").close()
+    except Exception:
+        pass
+
+
+def best_reference_from_clips(model_info: dict, max_clips: int = 40) -> Optional[str]:
+    """Pick the cleanest sample (dry, steady, least echo) from all of a voice's Seed-VC training clips."""
+    clips = sorted(glob.glob(os.path.join(model_info["dir"], "seedvc_training", "clips", "*.wav")))
+    if not clips:
+        return None
+    if len(clips) > max_clips:                       # spread over the whole set, not just the first songs
+        step = len(clips) / float(max_clips)
+        clips = [clips[int(i * step)] for i in range(max_clips)]
+    out = build_reference(clips, reference_path(model_info))
+    if out:
+        _mark_reference(model_info)
+    return out
+
+
+def refresh_reference(model_info: dict):
+    """Once per voice: replace an older auto-made sample with the echo-aware pick."""
+    if os.path.exists(os.path.join(model_info["dir"], REFERENCE_MARK)):
+        return
+    try:
+        if best_reference_from_clips(model_info):
+            logger.info(f"Seed-VC sample for {model_info.get('name')} re-picked from its training clips")
+        else:
+            _mark_reference(model_info)              # no clips to pick from: keep the current sample
+    except Exception as e:
+        logger.warning(f"Could not re-pick the Seed-VC sample: {e}")
+
+
 def save_reference_upload(src_path: str, model_info: dict) -> str:
     """Use an uploaded dry clip of the target voice as its Seed-VC reference."""
-    return build_reference([src_path], reference_path(model_info))
+    out = build_reference([src_path], reference_path(model_info))
+    _mark_reference(model_info)                      # the user's choice: never replace it automatically
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -238,8 +283,23 @@ def _python() -> str:
 GUIDED_SCRIPT = os.path.join(BASE_DIR, "tools", "seedvc_guided.py")
 
 
+SEEDVC_STEPS = 30          # Seed-VC's recommended range for singing is 30-50; 30 is ~25% faster than 40
+
+
+def _gpu_ids() -> List[str]:
+    """CUDA devices this process may use, as strings ('0', '1')."""
+    vis = os.environ.get("CUDA_VISIBLE_DEVICES")
+    if vis is not None:
+        return [d.strip() for d in vis.split(",") if d.strip() and d.strip() != "-1"]
+    try:
+        import torch
+        return [str(i) for i in range(torch.cuda.device_count())]
+    except Exception:
+        return []
+
+
 def convert_seedvc(source_wav: str, model_info: dict, out_wav: str, semitones: int = 0,
-                   diffusion_steps: int = 40, f0_curve: Optional[np.ndarray] = None, f0_fps: float = 100.0,
+                   diffusion_steps: int = SEEDVC_STEPS, f0_curve: Optional[np.ndarray] = None, f0_fps: float = 100.0,
                    progress_cb: Optional[Callable] = None) -> str:
     """
     Render `source_wav` in the target voice with Seed-VC.
@@ -251,6 +311,7 @@ def convert_seedvc(source_wav: str, model_info: dict, out_wav: str, semitones: i
     if not seedvc_available():
         raise RuntimeError("Seed-VC is not installed (run backend/tools/setup_seedvc.sh)")
     reference = reference_path(model_info)
+    refresh_reference(model_info)
     if not has_reference(model_info):
         raise RuntimeError(f"No reference clip for {model_info['name']}")
     work = tempfile.mkdtemp(prefix="lyra_seedvc_")
@@ -269,8 +330,15 @@ def convert_seedvc(source_wav: str, model_info: dict, out_wav: str, semitones: i
     ft = seedvc_checkpoint(model_info)
     if ft:
         args += ["--checkpoint", os.path.abspath(ft[0]), "--config", os.path.abspath(ft[1])]
+    gpus = _gpu_ids()
+    try:
+        seconds = sf.info(source_wav).duration
+    except Exception:
+        seconds = 0.0
+    split = len(gpus) >= 2 and seconds >= 40.0       # short clips are not worth loading the model twice
     if progress_cb:
-        progress_cb(72, f"Seed-VC singing diffusion ({diffusion_steps} steps), phrase by phrase, for {model_info['name']}...")
+        progress_cb(72, f"Seed-VC singing ({diffusion_steps} steps), phrase by phrase"
+                        f"{' on both GPUs' if split else ''}, for {model_info['name']}...")
 
     def outputs():
         return sorted(glob.glob(os.path.join(work, "vc_*.wav")), key=os.path.getmtime)
@@ -283,7 +351,12 @@ def convert_seedvc(source_wav: str, model_info: dict, out_wav: str, semitones: i
             curve_path = os.path.join(work, "lyra_f0.npy")
             np.save(curve_path, np.asarray(f0_curve, dtype=np.float32))
             cmd += ["--lyra-f0", curve_path, "--lyra-f0-fps", str(float(f0_fps))]
-        proc = subprocess.run(cmd + args, cwd=SEEDVC_DIR, capture_output=True, text=True)
+        if split:
+            proc = _run_split(cmd, args, gpus[:2], work)
+        if proc is None or proc.returncode != 0:
+            for f in outputs():
+                os.remove(f)
+            proc = subprocess.run(cmd + args, cwd=SEEDVC_DIR, capture_output=True, text=True)
         guided_ok = f0_curve is None or "[lyra] using Lyra's cleaned pitch curve" in proc.stdout
         if proc.returncode != 0 or not outputs() or not guided_ok:
             logger.warning(f"Seed-VC phrase render failed; using Seed-VC's own inference: "
@@ -304,6 +377,44 @@ def convert_seedvc(source_wav: str, model_info: dict, out_wav: str, semitones: i
     sf.write(out_wav, y, sr, subtype="PCM_24")
     shutil.rmtree(work, ignore_errors=True)
     return out_wav
+
+
+def _run_split(cmd: list, args: list, gpus: List[str], work: str):
+    """
+    Sing half of the phrases on each GPU at the same time, then add the two halves together
+    (each half is silent where the other one sings). Returns a CompletedProcess-like result,
+    or None if the split run failed (the caller then renders on one GPU).
+    """
+    procs = []
+    for k, gpu in enumerate(gpus):
+        out_dir = os.path.join(work, f"shard{k}")
+        os.makedirs(out_dir, exist_ok=True)
+        a = list(args)
+        a[a.index("--output") + 1] = out_dir
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu)
+        procs.append(subprocess.Popen(cmd + a + ["--shard", f"{k}/{len(gpus)}"], cwd=SEEDVC_DIR, env=env,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+    results = [(p,) + p.communicate() for p in procs]
+    if any(p.returncode != 0 for p, _, _ in results):
+        logger.warning("Seed-VC on both GPUs failed; singing on one GPU instead: "
+                       + " | ".join((err or out)[-400:] for p, out, err in results if p.returncode != 0))
+        return None
+    mix, mix_sr = None, None
+    for k in range(len(gpus)):
+        files = glob.glob(os.path.join(work, f"shard{k}", "vc_*.wav"))
+        if not files:
+            return None
+        y, sr = sf.read(files[0], dtype="float32", always_2d=True)
+        if mix is None:
+            mix, mix_sr = y, sr
+        else:
+            n = max(len(mix), len(y))
+            mix = np.pad(mix, ((0, n - len(mix)), (0, 0))) + np.pad(y, ((0, n - len(y)), (0, 0)))
+    sf.write(os.path.join(work, "vc_lyra_split.wav"), mix, mix_sr, subtype="FLOAT")
+    for k in range(len(gpus)):
+        shutil.rmtree(os.path.join(work, f"shard{k}"), ignore_errors=True)
+    out_text = "\n".join(out for _, out, _ in results)
+    return subprocess.CompletedProcess(cmd, 0, stdout=out_text, stderr="")
 
 
 def _fit_reference(path: str, out_path: str, seconds: float = REFERENCE_SECONDS) -> str:
