@@ -23,9 +23,9 @@ const TERMS = [
   ]],
   ['plans', 'Plans, payments and cancellation', [
     'Lyra offers a Free plan and paid plans (Plus and Pro). The features and limits of each plan are shown on the Pricing page and form part of these Terms.',
-    'Paid plans are billed in advance, monthly or yearly, and renew automatically at the end of each period until you cancel. Prices are shown in Indian rupees and include applicable taxes unless stated otherwise.',
+    'Paid plans are billed in advance, monthly or yearly, and renew automatically at the end of each period until you cancel. Prices are shown in US dollars. Taxes may be added at checkout where the law requires.',
     'You can cancel at any time. Cancellation stops the next renewal; you keep paid features until the end of the period you have already paid for. Except where the law requires otherwise, payments are non-refundable and partly used periods are not refunded.',
-    'If a payment fails, we may move your account to the Free plan. Songs you made remain in My Songs within the Free plan\'s storage limit; anything above that limit may be removed after 30 days.',
+    'If a payment fails, we may move your account to the Free plan. Songs you made stay in My Songs.',
     'We may change prices with at least 30 days\' notice. The new price applies from your next renewal after the notice period.',
   ]],
   ['content', 'Your content', [
@@ -62,7 +62,7 @@ const TERMS = [
   ]],
   ['liability', 'Limitation of liability', [
     'To the fullest extent the law allows, Lyra will not be liable for any indirect, incidental, special or consequential losses, or for lost profits, revenue, data or goodwill.',
-    'Our total liability for any claim relating to the Service is limited to the amount you paid us in the 12 months before the event giving rise to the claim, or ₹1,000 if you have not paid us anything.',
+    'Our total liability for any claim relating to the Service is limited to the amount you paid us in the 12 months before the event giving rise to the claim, or US$10 if you have not paid us anything.',
     'Nothing in these Terms limits liability that cannot be limited by law.',
   ]],
   ['indemnity', 'Your responsibility to us', [

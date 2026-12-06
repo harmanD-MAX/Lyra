@@ -78,60 +78,81 @@ function ProArt() {
 /* ------------------------------------------------------------------- plans */
 const PLANS = [
   {
-    id: 'free', name: 'Free', blurb: 'Try Lyra with Arijit Singh on RVC.', monthly: 0, yearly: 0, Art: FreeArt,
-    cta: 'Start free',
-    points: ['Arijit Singh voice', 'RVC v2 engine', '5 songs a month', 'MP3 download', 'Upload, record or paste a link'],
+    id: 'free', name: 'Free', blurb: 'Arijit Singh on RVC, free forever.', monthly: 0, yearly: 0, Art: FreeArt,
+    cta: 'Start free', lead: 'Includes',
+    points: ['Arijit Singh voice', 'RVC v2 engine', 'Unlimited songs', 'Upload, record, YouTube or Spotify link', 'Voice and music separation', 'Key, BPM and snap to key', 'Voice and music mixer', 'MP3 download'],
   },
   {
-    id: 'plus', name: 'Plus', blurb: 'Every voice and both engines.', monthly: 299, yearly: 2990, Art: PlusArt, popular: true,
-    cta: 'Choose Plus',
-    points: ['Arijit, Sonu and KK', 'RVC v2 + Seed-VC, best line wins', 'Vocal Take: tune your own singing', 'Old-song restore and expression', 'WAV master, stems and MIDI', '60 songs a month'],
+    id: 'plus', name: 'Plus', blurb: 'Every voice, both engines, full studio.', monthly: 7.99, yearly: 79.9, Art: PlusArt, popular: true,
+    cta: 'Choose Plus', lead: 'Everything in Free, plus',
+    points: ['Sonu Nigam and KK', 'Seed-VC engine, best line wins', 'Vocal Take: tune your own singing', 'Fix this part: re-sing one line', 'Old-song restore', 'Breaths, consonants and vibrato kept', 'Harmony in key', 'Acoustic rack and mastering', 'WAV master, stems and MIDI'],
   },
   {
-    id: 'pro', name: 'Pro', blurb: 'Everything, plus your voice and reels.', monthly: 599, yearly: 5990, Art: ProArt,
-    cta: 'Choose Pro',
-    points: ['Everything in Plus', 'Train your own voice (up to 3)', 'Reel Studio: Instagram video editing', 'Unlimited songs', 'Longest songs (up to 15 min)'],
+    id: 'pro', name: 'Pro', blurb: 'Your own voice and Instagram reels.', monthly: 14.99, yearly: 149.9, Art: ProArt,
+    cta: 'Choose Pro', lead: 'Everything in Plus, plus',
+    points: ['Train your own voice', 'Faster training on two GPUs', 'Your voice on any song', 'Reel Studio: paste an Instagram reel', 'Trim, split, fade and crop to 9:16', 'Text on video, export the reel'],
   },
 ];
+
+const money = (v) => (v === 0 ? '$0' : `$${v.toFixed(2)}`);
 
 const Y = true;
 const N = false;
 const TABLE = [
+  ['Getting your song in', [
+    ['Upload audio', Y, Y, Y],
+    ['Record in the browser', Y, Y, Y],
+    ['YouTube or Spotify link', Y, Y, Y],
+    ['Songs you can make', 'Unlimited', 'Unlimited', 'Unlimited'],
+    ['Saved in My Songs', Y, Y, Y],
+  ]],
   ['Voices', [
     ['Arijit Singh', Y, Y, Y],
     ['Sonu Nigam', N, Y, Y],
     ['KK', N, Y, Y],
-    ['Your own trained voice', N, N, 'Up to 3'],
+    ['Your own trained voice', N, N, Y],
   ]],
   ['Singing engines', [
-    ['RVC v2', Y, Y, Y],
+    ['RVC v2 (tightest pitch, fastest)', Y, Y, Y],
     ['Seed-VC (clearest words)', N, Y, Y],
     ['Both engines, best line wins', N, Y, Y],
   ]],
-  ['Studio', [
-    ['AI Cover: re-sing any song', Y, Y, Y],
+  ['Clean-up and tuning', [
+    ['Voice and music separation', Y, Y, Y],
+    ['Key and BPM detection', Y, Y, Y],
+    ['Snap to key', Y, Y, Y],
     ['Vocal Take: tune your own singing', N, Y, Y],
-    ['Fix this part (re-sing one line)', N, Y, Y],
-    ['Old-song restore (hiss, tape speed)', N, Y, Y],
-    ['Expression: breaths, soft parts, vibrato', N, Y, Y],
-    ['Mixer and acoustic rack', Y, Y, Y],
+    ['Follow a guide song', N, Y, Y],
+    ['Fix this part: re-sing one line', N, Y, Y],
+    ['Old-song restore: tape speed and hiss', N, Y, Y],
+    ['Breaths and consonants kept', N, Y, Y],
+    ['Vibrato and sharp leaps kept', N, Y, Y],
+    ['Harmony in key (third or fifth)', N, Y, Y],
   ]],
-  ['Songs', [
-    ['Songs per month', '5', '60', 'Unlimited'],
-    ['Longest song', '5 min', '10 min', '15 min'],
-    ['Saved in My Songs', '10', '200', 'Unlimited'],
-    ['Upload, record, YouTube or Spotify link', Y, Y, Y],
+  ['Mix and sound', [
+    ['Voice and music mixer', Y, Y, Y],
+    ['Acoustic rack: reverb and depth', N, Y, Y],
+    ['Mastering and style presets', N, Y, Y],
   ]],
   ['Downloads', [
     ['MP3', Y, Y, Y],
     ['WAV master', N, Y, Y],
-    ['Stems (vocal, music, harmony)', N, Y, Y],
+    ['Stems: vocal and music', N, Y, Y],
     ['MIDI of the melody', N, Y, Y],
   ]],
-  ['Pro tools', [
-    ['Train your voice from a playlist or uploads', N, N, Y],
-    ['Reel Studio: paste an Instagram reel or upload a video', N, N, Y],
-    ['Trim, split, fade, crop to 9:16, text on video', N, N, Y],
+  ['Your voice', [
+    ['Train from a YouTube playlist or uploads', N, N, Y],
+    ['Faster training on two GPUs', N, N, Y],
+    ['Use your voice on any song', N, N, Y],
+  ]],
+  ['Reel Studio', [
+    ['Paste an Instagram reel link', N, N, Y],
+    ['Upload your own video', N, N, Y],
+    ['Add one or more of your songs', N, N, Y],
+    ['Trim, split and move clips', N, N, Y],
+    ['Fade, crop to 9:16, zoom and pan', N, N, Y],
+    ['Text on video', N, N, Y],
+    ['Export the reel', N, N, Y],
   ]],
 ];
 
@@ -164,7 +185,7 @@ export default function PricingPage({ onStart }) {
           <h1 className="mt-6 text-4xl sm:text-6xl font-bold tracking-[-0.03em] text-[#0a2540]" style={{ fontFamily: 'var(--font-display)' }}>
             Pick the plan that fits your voice.
           </h1>
-          <p className="mt-5 text-lg text-[#0a2540]/75 font-medium">Start free with Arijit Singh. Upgrade for every voice, both engines, your own voice and reels.</p>
+          <p className="mt-5 text-lg text-[#0a2540]/75 font-medium">Unlimited songs on every plan. Start free with Arijit Singh, upgrade for every voice, both engines, your own voice and reels.</p>
 
           <div className="mt-8 inline-flex items-center p-1 rounded-full bg-[#ffffff]/85 shadow-[0_10px_30px_-15px_rgba(50,50,93,0.5)] backdrop-blur">
             {[['Monthly', false], ['Yearly', true]].map(([l, v]) => (
@@ -190,7 +211,7 @@ export default function PricingPage({ onStart }) {
                 <h2 className="mt-5 text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>{p.name}</h2>
                 <p className="mt-1 text-sm text-white/60">{p.blurb}</p>
                 <div className="mt-5 flex items-end gap-1.5">
-                  <span className="text-4xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>₹{price.toLocaleString('en-IN')}</span>
+                  <span className="text-4xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>{money(price)}</span>
                   <span className="pb-1.5 text-sm text-white/50">{p.monthly === 0 ? 'forever' : yearly ? '/ year' : '/ month'}</span>
                 </div>
                 <button type="button" onClick={() => choose(p)}
@@ -198,7 +219,8 @@ export default function PricingPage({ onStart }) {
                   style={p.id !== 'free' ? { color: '#ffffff' } : undefined}>
                   {p.cta}
                 </button>
-                <ul className="mt-6 space-y-2.5 text-sm">
+                <div className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-white/45">{p.lead}</div>
+                <ul className="mt-3 space-y-2.5 text-sm">
                   {p.points.map((pt) => (
                     <li key={pt} className="flex gap-2.5 text-white/80">
                       <Check className="w-4 h-4 mt-0.5 shrink-0" style={{ color: p.popular ? P : p.id === 'pro' ? V : T }} strokeWidth={2.6} />{pt}
@@ -234,7 +256,7 @@ export default function PricingPage({ onStart }) {
                   {PLANS.map((p) => (
                     <th key={p.id} className={`p-5 text-center ${p.popular ? 'bg-gradient-to-b from-[#635bff]/10 to-transparent' : ''}`}>
                       <div className="text-base font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>{p.name}</div>
-                      <div className="text-xs text-white/50">{p.monthly ? `₹${(yearly ? p.yearly : p.monthly).toLocaleString('en-IN')}${yearly ? '/yr' : '/mo'}` : 'Free'}</div>
+                      <div className="text-xs text-white/50">{p.monthly ? `${money(yearly ? p.yearly : p.monthly)}${yearly ? '/yr' : '/mo'}` : 'Free'}</div>
                     </th>
                   ))}
                 </tr>
@@ -268,8 +290,8 @@ export default function PricingPage({ onStart }) {
           {/* small print */}
           <div className="mt-10 grid md:grid-cols-3 gap-4">
             {[
-              ['Cancel any time', 'Plans renew each month or year until you cancel. You keep access until the end of the period you paid for.'],
-              ['Your songs stay yours', 'Songs you made stay in My Songs if you change plans, within your new plan\'s storage.'],
+              ['Unlimited songs on every plan', 'Make as many songs as you like, even on Free. Plans add voices and tools, never song limits.'],
+              ['Cancel any time', 'Plans renew each month or year until you cancel. Songs you made stay in My Songs if you change plans.'],
               ['Artist voices', 'Covers in Arijit, Sonu or KK\'s voice are for personal, non-commercial use on every plan.'],
             ].map(([t, b]) => (
               <div key={t} className="rounded-2xl bg-[#ffffff]/70 border border-[#ffffff] p-5">
