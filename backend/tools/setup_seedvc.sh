@@ -25,16 +25,14 @@ if [ ! -d "$DEST/.git" ]; then
   git clone --depth 1 https://github.com/Plachtaa/seed-vc.git "$DEST"
 fi
 
-# its own environment (uv is much faster than pip when it is available)
-"$PYTHON" -m pip install -q uv 2>/dev/null || true
-if "$PYTHON" -m uv --version >/dev/null 2>&1; then
-  "$PYTHON" -m uv venv -q --python "$PYTHON" "$VENV"
-  PIP=("$PYTHON" -m uv pip install -q --python "$VENV/bin/python")
-else
-  "$PYTHON" -m venv "$VENV"
-  "$VENV/bin/python" -m pip install -q --upgrade pip
-  PIP=("$VENV/bin/python" -m pip install -q)
-fi
+# Its own environment on Python 3.11: Seed-VC pins torch 2.4.0, which has no builds for
+# Python 3.13 (Kaggle's current Python). uv downloads a Python 3.11 just for this environment.
+SEEDVC_PY="${LYRA_SEEDVC_PY_VERSION:-3.11}"
+rm -rf "$VENV"                       # a half-finished earlier attempt
+"$PYTHON" -m pip install -q uv 2>/dev/null || pip install -q uv
+"$PYTHON" -m uv venv -q --python "$SEEDVC_PY" "$VENV"
+PIP=("$PYTHON" -m uv pip install -q --python "$VENV/bin/python")
+"$VENV/bin/python" -c "import sys; print('Seed-VC Python', sys.version.split()[0])"
 
 REQ="$DEST/requirements.txt"
 if [ "$(uname)" = "Darwin" ] && [ -f "$DEST/requirements-mac.txt" ]; then

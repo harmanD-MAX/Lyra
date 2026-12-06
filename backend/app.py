@@ -779,6 +779,24 @@ async def upload_reference(model_id: str, sample: UploadFile = File(...)):
     return JSONResponse(content={"status": "ok", "engines": engines.engine_options(info)})
 
 
+@app.post("/api/jobs/{job_id}/use_as_reference")
+async def use_job_vocal_as_reference(job_id: str, model_id: str = Form(...)):
+    """
+    Seed-VC voice sample from a finished song: convert a song the singer really sang, then use its
+    separated original vocal (the singer's own voice) as that singer's Seed-VC sample.
+    """
+    info = audio_processor.resolve_model_info(model_id)
+    if info["id"] != model_id:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+    job_dir = _find_job_dir(job_id, job_manager.get_job(job_id))
+    src = studio_pipeline._job_file(job_dir, None, ("vocals_lead_dry_restored.wav", "vocals_lead_dry.wav", "vocals.wav"))
+    if not src:
+        raise HTTPException(status_code=404, detail="This song's original vocal is no longer on the server")
+    path = await asyncio.get_running_loop().run_in_executor(None, engines.save_reference_upload, src, info)
+    if not path:
+        raise HTTPException(status_code=400, detail="No clear solo singing found in this song")
+    return JSONResponse(content={"status": "ok", "voice": info["name"], "engines": engines.engine_options(info)})
+
 @app.get("/api/storage")
 async def storage_status():
     return JSONResponse(content=resources.storage_report(OUTPUTS_DIR))
@@ -813,6 +831,8 @@ async def engine_status():
                           "label": engines.ENGINE_LABELS.get(engine, engine)}
     return JSONResponse(content={
         "seedvc_installed": engines.seedvc_available(),
+        # folder there but not ready yet: the background install (start-kaggle.sh) is still running
+        "seedvc_installing": (not engines.seedvc_available()) and os.path.isdir(engines.SEEDVC_DIR),
         "labels": engines.ENGINE_LABELS,
         "voices": per_voice,
         "benchmark": engines.read_engine_choices(),

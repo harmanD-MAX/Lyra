@@ -77,8 +77,12 @@ if [ -f "$ROOT_DIR/../.lyra_use_seedvc" ]; then
   elif pgrep -f "setup_seedvc.sh" >/dev/null 2>&1; then
     echo "🎙️  Seed-VC is still installing (progress: tail /tmp/seedvc_install.log)."
   else
-    echo "🎙️  Installing Seed-VC in the background (5-8 min). Progress: tail /tmp/seedvc_install.log"
-    nohup bash "$ROOT_DIR/backend/tools/setup_seedvc.sh" > /tmp/seedvc_install.log 2>&1 &
+    echo "🎙️  Installing Seed-VC in the background (5-8 min). This cell will say when it is ready."
+    # the install runs on its own; a watcher prints the result here so this cell never has to be stopped
+    nohup bash -c "bash '$ROOT_DIR/backend/tools/setup_seedvc.sh' > /tmp/seedvc_install.log 2>&1; \
+      if [ -f '$LYRA_SEEDVC_DIR/.lyra_ready' ]; then echo; echo '🎙️  Seed-VC is installed and ready (no restart needed).'; \
+      else echo; echo '❌ Seed-VC install failed. Last lines of /tmp/seedvc_install.log:'; tail -n 8 /tmp/seedvc_install.log; fi" \
+      > /proc/$$/fd/1 2>&1 &
   fi
 fi
 

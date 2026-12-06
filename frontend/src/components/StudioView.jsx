@@ -214,6 +214,28 @@ export default function StudioView({
   const [creationCategory, setCreationCategory] = useState(mode === 'record' || mode === 'my_voice' ? 'sang_by_me' : 'cover');
   // Chosen neural engine for conversion: 'rvc' | 'seedvc'
   const [selectedEngine, setSelectedEngine] = useState('rvc');
+  // Is Seed-VC really ready for the chosen singer? Checked again every 20 s until it is
+  // (it may still be installing in the background on Kaggle).
+  const [engineInfo, setEngineInfo] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    let timer = null;
+    const load = () => fetch('/api/engines').then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!alive || !d) return;
+      setEngineInfo(d);
+      if (!d.seedvc_installed) timer = setTimeout(load, 20000);
+    }).catch(() => { if (alive) timer = setTimeout(load, 20000); });
+    load();
+    return () => { alive = false; clearTimeout(timer); };
+  }, []);
+  const seedvcVoiceReady = Boolean(engineInfo?.voices?.[selectedModel]?.available?.seedvc);
+  const seedvcState = !engineInfo ? 'unknown'
+    : !engineInfo.seedvc_installed ? (engineInfo.seedvc_installing ? 'installing' : 'missing')
+      : seedvcVoiceReady ? 'ready' : 'no_sample';
+  useEffect(() => {
+    // never let a song be "converted with Seed-VC" when Seed-VC cannot sing it
+    if (selectedEngine === 'seedvc' && seedvcState !== 'ready' && seedvcState !== 'unknown') setSelectedEngine('rvc');
+  }, [selectedEngine, seedvcState]);
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
   // Auto-tune & Fix Pitch toggle checkbox for recorded/uploaded audio
   const [fixPitch, setFixPitch] = useState(true);
@@ -736,6 +758,29 @@ export default function StudioView({
   // "Fix this part": re-sing a few seconds of the lead (optionally with the other engine)
   const [fixingPart, setFixingPart] = useState(null);   // {start, end} while busy
   const [fixMsg, setFixMsg] = useState('');
+  // Seed-VC voice sample from this song's original vocal (only right if the singer sang the original)
+  const [sampleMsg, setSampleMsg] = useState('');
+  const [savingSample, setSavingSample] = useState(false);
+  const useAsVoiceSample = async () => {
+    const modelId = currentResults?.model_name || currentJob?.metadata?.model_name;
+    if (!currentJob?.id || !modelId || modelId === 'raw') return;
+    if (!window.confirm(`Use this song's ORIGINAL vocal as ${singerName}'s Seed-VC voice?\n\nOnly do this if ${singerName} really sang the original song.`)) return;
+    setSavingSample(true);
+    setSampleMsg('');
+    try {
+      const fd = new FormData();
+      fd.append('model_id', modelId);
+      const res = await fetch(`/api/jobs/${currentJob.id}/use_as_reference`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Could not save the voice sample');
+      setSampleMsg(`Saved. Seed-VC can now sing as ${data.voice || singerName}.`);
+    } catch (e) {
+      setSampleMsg(e.message);
+    } finally {
+      setSavingSample(false);
+    }
+  };
+
   const fixPart = async (start, end, engine) => {
     if (!currentJob?.id || fixingPart) return;
     const a = Math.max(0, start);
@@ -1441,6 +1486,17 @@ export default function StudioView({
                           <span className="font-semibold text-[#635bff]">{singerName}</span>
                           <span className="text-white/20">·</span>
                           <span className="text-white/50">3D spatial master</span>
+                          {currentResults.engine && (
+                            <>
+                              <span className="text-white/20">·</span>
+                              <span className={`chip !h-5 !px-2 !text-[10px] ${currentResults.engine === 'seedvc' ? 'chip-teal' : 'chip-gold'}`} title={currentResults.engine_reason || ''}>
+                                Sung with {currentResults.engine === 'seedvc' ? 'Seed-VC' : currentResults.engine === 'rvc' ? 'RVC v2' : (currentResults.engine_label || currentResults.engine)}
+                              </span>
+                              {currentResults.settings?.engine === 'seedvc' && currentResults.engine !== 'seedvc' && (
+                                <span className="chip chip-rose !h-5 !px-2 !text-[10px]">Seed-VC wasn't ready, RVC used</span>
+                              )}
+                            </>
+                          )}
                           <span className="text-white/20">·</span>
                           <span className="font-mono text-white/45">{formatTime(maxDuration)}</span>
                         </div>
@@ -1753,6 +1809,13 @@ export default function StudioView({
                       )}
                     </div>
                     {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}
+                    {sysInfo?.seedvc_available && (currentResults?.model_name || '') !== 'raw' && (
+                      <button type="button" onClick={useAsVoiceSample} disabled={savingSample || isCloudOnly} className="btn btn-ghost btn-sm !px-2 !h-7 text-[11px]"
+                        title={`If ${singerName} sang the original of this song, use that vocal as the sample Seed-VC copies`}>
+                        {savingSample ? <span className="ring-loader !w-3 !h-3" /> : <Mic />} Use original vocal as {singerName}'s Seed-VC voice
+                      </button>
+                    )}
+                    {sampleMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{sampleMsg}</div>}
                   </div>
 
                   {/* Export bar */}
@@ -2202,17 +2265,31 @@ export default function StudioView({
                           {[
                             { id: 'rvc', name: 'RVC v2', sub: 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
                             { id: 'seedvc', name: 'Seed-VC', sub: 'Clear lyrics · 44.1 kHz', icon: Waves, color: TEAL },
-                          ].map((en) => (
-                            <button key={en.id} type="button" onClick={() => setSelectedEngine(en.id)} className="option-card" data-active={selectedEngine === en.id} style={{ '--accent': en.color }}>
+                          ].map((en) => {
+                            const blocked = en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown';
+                            const note = !blocked ? en.sub
+                              : seedvcState === 'installing' ? 'Installing… ready in a few minutes'
+                                : seedvcState === 'missing' ? 'Not installed'
+                                  : `No voice sample for ${(SINGERS.find((x) => x.id === selectedModel) || {}).name || 'this voice'}`;
+                            return (
+                            <button key={en.id} type="button" onClick={() => !blocked && setSelectedEngine(en.id)} disabled={blocked}
+                              className={`option-card ${blocked ? 'opacity-60 !cursor-not-allowed' : ''}`} data-active={selectedEngine === en.id} style={{ '--accent': en.color }}
+                              title={blocked ? (seedvcState === 'no_sample'
+                                ? 'Seed-VC needs a 10-30 s solo sample of this singer: convert a song they sang, then use "Use original vocal as … Seed-VC voice" in the player'
+                                : 'Seed-VC is not installed on this server yet') : undefined}>
                               <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: `${en.color}1a`, color: en.color, border: `1px solid ${en.color}55` }}>
                                 <en.icon className="w-4 h-4" />
                               </span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-semibold">{en.name}</span>
-                                <span className="block text-[11px] text-white/45 truncate">{en.sub}</span>
+                                <span className={`block text-[11px] truncate ${blocked ? 'text-[#e11d48] font-medium' : 'text-white/45'}`}>
+                                  {blocked && seedvcState === 'installing' && <span className="ring-loader !w-2.5 !h-2.5 !border inline-block align-[-1px] mr-1" />}
+                                  {note}
+                                </span>
                               </span>
                             </button>
-                          ))}
+                            );
+                          })}
                         </div>
                         <button
                           type="button"
