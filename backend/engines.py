@@ -46,8 +46,6 @@ ENGINE_LABELS = {
     "rvc": "RVC v2",
     "seedvc": "Seed-VC singing (44.1 kHz)",
     "world": "Your voice (WORLD re-synthesis)",
-    "ace": "ACE-Step 1.5 · trained voice",
-    "ace_ai": "ACE-Step 1.5 · AI voice",
 }
 
 

@@ -262,10 +262,6 @@ export default function App() {
     formData.append('mode', c.studioMode);
     formData.append('model_name', selectedModel);
     formData.append('engine', engineToUse);
-    if (engineToUse === 'ace' || engineToUse === 'ace_ai') {
-      formData.append('ace_strength', options.aceStrength ?? 0.7);
-      if (options.aceLyrics) formData.append('ace_lyrics', options.aceLyrics);
-    }
     formData.append('pitch_shift', 0);
     formData.append('style_strength', 1.0);
     formData.append('f0_method', 'rmvpe');

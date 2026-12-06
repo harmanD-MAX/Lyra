@@ -8,13 +8,11 @@ import {
   Sliders, CheckCircle2, AlertCircle,
   ChevronDown, ChevronUp, Disc, Loader2, X, RefreshCw,
   PlusCircle, Trash2, Check, Cloud, Headphones,
-  Cpu, HardDrive, Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard, GraduationCap
+  Cpu, HardDrive, Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard
 } from 'lucide-react';
 import ProcessingStatus from './ProcessingStatus';
 import ComposerTools from './ComposerTools';
 import ReelStudio from './ReelStudio';
-import FullSong from './FullSong';
-import AceVoiceTrainer, { useAceVoice } from './AceVoiceTrainer';
 import DownloadHelper, { useHelperStatus } from './DownloadHelper';
 import VoiceRing from './VoiceRing';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
@@ -194,7 +192,6 @@ export default function StudioView({
 }) {
   const [showComposerTools, setShowComposerTools] = useState(false);
   const [showReelStudio, setShowReelStudio] = useState(false);
-  const [showFullSong, setShowFullSong] = useState(false);
   const [showHelper, setShowHelper] = useState(false);
   const helperStatus = useHelperStatus(true, 15000);
   // Optional reference mastering: master to sound like a finished song the user picks
@@ -231,15 +228,6 @@ export default function StudioView({
   // Chosen neural engine for conversion: 'rvc' | 'seedvc'
   const [selectedEngine, setSelectedEngine] = useState('rvc');
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
-  const [aceVoice, , reloadAceVoice] = useAceVoice('arijit', true, 8000);
-  const [showAceTrainer, setShowAceTrainer] = useState(false);
-  const [aceStrength, setAceStrength] = useState(0.7);
-  const [aceLyrics, setAceLyrics] = useState('');
-  const isAceEngine = selectedEngine === 'ace' || selectedEngine === 'ace_ai';
-  useEffect(() => {
-    // the ACE engine sings as Arijit only; another singer goes back to RVC
-    if (selectedEngine === 'ace' && selectedModel !== 'arijit_singh') setSelectedEngine('rvc');
-  }, [selectedEngine, selectedModel]);
   // Auto-tune & Fix Pitch toggle checkbox for recorded/uploaded audio
   const [fixPitch, setFixPitch] = useState(true);
 
@@ -1060,9 +1048,7 @@ export default function StudioView({
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
 
-    onStartConversion(ingestMethod, isAceEngine
-      ? { engine: selectedEngine, fixPitch: false, aceStrength, aceLyrics: aceLyrics.trim() }
-      : { engine: selectedEngine, fixPitch });
+    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch });
   };
 
   // Check if current input method has a valid song selected
@@ -1071,7 +1057,7 @@ export default function StudioView({
     (ingestMethod === 'spotify' && spotifyUrl && spotifyUrl.trim()) ||
     (ingestMethod === 'youtube' && youtubeUrl && youtubeUrl.trim()) ||
     (ingestMethod === 'record' && audioFile)
-  ) && (!isAceEngine || aceLyrics.trim().length > 0);
+  );
 
   const maxDuration = duration > 0 ? duration : (currentResults?.duration || 180);
   const playhead = isSeeking ? seekTime : currentTime;
@@ -1798,18 +1784,6 @@ export default function StudioView({
                       >
                         <Clapperboard /> Create reel
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          Object.values(stemAudiosRef.current || {}).forEach((el) => { try { el?.pause(); } catch (e) { } });
-                          setIsPlaying(false);
-                          setShowFullSong(true);
-                        }}
-                        className="btn btn-outline-gold btn-sm"
-                        title="A new full song from this one, same lyrics, melody and style, sung by Arijit Singh"
-                      >
-                        <Sparkles /> Make full song
-                      </button>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {currentResults.saved_to_cloud ? (
@@ -2248,74 +2222,7 @@ export default function StudioView({
                               </span>
                             </button>
                           ))}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!aceVoice?.ready) { setShowAceTrainer(true); return; }
-                              setSelectedModel('arijit_singh');
-                              setSelectedEngine('ace');
-                            }}
-                            className="option-card col-span-2 relative"
-                            data-active={selectedEngine === 'ace'}
-                            style={{ '--accent': '#f472b6' }}
-                            title={aceVoice?.ready ? 'ACE-Step sings a new version of your song in Arijit\'s trained voice, no conversion' : 'Train Arijit\'s voice for ACE first'}
-                          >
-                            <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: '#f472b61a', color: '#f472b6', border: '1px solid #f472b655' }}>
-                              <Sparkles className="w-4 h-4" />
-                            </span>
-                            <span className="min-w-0 flex-1 text-left">
-                              <span className="block text-sm font-semibold">ACE · Arijit</span>
-                              <span className="block text-[11px] text-white/45 truncate">
-                                {aceVoice?.ready ? 'New version in his voice · studio quality'
-                                  : aceVoice?.running ? `${aceVoice.message || 'Training the voice…'} (${aceVoice.progress || 0}%)` : 'Train his voice first (one time)'}
-                              </span>
-                            </span>
-                            {!aceVoice?.ready && <GraduationCap className="w-4 h-4 text-white/40 shrink-0" />}
-                            {aceVoice?.running && (
-                              <span className="absolute left-3 right-3 bottom-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
-                                <span className="block h-full bg-[#f472b6] transition-all" style={{ width: `${Math.max(2, aceVoice.progress || 0)}%` }} />
-                              </span>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedEngine('ace_ai')}
-                            className="option-card col-span-2"
-                            data-active={selectedEngine === 'ace_ai'}
-                            style={{ '--accent': '#60a5fa' }}
-                            title="ACE-Step sings your lyrics in its own clear male AI voice, following your song's melody, on your original music"
-                          >
-                            <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: '#60a5fa1a', color: '#60a5fa', border: '1px solid #60a5fa55' }}>
-                              <Sparkles className="w-4 h-4" />
-                            </span>
-                            <span className="min-w-0 flex-1 text-left">
-                              <span className="block text-sm font-semibold">ACE · AI voice</span>
-                              <span className="block text-[11px] text-white/45 truncate">Clear AI male voice · your music &amp; melody · no training</span>
-                            </span>
-                          </button>
                         </div>
-                        {isAceEngine ? (
-                          <div className="mt-2 panel-inset p-3 space-y-2.5">
-                            <label className="block">
-                              <div className="flex justify-between text-[11px] mb-1.5">
-                                <span className="text-white/65">How close to your song</span>
-                                <span className="font-mono text-[#f472b6]">{Math.round(aceStrength * 100)}%</span>
-                              </div>
-                              <FillRange value={aceStrength} min={0.3} max={1} step={0.05} color="#f472b6" onChange={(e) => setAceStrength(parseFloat(e.target.value))} />
-                              <div className="flex justify-between text-[10px] text-white/35 mt-1"><span>More creative</span><span>Same melody &amp; music</span></div>
-                            </label>
-                            <label className="block">
-                              <div className="text-[11px] text-white/65 mb-1.5">Lyrics <span className="text-[#f472b6]">(required)</span></div>
-                              <textarea value={aceLyrics} onChange={(e) => setAceLyrics(e.target.value)} rows={5}
-                                placeholder="Paste the song's full lyrics here. Put a blank line between verses and chorus."
-                                className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-2 text-xs outline-none focus:border-[#f472b6]/60 resize-y" />
-                            </label>
-                            <div className="flex items-center justify-between text-[10px] text-white/35">
-                              <span>Always a male voice, on your song's original music.</span>
-                              <button type="button" className="underline hover:text-white" onClick={() => setShowAceTrainer(true)}>Voice</button>
-                            </div>
-                          </div>
-                        ) : (
                         <button
                           type="button"
                           onClick={() => setFixPitch(!fixPitch)}
@@ -2331,7 +2238,6 @@ export default function StudioView({
                           </span>
                           <span className="switch" data-on={fixPitch} />
                         </button>
-                        )}
                       </div>
 
                       <div className="mt-auto hidden lg:block panel-inset p-4">
@@ -2450,8 +2356,6 @@ export default function StudioView({
 
       <DownloadHelper open={showHelper} onClose={() => setShowHelper(false)} />
 
-      <FullSong open={showFullSong} onClose={() => setShowFullSong(false)} job={currentJob} onTrainVoice={() => setShowAceTrainer(true)} />
-      <AceVoiceTrainer open={showAceTrainer} onClose={() => { setShowAceTrainer(false); reloadAceVoice(); }} />
 
       <ReelStudio
         open={showReelStudio}

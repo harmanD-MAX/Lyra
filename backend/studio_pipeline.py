@@ -20,7 +20,6 @@ All pitch work happens once on the F0 curve (melody.py). Every job exports
 import json
 import logging
 import os
-import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field, asdict
@@ -78,9 +77,6 @@ class JobParams:
     warmth: float = 0.55
     clarity: float = 0.85
     master_reference: Optional[str] = None  # a finished song to match when mastering (optional)
-    # engine "ace": ACE-Step 1.5 sings a new version of the song in the trained voice
-    ace_strength: float = 0.7             # how closely it follows the uploaded song (0.3..1)
-    ace_lyrics: str = ""                  # lyrics; empty = read from the song
 
     def to_dict(self):
         return asdict(self)
@@ -439,8 +435,6 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     progress(5, f"Starting Lyra pipeline ({'My Voice' if p.mode == 'my_voice' else 'Convert'} → {target_name})...")
     src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
     meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader")}
-    if p.engine in ("ace", "ace_ai") and not is_raw:
-        return _run_ace(job_dir, p, progress, src, meta, target_name)
 
     # The engine is known before separation: Seed-VC copies everything it hears
     # (reverb, backing harmonies, music bleed), so its input is always fully cleaned.
@@ -653,164 +647,6 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         "autotune": autotuned,
         "master": master,
     }
-
-
-FEMALE_LEAD_HZ = 300.0  # median sung pitch above this: treated as a female lead
-
-
-def _ace_lyrics(text: str) -> str:
-    """User lyrics for ACE-Step; plain text gets [Verse]/[Chorus] tags at blank lines."""
-    text = (text or "").replace("\r", "").strip()
-    if not text or "[" in text:
-        return text[:4096]
-    blocks = [b.strip() for b in re.split(r"\n\s*\n", text) if b.strip()]
-    return "\n\n".join(("[Verse]" if i % 2 == 0 else "[Chorus]") + "\n" + b for i, b in enumerate(blocks))[:4096]
-
-
-def _median_pitch(path: str) -> Optional[float]:
-    """Median pitch (Hz) of the sung parts of a vocal, from a fast 16 kHz YIN pass."""
-    try:
-        import librosa
-        y, sr = librosa.load(path, sr=16000, mono=True, duration=240)
-        f0 = librosa.yin(y, fmin=70, fmax=1000, sr=sr, frame_length=1024)
-        rms = librosa.feature.rms(y=y, frame_length=1024, hop_length=256)[0][: len(f0)]
-        voiced = f0[: len(rms)][rms > max(1e-4, np.percentile(rms, 60))]
-        return float(np.median(voiced)) if len(voiced) > 50 else None
-    except Exception as e:
-        logger.warning(f"Pitch check skipped: {e}")
-        return None
-
-
-def _male_guide(lead_path: str, music_path: Optional[str], job_dir: str) -> str:
-    """The song again, with its lead vocal one octave lower (same key) for ACE-Step to follow."""
-    import librosa
-    y, sr = sf.read(lead_path, dtype="float32", always_2d=True)
-    low = np.stack([librosa.effects.pitch_shift(y[:, c], sr=sr, n_steps=-12) for c in range(y.shape[1])], axis=1)
-    if music_path:
-        m, msr = sf.read(music_path, dtype="float32", always_2d=True)
-        if msr != sr:
-            m = librosa.resample(m.T, orig_sr=msr, target_sr=sr).T
-        if m.shape[1] != low.shape[1]:
-            m = np.repeat(m[:, :1], low.shape[1], axis=1)
-        n = max(len(m), len(low))
-        mix = np.zeros((n, low.shape[1]), dtype=np.float32)
-        mix[: len(m)] += m
-        mix[: len(low)] += low
-        low = mix
-    peak = float(np.max(np.abs(low))) or 1.0
-    out = os.path.join(job_dir, "ace_guide_male.wav")
-    sf.write(out, low / max(1.0, peak / 0.95), sr, subtype="PCM_16")
-    return out
-
-
-def _fit_length(path: str, like: str, out: str):
-    """Write `path` padded / trimmed to the length of `like`, so it lines up with the original music."""
-    y, sr = sf.read(path, dtype="float32", always_2d=True)
-    n = int(round(sf.info(like).duration * sr))
-    if len(y) < n:
-        y = np.concatenate([y, np.zeros((n - len(y), y.shape[1]), dtype=y.dtype)])
-    sf.write(out, y[:n], sr, subtype="PCM_24")
-
-
-def _run_ace(job_dir: str, p: JobParams, progress: Callable, src: dict, meta: dict, target_name: str) -> dict:
-    """
-    Engine "ace": ACE-Step 1.5 (cover mode) sings the uploaded song in the singer's trained
-    voice LoRA, always as a male voice, from the lyrics the user pasted (no Whisper). Only the
-    new vocal is kept: it goes back on the uploaded song's ORIGINAL music. A female lead in the
-    upload is moved down an octave first (same key), so ACE-Step hears a male part to follow.
-    """
-    import ace_voice
-    import full_song
-    ai_voice = p.engine == "ace_ai"  # ACE-Step's own voice, no trained singer
-    voice = None if ai_voice else ace_voice.voice_for_model(p.model_name)
-    lora = ace_voice.lora_path(voice) if voice else None
-    if ai_voice:
-        target_name = "AI"
-    elif not lora:
-        raise RuntimeError(f"The ACE voice for {target_name} isn't trained yet. Train it first "
-                           "(Engine: ACE, then 'Train voice').")
-    lyrics = _ace_lyrics(p.ace_lyrics)
-    if not lyrics:
-        raise RuntimeError("Paste the song's lyrics for the ACE engine (they are required).")
-
-    # 1. original music + lead vocal of the upload
-    progress(15, "Separating your song's music and vocal...")
-    sep = separation.separate_pro(src["audio_path"], job_dir, has_music=p.has_music, split_backing=False,
-                                  dereverb=False, progress_cb=lambda pct, msg: progress(15 + int(pct * 0.15), msg))
-    original_music = sep["instrumental_path"] or None
-    key, analysis = _resolve_key(p, original_music)
-    audio_processor.clear_memory()
-
-    # 2. what ACE-Step follows: the song, with a female lead moved down an octave (same key)
-    ace_source = src["audio_path"]
-    lead_hz = _median_pitch(sep["lead_dry_path"])
-    analysis["source_lead_hz"] = round(lead_hz) if lead_hz else None
-    if lead_hz and lead_hz > FEMALE_LEAD_HZ:
-        progress(30, "Female voice in your song: moving the melody down an octave for a male voice...")
-        ace_source = _male_guide(sep["lead_dry_path"], original_music, job_dir)
-
-    # 3. ACE-Step sings it in the trained voice
-    last = {"pct": 32}
-    report = progress
-
-    def set_status(**kw):  # ACE-Step progress -> this job's progress bar
-        if kw.get("progress") is not None:
-            last["pct"] = int(kw["progress"])
-        if kw.get("message"):
-            report(last["pct"], kw["message"])
-    extra = ", ".join(x for x in ("solo male singer, male vocals only, no female vocals",
-                                  "clear lead vocal, crisp diction, every word clearly sung",
-                                  f"{round(float(analysis['bpm']))} BPM" if analysis.get("bpm") else "",
-                                  analysis.get("key") or analysis.get("detected_key") or "") if x)
-    if ai_voice:
-        caption = ", ".join(x for x in ("warm emotional male vocals, romantic Bollywood Hindi song", extra) if x)[:512]
-    else:
-        caption = ace_voice.caption_for(voice, ", ".join(x for x in (ace_voice.VOICES[voice]["caption"], extra) if x))
-    res = full_song.generate_with_ace(ace_source, None, lyrics, caption, max(0.1, min(1.0, float(p.ace_strength))),
-                                      os.path.join(job_dir, "ace"), set_status, 32, 76, lora=lora)
-    analysis.update(engine=f"ACE-Step · {target_name} voice", engine_reason=("ACE-Step's own voice" if ai_voice else "trained ACE voice") + " on the original music",
-                    ace_strength=p.ace_strength, lyrics=lyrics, autotune=False, pitch_mode="off")
-
-    # 4. keep only ACE-Step's vocal
-    progress(78, "Taking the new vocal out of the ACE song...")
-    lead_out = os.path.join(job_dir, "converted_vocals.wav")
-    ace_sep = separation.separate_pro(res["path"], os.path.join(job_dir, "ace_stems"), has_music=True,
-                                      split_backing=False, dereverb=False)
-    _fit_length(ace_sep["vocals_path"], src["audio_path"], lead_out)
-    audio_processor.clear_memory()
-
-    # 5. new vocal on the original music
-    progress(86, "Putting the new vocal on your song's original music...")
-    accompaniment = original_music
-    if accompaniment:
-        shutil.copyfile(accompaniment, os.path.join(job_dir, "accompaniment.wav"))
-        master = audio_processor.master_and_remaster_track(
-            vocal_wav=lead_out, inst_wav=accompaniment, output_dir=job_dir, raw_vocal_wav=sep["lead_dry_path"],
-            vocal_gain_db=p.vocal_gain_db, inst_gain_db=p.inst_gain_db, reverb_amount=p.reverb_amount,
-            echo_amount=p.echo_amount, warmth=p.warmth, clarity=p.clarity, apply_autotune=False,
-            progress_cb=progress)
-    else:  # the upload had no music: the vocal alone
-        master = full_song.master_direct(lead_out, job_dir)
-    master.update(vocal_wav=lead_out, raw_vocal_wav=sep["lead_dry_path"], inst_wav=accompaniment or "")
-
-    stems = export_stems(job_dir, {
-        "full_song": master["master_wav"],
-        "lead_vocal_converted": lead_out,
-        "lead_vocal_original_dry": sep["lead_dry_path"],
-        "instrumental": accompaniment,
-    })
-    state = {"params": p.to_dict(), "converter_input": sep["lead_dry_path"], "accompaniment": accompaniment,
-             "guide_lead": None, "key": list(key) if key else None, "pitch_options": None, "engine": "ace",
-             "engine_reason": analysis["engine_reason"], "strength": 0.0, "separation_engine": sep["engine"],
-             "autotune": False}
-    with open(os.path.join(job_dir, "pipeline_state.json"), "w") as f:
-        json.dump(state, f, indent=2)
-    with open(os.path.join(job_dir, "analysis.json"), "w") as f:
-        json.dump(analysis, f, indent=2)
-    progress(99, "Done")
-    return {"meta": meta, "target_name": target_name, "analysis": analysis, "stems": stems, "midi": False,
-            "engine": "ace", "engine_label": analysis["engine"], "engine_reason": analysis["engine_reason"],
-            "separation_engine": sep["engine"], "autotune": False, "master": master}
 
 
 def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
