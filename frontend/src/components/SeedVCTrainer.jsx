@@ -40,29 +40,41 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
   const [bothGpus, setBothGpus] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [withMusic, setWithMusic] = useState(false);
+  const [uploadNote, setUploadNote] = useState('');
   useEffect(() => { if (open) setError(''); }, [open]);
   if (!open) return null;
 
   const st = status || {};
   const name = st.name || singerName || 'this singer';
   const whose = isPersonal ? 'your' : `${name}'s`;
+  // Files go up one at a time: the Kaggle link (Cloudflare tunnel) refuses requests over 100 MB.
   const upload = async (files) => {
-    if (!files?.length) return;
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    const tooBig = list.filter((f) => f.size > 95 * 1024 * 1024);
+    const ok = list.filter((f) => f.size <= 95 * 1024 * 1024);
     setUploading(true);
     setError('');
-    try {
-      const fd = new FormData();
-      Array.from(files).forEach((f) => fd.append('files', f));
-      fd.append('has_music', withMusic ? 'true' : 'false');
-      const res = await fetch(`/api/seedvc_voices/${modelId}/songs`, { method: 'POST', body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Upload failed');
-      setStatus(data);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setUploading(false);
+    let done = 0;
+    for (const f of ok) {
+      setUploadNote(`Uploading ${done + 1} of ${ok.length}: ${f.name}`);
+      try {
+        const fd = new FormData();
+        fd.append('files', f);
+        fd.append('has_music', withMusic ? 'true' : 'false');
+        const res = await fetch(`/api/seedvc_voices/${modelId}/songs`, { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `Upload failed (${res.status})`);
+        setStatus(data);
+        done += 1;
+      } catch (e) {
+        setError(`${f.name}: ${e.message}`);
+      }
     }
+    setUploadNote(tooBig.length
+      ? `${done} uploaded. Too big (over 100 MB): ${tooBig.map((f) => f.name).join(', ')}. Save them as MP3 (about 10x smaller) and add them again.`
+      : `${done} file${done === 1 ? '' : 's'} uploaded.`);
+    setUploading(false);
   };
   const trainUploaded = () => call('train', { preset, both_gpus: (st.gpu_count || 0) > 1 && bothGpus });
   const deleteVoice = async () => {
@@ -183,9 +195,11 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
               <label className={`flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed px-4 py-4 cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : 'border-white/15 bg-[#ffffff]/60 hover:bg-[#ffffff]'}`}>
                 {uploading ? <Loader2 className="w-5 h-5 animate-spin text-[#635bff]" /> : <Upload className="w-5 h-5 text-[#635bff]" />}
                 <span className="text-sm text-white">{uploading ? 'Uploading…' : 'Choose audio files (you can pick many)'}</span>
+                <span className="text-[11px] text-white/45">One file per song works best · MP3 or WAV · under 100 MB each</span>
                 <span className="text-[11px] text-white/45">{isPersonal ? 'Sing several songs in a quiet room: 15-30 minutes in total works best, at least 5.' : 'Clean recordings of this singer alone.'}</span>
                 <input type="file" accept="audio/*" multiple className="hidden" onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
               </label>
+              {uploadNote && <div className="text-[11px] text-white/55">{uploadNote}</div>}
               <button type="button" onClick={() => setWithMusic(!withMusic)} className="w-full flex items-center justify-between gap-3 text-left text-[11px] text-white/60 cursor-pointer" aria-pressed={withMusic}>
                 <span>These recordings have music behind the voice (Lyra removes it)</span>
                 <span className="switch" data-on={withMusic} />
