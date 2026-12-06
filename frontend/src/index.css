@@ -4,6 +4,9 @@
   /* light theme: Tailwind's white/black utilities are swapped, so text-white is ink and bg-black is paper */
   --color-white: #0a2540;
   --color-black: #ffffff;
+  /* rose-200/300 are only used for error and warning text: make them dark enough to read on light cards */
+  --color-rose-200: #be123c;
+  --color-rose-300: #e11d48;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Bricolage Grotesque', 'Inter', -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;

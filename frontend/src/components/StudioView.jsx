@@ -1897,9 +1897,9 @@ export default function StudioView({
 
               {/* Error */}
               {errorMsg && (
-                <div className="flex-shrink-0 px-4 py-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-200 text-sm flex items-center justify-between gap-3 animate-fadeIn">
+                <div className="flex-shrink-0 px-4 py-3 rounded-2xl bg-[#fff1f2] border border-[#fecdd3] text-[#9f1239] text-sm font-medium flex items-center justify-between gap-3 animate-fadeIn shadow-[0_10px_24px_-18px_rgba(225,29,72,0.6)]">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-[#e11d48] flex-shrink-0" />
                     <span className="break-words leading-relaxed">{errorMsg}</span>
                   </div>
                   {/(blocked|bot|helper|sign in to confirm)/i.test(errorMsg) && !helperStatus?.online && (
@@ -1911,7 +1911,7 @@ export default function StudioView({
                     <button
                       type="button"
                       onClick={() => setErrorMsg('')}
-                      className="p-1 rounded-lg text-rose-400 hover:text-white hover:bg-rose-500/20 transition-colors shrink-0"
+                      className="p-1 rounded-lg text-[#e11d48] hover:bg-[#ffe4e6] transition-colors shrink-0"
                       title="Dismiss error"
                     >
                       <X className="w-4 h-4" />

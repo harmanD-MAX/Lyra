@@ -9,7 +9,17 @@ import LoginModal from './components/LoginModal';
 import { useAuth } from './auth';
 import { DEFAULT_CREATIVE, resolveCreative } from './creative';
 
-export default function App() {
+export default /** Plain-words message for when the tunnel / proxy answers instead of the ReCover server. */
+function describeUnreachable(status, body = '') {
+  const tunnel = /cloudflare|trycloudflare|tunnel/i.test(body) || [502, 503, 504, 520, 521, 522, 523, 524, 530].includes(status);
+  if (tunnel) {
+    return `Can't reach the ReCover server (error ${status}). The Kaggle notebook has probably stopped or restarted, so this link no longer works. Run start-kaggle.sh again and open the new link it prints.`;
+  }
+  const text = body.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+  return `Couldn't start the conversion (server replied ${status})${text ? `: ${text}` : ''}`;
+}
+
+function App() {
   const auth = useAuth();
   const needsSignIn = auth.enabled && !auth.user;
   const [loginOpen, setLoginOpen] = useState(false);
@@ -339,10 +349,10 @@ export default function App() {
           const d = JSON.parse(body).detail;
           detail = typeof d === 'string' ? d : (d ? JSON.stringify(d) : '');
         } catch {
-          // Not JSON: the tunnel or a proxy answered, not ReCover. Show what it said.
-          detail = body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+          // Not JSON: the tunnel or a proxy answered, not ReCover. Explain it in plain words.
+          throw new Error(describeUnreachable(response.status, body));
         }
-        throw new Error(`Failed to start conversion (server replied ${response.status})${detail ? `: ${detail}` : ''}`);
+        throw new Error(`Couldn't start the conversion (server replied ${response.status})${detail ? `: ${detail}` : ''}`);
       }
 
       const data = await response.json();
