@@ -571,7 +571,6 @@ async def start_conversion(
     guide_url: Optional[str] = Form(None),
     align_timing: bool = Form(True),
     vintage: str = Form("auto"),
-    word_check: str = Form("auto"),
     both_engines: str = Form("auto"),
     expression: bool = Form(True),
 ):
@@ -625,7 +624,6 @@ async def start_conversion(
         guide_url=None if guide_file else guide_url,
         align_timing=align_timing,
         vintage=vintage if vintage in ("auto", "on", "off") else "auto",
-        word_check=word_check if word_check in ("auto", "on", "off") else "auto",
         both_engines=both_engines if both_engines in ("auto", "on", "off") else "auto",
         expression=bool(expression),
         vocal_gain_db=vocal_gain_db,

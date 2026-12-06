@@ -35,7 +35,6 @@ import expression
 import resources
 import restore
 import separation
-import wordcheck
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +81,6 @@ class JobParams:
     master_reference: Optional[str] = None  # a finished song to match when mastering (optional)
     # quality
     vintage: str = "auto"                  # old-song restore: auto (detect) | on | off
-    word_check: str = "auto"               # Whisper word check + re-sing unclear lines: auto (GPU only) | on | off
     both_engines: str = "auto"             # sing with RVC and Seed-VC, keep the better one per line: auto (GPU) | on | off
     expression: bool = True                # copy loud/soft shape, breaths and consonants from the original
 
@@ -551,6 +549,34 @@ def _seedvc_long_notes(job_dir: str, source: str, lead_out: str, curve: Optional
     return {"notes": len(spans), "steps": LONG_NOTE_STEPS}
 
 
+def _has_gpu() -> bool:
+    try:
+        import torch
+        return torch.cuda.is_available() or (hasattr(torch.backends, "mps") and torch.backends.mps.is_available())
+    except Exception:
+        return False
+
+
+def _phrases(path: str, max_len: float = 10.0, min_len: float = 1.2) -> list:
+    """Sung stretches of a dry vocal (by loudness): [(start_s, end_s)]."""
+    import librosa
+    y, sr = librosa.load(path, sr=16000, mono=True)
+    spans = []
+    for a, b in librosa.effects.split(y, top_db=30, frame_length=1024, hop_length=256) / sr:
+        if spans and a - spans[-1][1] < 0.35:
+            spans[-1][1] = b
+        else:
+            spans.append([a, b])
+    out = []
+    for a, b in spans:
+        while b - a > max_len:
+            out.append((a, a + max_len * 0.7))
+            a += max_len * 0.7
+        if b - a >= min_len:
+            out.append((a, b))
+    return out
+
+
 SWITCH_MARGIN = 0.06       # the other engine's line must score this much higher to be used
 
 
@@ -585,14 +611,13 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
                           lead_out: str, main_f0: Optional[np.ndarray], fps: float, pitch_options: Optional[dict],
                           key, strength: float, guide_lead: Optional[str], progress: Callable) -> Optional[dict]:
     """
-    Sing the song with the other engine as well and keep, line by line, whichever version
-    reads clearer (Whisper), sits closer to the intended melody and has no dropouts or cracks.
-    Returns a summary (and per-line word results for the word check), or None when not possible.
+    Sing the song with the other engine as well and keep, line by line, whichever version sits
+    closer to the intended melody and has no dropouts or cracks. Returns a summary, or None.
     """
     alt = "seedvc" if engine == "rvc" else "rvc"
     if p.both_engines == "off" or not engines.engine_options(model_info).get(alt):
         return None
-    if p.both_engines == "auto" and not wordcheck.has_gpu():
+    if p.both_engines == "auto" and not _has_gpu():
         return {"skipped": "no GPU (turn it on to run it on the CPU)"}
     label = engines.ENGINE_LABELS.get(alt, alt)
     progress(79, f"Singing the song with {label} too, to keep the best engine for every line...")
@@ -608,24 +633,8 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
         except Exception as e_ln:
             logger.warning(f"Long-note pass on the second engine skipped: {e_ln}")
 
-    progress(81, "Comparing both engines line by line (words, pitch, cracks)...")
-    src16 = wordcheck.load16(converter_input)
-    use_words = wordcheck.available() and p.word_check != "off" and (wordcheck.has_gpu() or p.word_check == "on")
-    texts, src_texts = None, None
-    if use_words:
-        # lines and their original words come from Whisper's own timestamps on the original vocal
-        found = wordcheck.source_lines(src16, "hi")
-        spans = [(l["start"], l["end"]) for l in found]
-        if spans:
-            # all three read from exactly the same windows, so the texts describe the same moment
-            m16, a16 = wordcheck.load16(lead_out), wordcheck.load16(alt_path)
-            cut = lambda y, a, b: y[int(a * 16000): int(b * 16000)]
-            k = len(spans)
-            got = wordcheck.transcribe([cut(src16, a, b) for a, b in spans] + [cut(m16, a, b) for a, b in spans]
-                                       + [cut(a16, a, b) for a, b in spans], "hi")
-            src_texts, texts = got[:k], got[k:]
-    else:
-        spans = wordcheck.phrases(src16)
+    progress(81, "Comparing both engines line by line (pitch, cracks)...")
+    spans = _phrases(converter_input)
     if not spans:
         return None
     main_p, mfps = _pitch_track(lead_out)
@@ -639,18 +648,7 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
     for i, (a, b) in enumerate(spans):
         pm, vm = _line_pitch(main_f0, fps, main_p, mfps, a, b)
         pa, va = _line_pitch(r_alt.get("f0"), r_alt.get("fps", fps), alt_p, afps, a, b)
-        ts = tm = ta = ""
-        wm = wa = None
-        judged = False
-        if texts:
-            ts, tm, ta = src_texts[i], texts[i], texts[n + i]
-            wm, jm = wordcheck.judge(ts, tm, b - a)
-            wa, ja = wordcheck.judge(ts, ta, b - a)
-            judged = jm and ja
-        if judged:
-            sm, sa = 0.5 * wm + 0.3 * pm + 0.2 * vm, 0.5 * wa + 0.3 * pa + 0.2 * va
-        else:  # Whisper could not read this line reliably: judge by pitch and cracks only
-            sm, sa = 0.6 * pm + 0.4 * vm, 0.6 * pa + 0.4 * va
+        sm, sa = 0.6 * pm + 0.4 * vm, 0.6 * pa + 0.4 * va
         use_alt = sa > sm + SWITCH_MARGIN
         if use_alt:
             patch = alt_audio[int(a * asr): int(b * asr)]
@@ -664,97 +662,14 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
                 switched += 1
             else:
                 use_alt = False
-        word = wa if use_alt else wm
-        lines.append({"start": round(float(a), 2), "end": round(float(b), 2),
-                      "engine": alt if use_alt else engine,
-                      "score": round(float(word), 2) if word is not None else None,
-                      "source_text": ts, "converted_text": ta if use_alt else tm, "judged": judged,
-                      "weak": bool(judged and word < wordcheck.WEAK_BELOW),
-                      "fixed": bool(use_alt), "fixed_with": alt if use_alt else None})
+        lines.append({"start": round(float(a), 2), "end": round(float(b), 2), "engine": alt if use_alt else engine})
     for tmp in ("_best_patch.wav", "converted_vocals_alt.wav"):
         try:
             os.remove(os.path.join(job_dir, tmp))
         except Exception:
             pass
-    return {"alt_engine": alt, "lines": n, "from_alt": switched, "word_lines": lines if texts else None}
+    return {"alt_engine": alt, "lines": n, "from_alt": switched}
 
-
-MAX_WORD_FIXES = 10
-
-
-def _word_check_and_fix(job_dir: str, p: "JobParams", model_info: dict, engine: str, converter_input: str,
-                        lead_out: str, pitch_options: Optional[dict], key, strength: float,
-                        guide_lead: Optional[str], progress: Callable) -> Optional[dict]:
-    """
-    Whisper reads every sung line of the original and of the converted lead. Lines whose words
-    changed are re-sung with the other engine; the new take is kept only if its words read clearly
-    better. Returns {lines, weak, fixed, ...} for analysis.json, or None when the check is off.
-    """
-    if p.word_check == "off" or not wordcheck.available():
-        return None
-    if p.word_check == "auto" and not wordcheck.has_gpu():
-        return {"skipped": "no GPU (turn the word check on to run it on the CPU)"}
-    progress(85, "Checking every line's words against the original (Whisper)...")
-    lines = wordcheck.check(converter_input, lead_out, "hi")
-    weak = sorted([l for l in lines if l["weak"]], key=lambda l: l["score"])[:MAX_WORD_FIXES]
-    alt = "seedvc" if engine == "rvc" else "rvc"
-    can_alt = bool(engines.engine_options(model_info).get(alt))
-    # without the other engine, RVC re-sings the line with clearer settings instead
-    fix_engine = alt if can_alt else engine
-    fix_p = p if can_alt else _clarity_params(p, model_info)
-    fixed = 0
-    if weak and (can_alt or engine == "rvc"):
-        src, sr = sf.read(converter_input, always_2d=True)
-        how = engines.ENGINE_LABELS.get(alt, alt) if can_alt else "clearer settings"
-        for i, line in enumerate(weak):
-            progress(86, f"Re-singing unclear line {i + 1}/{len(weak)} with {how}...")
-            a, b, pad = line["start"], line["end"], 0.4
-            s0, e0 = max(0, int((a - pad) * sr)), min(len(src), int((b + pad) * sr))
-            seg = os.path.join(job_dir, "_wfix_in.wav")
-            sf.write(seg, src[s0:e0], sr, subtype="PCM_24")
-            po = dict(pitch_options) if pitch_options else None
-            g_path = None
-            if po and po.get("mode") == "guide" and guide_lead:
-                g, gsr = sf.read(guide_lead, always_2d=True)
-                g_path = os.path.join(job_dir, "_wfix_guide.wav")
-                sf.write(g_path, g[int(s0 * gsr / sr): int(e0 * gsr / sr)], gsr, subtype="PCM_24")
-                po["guide_audio_path"] = g_path
-            try:
-                r = _render(seg, "_wfix_out.wav", job_dir, fix_p, model_info, fix_engine, po, key, strength, g_path)
-            except Exception as e_r:
-                logger.warning(f"Re-singing line {a:.1f}s failed: {e_r}")
-                continue
-            if r.get("engine") != fix_engine:
-                continue  # the other engine fell back; nothing new to compare
-            out, osr = sf.read(r["path"], always_2d=True)
-            lead_pad = a - s0 / sr
-            patch = out[int(lead_pad * osr): int((lead_pad + (b - a)) * osr)]
-            patch_path = os.path.join(job_dir, "_wfix_patch.wav")
-            sf.write(patch_path, patch, osr, subtype="PCM_24")
-            new_score, ok, new_text = wordcheck.score_clip(line["source_text"], wordcheck.load16(patch_path), b - a)
-            line["score_alt"] = round(new_score, 2)
-            if ok and new_score >= line["score"] + 0.08:
-                _splice(lead_out, patch_path, a, b, lead_out)
-                line.update(fixed=True, fixed_with=fix_engine if can_alt else "clearer settings",
-                            converted_text=new_text, score=round(new_score, 2),
-                            weak=new_score < wordcheck.WEAK_BELOW)
-                fixed += 1
-        for tmp in ("_wfix_in.wav", "_wfix_out.wav", "_wfix_patch.wav", "_wfix_guide.wav"):
-            try:
-                os.remove(os.path.join(job_dir, tmp))
-            except Exception:
-                pass
-    shown = [l for l in lines if l["weak"] or l.get("fixed")]
-    judged = [l["score"] for l in lines if l.get("judged")]
-    return {
-        "lines": len(lines),
-        "judged": len(judged),
-        "weak": [{k: l.get(k) for k in ("start", "end", "score", "score_alt", "source_text", "converted_text", "fixed", "fixed_with")}
-                 for l in shown],
-        "fixed": fixed,
-        "other_engine": alt if can_alt else None,
-        "clarity": round(float(np.mean(judged)), 2) if judged else None,
-    }
 
 
 def _clarity_params(p: "JobParams", model_info: dict) -> "JobParams":
@@ -911,35 +826,15 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
             except Exception as e_ln:
                 logger.warning(f"Long-note pass skipped: {e_ln}")
 
-        # 6b. Best engine per line (both engines), then the word check on the result
+        # 6b. Best engine per line (when both engines are set up)
         best = None
         try:
             best = _best_engine_per_line(job_dir, p, model_info, engine, converter_input, lead_out, f0, fps,
                                          pitch_options, key, strength, guide_lead, progress)
             if best:
-                analysis["best_engine"] = {k: v for k, v in best.items() if k != "word_lines"}
+                analysis["best_engine"] = best
         except Exception as e_be:
             logger.warning(f"Best-engine-per-line skipped: {e_be}")
-        try:
-            if best and best.get("word_lines"):
-                wl = best["word_lines"]
-                scored = [l["score"] for l in wl if l["score"] is not None and l.get("judged")]
-                analysis["word_check"] = {
-                    "lines": len(wl), "fixed": best["from_alt"],
-                    "other_engine": best["alt_engine"],
-                    "clarity": round(float(np.mean(scored)), 2) if scored else None,
-                    "judged": len(scored),
-                    "weak": [l for l in wl if l["weak"] or (l["fixed"] and l.get("judged"))],
-                }
-            else:
-                spots = _word_check_and_fix(job_dir, p, model_info, engine, converter_input, lead_out,
-                                            pitch_options, key, strength, guide_lead, progress)
-                if spots is not None:
-                    analysis["word_check"] = spots
-        except Exception as e_wc:
-            logger.warning(f"Word check skipped: {e_wc}")
-        finally:
-            wordcheck.unload()
 
         # 6c. Expression: the original's loud/soft shape, breaths and consonants
         lowpass = None

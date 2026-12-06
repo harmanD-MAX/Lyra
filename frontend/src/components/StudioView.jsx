@@ -736,8 +736,6 @@ export default function StudioView({
   // "Fix this part": re-sing a few seconds of the lead (optionally with the other engine)
   const [fixingPart, setFixingPart] = useState(null);   // {start, end} while busy
   const [fixMsg, setFixMsg] = useState('');
-  const [showQuality, setShowQuality] = useState(false);
-  const [resungLines, setResungLines] = useState({});   // lines re-sung in this session
   const fixPart = async (start, end, engine) => {
     if (!currentJob?.id || fixingPart) return;
     const a = Math.max(0, start);
@@ -754,7 +752,6 @@ export default function StudioView({
       if (!res.ok) throw new Error(data.detail || 'Re-singing failed');
       // the player keeps the songs in memory: fetch the new master and solo vocal again
       reloadStems(['master', 'master_clean', 'vocal_arijit'].filter((k) => availableStems.some((st) => st.id === k)));
-      setResungLines((prev) => ({ ...prev, [`${a.toFixed(2)}`]: true }));
       const how = data.resung_with === 'seedvc' ? 'Seed-VC' : data.resung_with === 'rvc' ? 'RVC' : (data.resung_with || 'new settings');
       setFixMsg(`Re-sang ${formatTime(a)}–${formatTime(b)} with ${how}. Press play to hear it.`);
       seekTo(Math.max(0, a - 1));
@@ -1073,8 +1070,8 @@ export default function StudioView({
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
 
-    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, // quality helpers always run on their own: old-song restore, word check, best engine per line, expression
-      vintage: 'auto', wordCheck: 'auto', expression: true, bothEngines: 'auto' });
+    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, // quality helpers always run on their own: old-song restore, best engine per line, expression
+      vintage: 'auto', expression: true, bothEngines: 'auto' });
   };
 
   // Check if current input method has a valid song selected
@@ -1087,9 +1084,8 @@ export default function StudioView({
 
   const maxDuration = duration > 0 ? duration : (currentResults?.duration || 180);
   const qa = currentResults?.analysis || {};
-  const weakLines = qa.word_check?.weak || [];
   const otherEngine = (currentResults?.engine === 'seedvc') ? 'rvc' : 'seedvc';
-  const lineAtPlayhead = weakLines.find((l) => currentTime >= l.start && currentTime <= l.end);
+
   const playhead = isSeeking ? seekTime : currentTime;
   const playPct = maxDuration > 0 ? Math.min(1, Math.max(0, playhead / maxDuration)) : 0;
   const activeStem = availableStems.find((st) => st.id === activeTrack) || availableStems[0] || STEMS[0];
@@ -1530,13 +1526,6 @@ export default function StudioView({
                             style={{ left: `${playPct * 100}%` }}
                           />
                         )}
-                        {weakLines.map((l) => (
-                          <span
-                            key={`${l.start}-${l.end}`}
-                            className={`absolute top-0 bottom-0 rounded-md pointer-events-none z-10 border-t-2 ${l.fixed ? 'bg-[#00a99a]/10 border-[#00a99a]' : 'bg-[#f59e0b]/15 border-[#f59e0b]'}`}
-                            style={{ left: `${(l.start / maxDuration) * 100}%`, width: `${Math.max(0.4, ((l.end - l.start) / maxDuration) * 100)}%` }}
-                          />
-                        ))}
                         {hoverTime !== null && (
                           <div
                             className="absolute -top-1 px-2 py-0.5 rounded-md bg-[#f6f9fc] border border-white/15 text-[11px] font-mono text-[#635bff] pointer-events-none z-30 -translate-x-1/2 -translate-y-full shadow-xl"
@@ -1727,17 +1716,9 @@ export default function StudioView({
                       </div>
                     </div>
 
-                  {/* Quality report + Fix this part (only this part scrolls when the word list is open) */}
+                  {/* Results of the quality helpers + Fix this part */}
                   <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto space-y-2 pr-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {qa.word_check?.clarity != null && (
-                        <button type="button" onClick={() => setShowQuality(!showQuality)} className={`chip !h-8 !px-3 cursor-pointer ${weakLines.length ? 'chip-gold' : 'chip-green'}`} title="Whisper compared the words of every line with the original">
-                          {weakLines.length ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                          Words {Math.round(qa.word_check.clarity * 100)}% clear{qa.word_check.judged ? ` (${qa.word_check.judged} lines checked)` : ''}
-                          {weakLines.length > 0 && <> · {weakLines.length} unclear{qa.word_check.fixed ? `, ${qa.word_check.fixed} fixed` : ''}</>}
-                          {weakLines.length > 0 && (showQuality ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
-                        </button>
-                      )}
                       {qa.old_song?.on && (
                         <span className="chip chip-teal !h-8 !px-3" title={`Top end stopped at ${qa.old_song.rolloff_hz} Hz${qa.old_song.mono ? ', mono' : ''}`}>
                           Old song restored{qa.old_song.speed_fixed ? ` · tape speed ${qa.old_song.tuning_cents > 0 ? '+' : ''}${qa.old_song.tuning_cents}¢ fixed` : ''}
@@ -1758,41 +1739,20 @@ export default function StudioView({
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
                         </span>
                       )}
+                      {sysInfo?.seedvc_available && (
                       <button
                         type="button"
                         disabled={!!fixingPart || isCloudOnly}
-                        onClick={() => (lineAtPlayhead
-                          ? fixPart(lineAtPlayhead.start, lineAtPlayhead.end, otherEngine)
-                          : fixPart(currentTime - 3, currentTime + 3, otherEngine))}
+                        onClick={() => fixPart(currentTime - 3, currentTime + 3, otherEngine)}
                         className="btn btn-secondary btn-sm ml-auto"
-                        title={`Re-sing ${lineAtPlayhead ? 'the unclear line' : 'the 6 seconds'} around the playhead with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'}`}
+                        title={`Re-sing the 6 seconds around the playhead with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'}`}
                       >
                         {fixingPart ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Wand2 />}
                         {fixingPart ? `Re-singing ${formatTime(fixingPart.start)}–${formatTime(fixingPart.end)}…` : 'Fix this part'}
                       </button>
+                      )}
                     </div>
                     {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}
-                    {showQuality && weakLines.length > 0 && (
-                      <div className="panel-inset p-2 max-h-48 lg:max-h-none overflow-y-auto space-y-1 animate-scaleIn">
-                        {weakLines.map((l) => (
-                          <div key={`${l.start}-${l.end}`} className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-white/[0.04] text-[11px]">
-                            <button type="button" onClick={() => seekTo(l.start)} className="font-mono text-[#635bff] shrink-0 cursor-pointer hover:underline">{formatTime(l.start)}</button>
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-white/75" title={l.source_text}>{l.source_text || '—'}</div>
-                              <div className="truncate text-white/40" title={l.converted_text}>sung: {l.converted_text || '—'}</div>
-                            </div>
-                            {resungLines[`${Math.max(0, l.start).toFixed(2)}`]
-                              ? <span className="chip chip-teal shrink-0"><Check className="w-3 h-3" /> re-sung</span>
-                              : l.fixed
-                                ? <span className="chip chip-green shrink-0"><Check className="w-3 h-3" /> fixed</span>
-                                : <span className="font-mono text-[#f59e0b] shrink-0">{Math.round(l.score * 100)}%</span>}
-                            <button type="button" disabled={!!fixingPart} onClick={() => fixPart(l.start, l.end, otherEngine)} className="btn btn-ghost btn-sm shrink-0" title={`Re-sing this line with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'} (or clearer settings if it is not set up)`}>
-                              {fixingPart && Math.abs(fixingPart.start - Math.max(0, l.start)) < 0.01 ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Wand2 />} Re-sing
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
 
                   {/* Export bar */}

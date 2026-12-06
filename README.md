@@ -46,12 +46,11 @@ In a notebook with GPU T4 enabled:
 ### Natural singing and clear words
 
 - **Keep soft parts & breaths** (on by default): after conversion Lyra copies the original's loud/soft shape, breaths and consonant noise onto the new vocal, so gentle lines stay gentle and Hindi aspirated sounds (ठ, थ, ध, भ, ह: "thahra", not "tehra") survive.
-- **Check every word** (on with a GPU): Whisper compares the words of every sung line with the original. Unclear lines are re-sung with the other engine (RVC ↔ Seed-VC) and kept only if they read better. They show as marks on the waveform, with a list and a **Re-sing** button per line.
-- **Fix this part**: re-sings the unclear line (or 6 seconds) at the playhead with the other engine.
+- **Fix this part** (when Seed-VC is installed): re-sings 6 seconds at the playhead with the other engine.
 - **Old song (80s/90s)**: auto-detected (dull top end or mono). Corrects tape speed to standard tuning, uses a second vocal model for a cleaner vocal, removes tape hiss and echo, and matches the new vocal to the old sound.
 - RVC now repairs pitch-tracker octave flips, keeps sudden leaps sharp, and leans less on its index during soft lines and long held notes ("hoooo", "aaaa"), which removes the watery sound there.
 - A warning appears when a song goes well above or below the range of the singer's voice sample.
-- **Best engine for every line** (on with a GPU, when a singer has both engines): the song is sung with RVC and Seed-VC, and every line keeps the version with clearer words, truer pitch and no dropouts or cracks.
+- **Best engine for every line** (on with a GPU, when a singer has both engines): the song is sung with RVC and Seed-VC, and every line keeps the version with truer pitch and no dropouts or cracks.
 - **Long notes**: held notes keep the original singer's vibrato (both engines), and with Seed-VC all held notes are sung again in one extra pass with twice the quality steps.
 
 ### Instagram links
