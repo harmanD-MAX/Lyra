@@ -962,8 +962,8 @@ body {
 
 /* ---- Player ------------------------------------------------------------- */
 .player-stage { position: relative; overflow: hidden; }
-.player-stage > .stage-mesh { position: absolute; inset: 0; opacity: 0.22; pointer-events: none; transition: opacity 600ms; }
-.player-stage.is-live > .stage-mesh { opacity: 0.38; }
+.player-stage > .stage-mesh { position: absolute; inset: 0; opacity: 0.14; pointer-events: none; transition: opacity 600ms; }
+.player-stage.is-live > .stage-mesh { opacity: 0.2; }
 .player-stage > :not(.stage-mesh) { position: relative; }
 .dock {
   display: inline-flex;
