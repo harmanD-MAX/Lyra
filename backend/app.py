@@ -572,6 +572,7 @@ async def start_conversion(
     align_timing: bool = Form(True),
     vintage: str = Form("auto"),
     word_check: str = Form("auto"),
+    both_engines: str = Form("auto"),
     expression: bool = Form(True),
 ):
     _require_user(request)
@@ -625,6 +626,7 @@ async def start_conversion(
         align_timing=align_timing,
         vintage=vintage if vintage in ("auto", "on", "off") else "auto",
         word_check=word_check if word_check in ("auto", "on", "off") else "auto",
+        both_engines=both_engines if both_engines in ("auto", "on", "off") else "auto",
         expression=bool(expression),
         vocal_gain_db=vocal_gain_db,
         inst_gain_db=inst_gain_db,

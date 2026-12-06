@@ -83,6 +83,7 @@ class JobParams:
     # quality
     vintage: str = "auto"                  # old-song restore: auto (detect) | on | off
     word_check: str = "auto"               # Whisper word check + re-sing unclear lines: auto (GPU only) | on | off
+    both_engines: str = "auto"             # sing with RVC and Seed-VC, keep the better one per line: auto (GPU) | on | off
     expression: bool = True                # copy loud/soft shape, breaths and consonants from the original
 
     def to_dict(self):
@@ -315,7 +316,9 @@ def _seedvc_melody(source: str, pitch_options: Optional[dict], key, strength: fl
         progress(66, "Reading the melody (RMVPE) and cleaning pitch-tracker errors...")
     y, sr = _mono(source)
     f0, fps = voice_enhance.analyse_f0_rmvpe(y, sr)
+    sung = np.asarray(f0, dtype=np.float64).copy()
     f0 = melody.clean_f0(f0, fps)
+    clean = np.asarray(f0, dtype=np.float64).copy()
     guide_f0 = None
     if pitch_options and pitch_options.get("mode") == "guide" and guide_lead:
         gy, gsr = _mono(guide_lead)
@@ -324,9 +327,14 @@ def _seedvc_melody(source: str, pitch_options: Optional[dict], key, strength: fl
         if gfps != fps:
             t = np.arange(len(f0)) / fps
             guide_f0 = np.interp(t, np.arange(len(guide_f0)) / gfps, guide_f0)
-    if pitch_options or harmony_degrees:
-        f0 = _correct_curve(f0, fps, pitch_options, key, strength, guide_f0, 0, harmony_degrees,
-                            p.retune_ms, p.vibrato)
+    if pitch_options:
+        f0 = _correct_curve(f0, fps, pitch_options, key, strength, guide_f0, 0, 0, p.retune_ms, p.vibrato)
+    try:  # held notes keep the original singer's vibrato
+        f0 = melody.restore_vibrato(f0, sung, fps, clean_f0_ref=clean)
+    except Exception as e_vib:
+        logger.warning(f"Vibrato restore skipped: {e_vib}")
+    if harmony_degrees:
+        f0 = melody.harmony_f0(np.asarray(f0, dtype=np.float64), fps=fps, key=key, degrees=harmony_degrees)
     return np.asarray(f0, dtype=np.float64), float(fps)
 
 
@@ -474,6 +482,190 @@ def _range_check(song_f0: Optional[np.ndarray], model_info: dict) -> Optional[di
                     f"The song goes about {round(under)} semitones below this voice's sample; low notes may sound weak."
                     if under >= 1 else ""),
     }
+
+
+LONG_NOTE_S = 1.0          # held notes longer than this get the long-note pass
+LONG_NOTE_STEPS = 80       # Seed-VC quality steps for them (the whole song uses 40)
+LONG_NOTE_MAX_S = 90.0     # at most this much audio in the extra pass
+
+
+def _match_level(patch: np.ndarray, ref: np.ndarray) -> np.ndarray:
+    """Scale `patch` to the loudness of `ref` (both arrays of the same span)."""
+    rp = float(np.sqrt(np.mean(patch ** 2)) + 1e-9)
+    rr = float(np.sqrt(np.mean(ref ** 2)) + 1e-9)
+    return patch * float(np.clip(rr / rp, 0.25, 4.0))
+
+
+def _seedvc_long_notes(job_dir: str, source: str, lead_out: str, curve: Optional[np.ndarray], fps: float,
+                       model_info: dict, p: "JobParams", progress: Callable) -> Optional[dict]:
+    """
+    Long-note mode for Seed-VC: long held vowels ("hoooo", "aaaa") drift and turn metallic at the
+    normal number of quality steps. All of them are collected into one short clip, sung again with
+    twice the steps in a single extra Seed-VC pass, and spliced back with soft crossfades.
+    """
+    if curve is None:
+        return None
+    notes = [(s / fps, e / fps) for s, e, _ in melody.segment_notes(curve, fps=fps) if (e - s) / fps >= LONG_NOTE_S]
+    if not notes:
+        return {"notes": 0}
+    src, sr = sf.read(source, always_2d=True)
+    pad, gap = 0.25, int(0.5 * sr)
+    pieces, curves, spans, total = [], [], [], 0.0
+    for a, b in notes:
+        if total + (b - a) > LONG_NOTE_MAX_S:
+            break
+        s0, e0 = max(0, int((a - pad) * sr)), min(len(src), int((b + pad) * sr))
+        pieces += [src[s0:e0], np.zeros((gap, src.shape[1]))]
+        f_s0, f_e0 = int(s0 / sr * fps), int(e0 / sr * fps)
+        seg_curve = curve[f_s0:f_e0]
+        seg_curve = np.pad(seg_curve, (0, max(0, int(round((e0 - s0) / sr * fps)) - len(seg_curve))))
+        curves += [seg_curve, np.zeros(int(round(gap / sr * fps)))]
+        spans.append((a, b, s0, e0))
+        total += b - a
+    progress(83, f"Long-note mode: singing {len(spans)} held notes again with more care...")
+    clip = os.path.join(job_dir, "_long_in.wav")
+    sf.write(clip, np.concatenate(pieces), sr, subtype="PCM_24")
+    out = os.path.join(job_dir, "_long_out.wav")
+    engines.convert_seedvc(clip, model_info, out, semitones=p.pitch_shift, diffusion_steps=LONG_NOTE_STEPS,
+                           f0_curve=np.concatenate(curves), f0_fps=fps)
+    y, osr = sf.read(out, always_2d=True)
+    lead, lsr = sf.read(lead_out, always_2d=True)
+    pos = 0
+    patch_path = os.path.join(job_dir, "_long_patch.wav")
+    for a, b, s0, e0 in spans:
+        start = pos + int(round((a - s0 / sr) * osr))
+        patch = y[start: start + int(round((b - a) * osr))]
+        pos += int(round((e0 - s0 + gap) / sr * osr))
+        if len(patch) < int(0.2 * osr):
+            continue
+        ref = lead[int(a * lsr): int(b * lsr)]
+        if len(ref):
+            patch = _match_level(patch, ref.mean(axis=1, keepdims=True) if ref.shape[1] != patch.shape[1] else ref)
+        sf.write(patch_path, patch, osr, subtype="PCM_24")
+        _splice(lead_out, patch_path, a, b, lead_out, fade=0.06)
+    for tmp in ("_long_in.wav", "_long_out.wav", "_long_patch.wav"):
+        try:
+            os.remove(os.path.join(job_dir, tmp))
+        except Exception:
+            pass
+    return {"notes": len(spans), "steps": LONG_NOTE_STEPS}
+
+
+SWITCH_MARGIN = 0.06       # the other engine's line must score this much higher to be used
+
+
+def _pitch_track(path: str) -> tuple:
+    import voice_enhance
+    y, sr = _mono(path)
+    f0, fps = voice_enhance.analyse_f0_rmvpe(y, sr)
+    return np.asarray(f0, dtype=np.float64), float(fps)
+
+
+def _line_pitch(target: Optional[np.ndarray], tfps: float, sung: np.ndarray, sfps: float, a: float, b: float) -> tuple:
+    """(pitch score 0..1, voicing 0..1) of one line: how close the sung pitch is to the intended melody."""
+    if target is None:
+        return 0.5, 0.5
+    ta, tb = int(a * tfps), int(b * tfps)
+    tgt = melody.hz_to_midi(np.asarray(target[ta:tb], dtype=np.float64))
+    t = (np.arange(ta, ta + len(tgt))) / tfps
+    got = melody.hz_to_midi(np.interp(t, np.arange(len(sung)) / sfps, sung))
+    want = tgt > 0
+    if want.sum() < 5:
+        return 1.0, 1.0
+    both = want & (got > 0)
+    voicing = float(both.sum() / want.sum())
+    if both.sum() < 5:
+        return 0.0, voicing
+    err = 100 * np.abs(got[both] - tgt[both])
+    err = np.minimum(err, np.abs(err - 1200))         # an octave slip counts once, not as 1200 cents
+    return float(np.clip(1 - np.median(err) / 60.0, 0, 1)), voicing
+
+
+def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine: str, converter_input: str,
+                          lead_out: str, main_f0: Optional[np.ndarray], fps: float, pitch_options: Optional[dict],
+                          key, strength: float, guide_lead: Optional[str], progress: Callable) -> Optional[dict]:
+    """
+    Sing the song with the other engine as well and keep, line by line, whichever version
+    reads clearer (Whisper), sits closer to the intended melody and has no dropouts or cracks.
+    Returns a summary (and per-line word results for the word check), or None when not possible.
+    """
+    alt = "seedvc" if engine == "rvc" else "rvc"
+    if p.both_engines == "off" or not engines.engine_options(model_info).get(alt):
+        return None
+    if p.both_engines == "auto" and not wordcheck.has_gpu():
+        return {"skipped": "no GPU (turn it on to run it on the CPU)"}
+    label = engines.ENGINE_LABELS.get(alt, alt)
+    progress(79, f"Singing the song with {label} too, to keep the best engine for every line...")
+    r_alt = _render(converter_input, "converted_vocals_alt.wav", job_dir, p, model_info, alt,
+                    pitch_options, key, strength, guide_lead)
+    if r_alt.get("engine") != alt:
+        return None
+    alt_path = r_alt["path"]
+    if alt == "seedvc" and r_alt.get("f0") is not None:
+        try:
+            _seedvc_long_notes(job_dir, converter_input, alt_path, r_alt["f0"] / (2 ** (p.pitch_shift / 12.0)),
+                               r_alt["fps"], model_info, p, progress)
+        except Exception as e_ln:
+            logger.warning(f"Long-note pass on the second engine skipped: {e_ln}")
+
+    progress(81, "Comparing both engines line by line (words, pitch, cracks)...")
+    src16 = wordcheck.load16(converter_input)
+    spans = wordcheck.phrases(src16)
+    if not spans:
+        return None
+    use_words = wordcheck.available() and p.word_check != "off" and (wordcheck.has_gpu() or p.word_check == "on")
+    texts = None
+    if use_words:
+        m16, a16 = wordcheck.load16(lead_out), wordcheck.load16(alt_path)
+        cut = lambda y, a, b: y[int(a * 16000): int(b * 16000)]
+        texts = wordcheck.transcribe([cut(src16, a, b) for a, b in spans] + [cut(m16, a, b) for a, b in spans]
+                                     + [cut(a16, a, b) for a, b in spans], "hi")
+    main_p, mfps = _pitch_track(lead_out)
+    alt_p, afps = _pitch_track(alt_path)
+
+    n = len(spans)
+    lines, switched = [], 0
+    alt_audio, asr = sf.read(alt_path, always_2d=True)
+    main_audio, msr = sf.read(lead_out, always_2d=True)
+    patch_path = os.path.join(job_dir, "_best_patch.wav")
+    for i, (a, b) in enumerate(spans):
+        pm, vm = _line_pitch(main_f0, fps, main_p, mfps, a, b)
+        pa, va = _line_pitch(r_alt.get("f0"), r_alt.get("fps", fps), alt_p, afps, a, b)
+        if texts:
+            ts, tm, ta = texts[i], texts[n + i], texts[2 * n + i]
+            wm, wa = wordcheck.similarity(ts, tm), wordcheck.similarity(ts, ta)
+            sm, sa = 0.5 * wm + 0.3 * pm + 0.2 * vm, 0.5 * wa + 0.3 * pa + 0.2 * va
+        else:
+            ts = tm = ta = ""
+            wm = wa = None
+            sm, sa = 0.6 * pm + 0.4 * vm, 0.6 * pa + 0.4 * va
+        use_alt = sa > sm + SWITCH_MARGIN
+        if use_alt:
+            patch = alt_audio[int(a * asr): int(b * asr)]
+            ref = main_audio[int(a * msr): int(b * msr)]
+            if len(patch) and len(ref):
+                if ref.shape[1] != patch.shape[1]:
+                    ref = ref.mean(axis=1, keepdims=True)
+                    patch = patch.mean(axis=1, keepdims=True)
+                sf.write(patch_path, _match_level(patch, ref), asr, subtype="PCM_24")
+                _splice(lead_out, patch_path, a, b, lead_out, fade=0.04)
+                switched += 1
+            else:
+                use_alt = False
+        word = wa if use_alt else wm
+        lines.append({"start": round(float(a), 2), "end": round(float(b), 2),
+                      "engine": alt if use_alt else engine,
+                      "score": round(float(word), 2) if word is not None else None,
+                      "source_text": ts, "converted_text": ta if use_alt else tm,
+                      "weak": bool(word is not None and len(wordcheck._norm(ts)) >= wordcheck.MIN_CHARS
+                                   and word < wordcheck.WEAK_BELOW),
+                      "fixed": bool(use_alt), "fixed_with": alt if use_alt else None})
+    for tmp in ("_best_patch.wav", "converted_vocals_alt.wav"):
+        try:
+            os.remove(os.path.join(job_dir, tmp))
+        except Exception:
+            pass
+    return {"alt_engine": alt, "lines": n, "from_alt": switched, "word_lines": lines if texts else None}
 
 
 MAX_WORD_FIXES = 10
@@ -680,12 +872,40 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
             engine_reason = f"fell back from {engine}"
         f0, fps, engine = r["f0"], r["fps"], r["engine"]
 
-        # 6b. Word check: re-sing unclear lines with the other engine when that reads better
+        # 6a. Long-note mode for Seed-VC: held vowels sung again with more quality steps
+        if engine == "seedvc" and f0 is not None:
+            try:
+                ln = _seedvc_long_notes(job_dir, converter_input, lead_out, f0 / (2 ** (p.pitch_shift / 12.0)),
+                                        fps, model_info, p, progress)
+                if ln:
+                    analysis["long_notes"] = ln
+            except Exception as e_ln:
+                logger.warning(f"Long-note pass skipped: {e_ln}")
+
+        # 6b. Best engine per line (both engines), then the word check on the result
+        best = None
         try:
-            spots = _word_check_and_fix(job_dir, p, model_info, engine, converter_input, lead_out,
-                                        pitch_options, key, strength, guide_lead, progress)
-            if spots is not None:
-                analysis["word_check"] = spots
+            best = _best_engine_per_line(job_dir, p, model_info, engine, converter_input, lead_out, f0, fps,
+                                         pitch_options, key, strength, guide_lead, progress)
+            if best:
+                analysis["best_engine"] = {k: v for k, v in best.items() if k != "word_lines"}
+        except Exception as e_be:
+            logger.warning(f"Best-engine-per-line skipped: {e_be}")
+        try:
+            if best and best.get("word_lines"):
+                wl = best["word_lines"]
+                scored = [l["score"] for l in wl if l["score"] is not None]
+                analysis["word_check"] = {
+                    "lines": len(wl), "fixed": best["from_alt"],
+                    "other_engine": best["alt_engine"],
+                    "clarity": round(float(np.mean(scored)), 2) if scored else None,
+                    "weak": [l for l in wl if l["weak"]],
+                }
+            else:
+                spots = _word_check_and_fix(job_dir, p, model_info, engine, converter_input, lead_out,
+                                            pitch_options, key, strength, guide_lead, progress)
+                if spots is not None:
+                    analysis["word_check"] = spots
         except Exception as e_wc:
             logger.warning(f"Word check skipped: {e_wc}")
         finally:

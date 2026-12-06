@@ -425,10 +425,13 @@ class Pipeline(object):
 
             # Repair pitch-tracker mistakes (octave flips, spikes) before anything uses the curve;
             # glides, murkis and vibrato are kept as sung.
+            sung_f0 = np.asarray(pitchf, dtype=np.float64).copy()
+            clean_ref = None
             try:
                 import melody
                 pitchf = melody.clean_f0(pitchf, fps=self.sr / self.window, smooth=0.3).astype(np.float64)
                 pitch = coarse_f0_from_pitchf(pitchf)
+                clean_ref = pitchf.copy()
             except Exception as e_clean:
                 logger.warning(f"Pitch cleanup skipped: {e_clean}")
 
@@ -440,6 +443,16 @@ class Pipeline(object):
                     pitch = coarse_f0_from_pitchf(pitchf)
                 except Exception as e_pitch:
                     logger.warning(f"Pitch correction exception (using raw pitch): {e_pitch}", exc_info=True)
+
+            # Held notes keep the original singer's vibrato (cleanup and tuning shrink it)
+            if (pitch_options or {}).get("keep_vibrato", True):
+                try:
+                    import melody
+                    pitchf = melody.restore_vibrato(pitchf, sung_f0, fps=self.sr / self.window,
+                                                    clean_f0_ref=clean_ref).astype(np.float64)
+                    pitch = coarse_f0_from_pitchf(pitchf)
+                except Exception as e_vib:
+                    logger.warning(f"Vibrato restore skipped: {e_vib}")
 
             # Approach C: Hybrid Pitch Contour & Phrasing Stylizer
             if singing_style and style_strength > 0.01:

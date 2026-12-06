@@ -365,6 +365,47 @@ def correct_pitch(
     return midi_to_hz(out, voiced).astype(np.float32)
 
 
+def _vibrato_band(midi: np.ndarray, fps: float) -> np.ndarray:
+    """The 3.5-9 Hz part of a pitch curve (where vibrato lives), at full strength."""
+    from scipy.signal import butter, sosfiltfilt
+    sos = butter(2, [3.5 / (fps / 2), min(9.0, fps / 2 - 1) / (fps / 2)], btype="band", output="sos")
+    return sosfiltfilt(sos, midi - np.mean(midi), padlen=min(len(midi) - 1, 30))
+
+
+def restore_vibrato(f0: np.ndarray, sung_f0: np.ndarray, fps: float = 100.0, amount: float = 1.0,
+                    clean_f0_ref: Optional[np.ndarray] = None, min_note_s: float = 0.35) -> np.ndarray:
+    """
+    Give every held note of `f0` (the melody a voice will sing) the vibrato the original singer
+    had on it in `sung_f0`. Cleanup and tuning steps tend to shrink vibrato; this puts the
+    original's speed and depth back, note by note, without moving the note's centre.
+
+    clean_f0_ref: the tracker-cleaned original; frames where the raw curve strays from it by
+    more than 0.7 semitone (tracker errors) use the cleaned value instead.
+    """
+    f0 = np.asarray(f0, dtype=np.float64)
+    out = hz_to_midi(f0)
+    voiced = out > 0
+    ref = hz_to_midi(np.asarray(sung_f0, dtype=np.float64))
+    n = min(len(out), len(ref))
+    if clean_f0_ref is not None:
+        cl = hz_to_midi(np.asarray(clean_f0_ref, dtype=np.float64))[:n]
+        bad = (cl > 0) & ((ref[:n] <= 0) | (np.abs(ref[:n] - cl) > 0.7))
+        ref[:n][bad] = cl[bad]
+    for s, e, _ in segment_notes(np.asarray(sung_f0, dtype=np.float64)[:n], fps=fps):
+        if (e - s) / fps < min_note_s or not voiced[s:e].all() or (ref[s:e] <= 0).any():
+            continue
+        want = _vibrato_band(ref[s:e], fps)
+        have = _vibrato_band(out[s:e], fps)
+        edge = min((e - s) // 4, int(0.06 * fps))
+        env = np.ones(e - s)
+        if edge > 0:
+            ramp = np.linspace(0.0, 1.0, edge)
+            env[:edge] = ramp
+            env[-edge:] = ramp[::-1]
+        out[s:e] += amount * env * (want - have)
+    return midi_to_hz(out, voiced)
+
+
 def _octave_match(user_midi: np.ndarray, guide_midi: np.ndarray) -> float:
     """Return the 12*k shift that brings the guide into the user's register."""
     u = user_midi[user_midi > 0]

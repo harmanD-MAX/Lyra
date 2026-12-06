@@ -221,6 +221,7 @@ export default function StudioView({
   const [oldSong, setOldSong] = useState('auto');          // auto | on | off
   const [wordCheck, setWordCheck] = useState(true);        // Whisper word check + re-sing unclear lines
   const [keepExpression, setKeepExpression] = useState(true);
+  const [bothEngines, setBothEngines] = useState(true);    // sing with both engines, keep the best per line
 
   // Active playing audio track: 'master' | 'vocal_arijit' | 'instrumental' | 'vocal_original'
   const [activeTrack, setActiveTrack] = useState('master');
@@ -1071,7 +1072,7 @@ export default function StudioView({
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
 
-    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, vintage: oldSong, wordCheck: wordCheck ? 'auto' : 'off', expression: keepExpression });
+    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, vintage: oldSong, wordCheck: wordCheck ? 'auto' : 'off', expression: keepExpression, bothEngines: bothEngines ? 'auto' : 'off' });
   };
 
   // Check if current input method has a valid song selected
@@ -1751,6 +1752,16 @@ export default function StudioView({
                           Old song restored{qa.old_song.speed_fixed ? ` · tape speed ${qa.old_song.tuning_cents > 0 ? '+' : ''}${qa.old_song.tuning_cents}¢ fixed` : ''}
                         </span>
                       )}
+                      {qa.best_engine?.lines > 0 && (
+                        <span className="chip !h-8 !px-3" title="Both engines sang the song; each line uses the one with clearer words, truer pitch and no cracks">
+                          Best engine per line · {qa.best_engine.alt_engine === 'seedvc' ? 'Seed-VC' : 'RVC'} on {qa.best_engine.from_alt} of {qa.best_engine.lines}
+                        </span>
+                      )}
+                      {qa.long_notes?.notes > 0 && (
+                        <span className="chip !h-8 !px-3" title="Held notes sung again with twice the quality steps">
+                          {qa.long_notes.notes} long notes polished
+                        </span>
+                      )}
                       {qa.range?.warning && (
                         <span className="chip chip-rose !h-8 !px-3 max-w-full truncate" title={qa.range.warning}>
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
@@ -2283,6 +2294,13 @@ export default function StudioView({
                               <span className="block text-[11px] text-white/45">Re-sings unclear lines with the other engine</span>
                             </span>
                             <span className="switch" data-on={wordCheck} />
+                          </button>
+                          <button type="button" onClick={() => setBothEngines(!bothEngines)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={bothEngines}>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold text-white">Best engine for every line</span>
+                              <span className="block text-[11px] text-white/45">Sings with RVC and Seed-VC, keeps the better line (slower)</span>
+                            </span>
+                            <span className="switch" data-on={bothEngines} />
                           </button>
                           <button type="button" onClick={() => setKeepExpression(!keepExpression)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={keepExpression}>
                             <span className="min-w-0">

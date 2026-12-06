@@ -51,6 +51,8 @@ In a notebook with GPU T4 enabled:
 - **Old song (80s/90s)**: auto-detected (dull top end or mono). Corrects tape speed to standard tuning, uses a second vocal model for a cleaner vocal, removes tape hiss and echo, and matches the new vocal to the old sound.
 - RVC now repairs pitch-tracker octave flips, keeps sudden leaps sharp, and leans less on its index during soft lines and long held notes ("hoooo", "aaaa"), which removes the watery sound there.
 - A warning appears when a song goes well above or below the range of the singer's voice sample.
+- **Best engine for every line** (on with a GPU, when a singer has both engines): the song is sung with RVC and Seed-VC, and every line keeps the version with clearer words, truer pitch and no dropouts or cracks.
+- **Long notes**: held notes keep the original singer's vibrato (both engines), and with Seed-VC all held notes are sung again in one extra pass with twice the quality steps.
 
 ### Instagram links
 

@@ -264,6 +264,7 @@ export default function App() {
     formData.append('engine', engineToUse);
     if (options.vintage) formData.append('vintage', options.vintage);
     if (options.wordCheck) formData.append('word_check', options.wordCheck);
+    if (options.bothEngines) formData.append('both_engines', options.bothEngines);
     if (options.expression !== undefined) formData.append('expression', options.expression ? 'true' : 'false');
     formData.append('pitch_shift', 0);
     formData.append('style_strength', 1.0);
