@@ -95,6 +95,8 @@ def list_custom_voices() -> list:
             vdir = os.path.join(CUSTOM_ROOT, vid)
             meta["is_ready"] = meta.get("status") == "ready" and os.path.exists(os.path.join(vdir, meta["pth"]))
             meta["has_index"] = os.path.exists(os.path.join(vdir, meta["index"]))
+            # a voice can also (or only) be a Seed-VC voice trained on the person's singing
+            meta["seedvc_ready"] = os.path.exists(os.path.join(vdir, "seedvc", "ft_model.pth"))
             out.append(meta)
     return sorted(out, key=lambda m: m.get("created_at", 0), reverse=True)
 

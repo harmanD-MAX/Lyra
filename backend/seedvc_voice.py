@@ -119,6 +119,44 @@ def songs(model_id: str) -> List[str]:
     return sorted(f for f in os.listdir(d) if f.lower().endswith(AUDIO_EXT))
 
 
+def _songs_meta(model_id: str) -> dict:
+    try:
+        with open(os.path.join(voice_dir(model_id), "songs_meta.json")) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def add_uploads(model_id: str, files: List[tuple], has_music: bool) -> int:
+    """
+    Recordings uploaded from the browser ([(temp path, original name)]). They are converted to
+    44.1 kHz and marked as with / without music, so preparation knows whether to separate them.
+    """
+    vdir = voice_dir(model_id)
+    meta = _songs_meta(model_id)
+    added = 0
+    for src, name in files:
+        base = re.sub(r"[^\w\- ]+", "", os.path.splitext(os.path.basename(name or "take"))[0]).strip()[:80] or "take"
+        dest = os.path.join(vdir, "songs", f"{base}.mp3")
+        n = 2
+        while os.path.exists(dest):
+            dest = os.path.join(vdir, "songs", f"{base} ({n}).mp3")
+            n += 1
+        try:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-ac", "2", "-ar", "44100", "-b:a", "256k", dest],
+                           capture_output=True, check=True)
+            meta[os.path.basename(dest)] = {"has_music": bool(has_music), "uploaded": True}
+            added += 1
+        finally:
+            try:
+                os.remove(src)
+            except Exception:
+                pass
+    with open(os.path.join(vdir, "songs_meta.json"), "w") as f:
+        json.dump(meta, f, indent=2)
+    return added
+
+
 def _clips(model_id: str) -> List[str]:
     return sorted(glob.glob(os.path.join(voice_dir(model_id), "clips", "*.wav")))
 
@@ -333,6 +371,7 @@ def _prepare(model_id: str):
     import audio_processor
     vdir = voice_dir(model_id)
     prep = _prep(model_id)
+    smeta = _songs_meta(model_id)
     names = songs(model_id)
     todo = [n for n in names if n not in prep]
     for i, name in enumerate(todo):
@@ -342,7 +381,10 @@ def _prepare(model_id: str):
              message=f"Cleaning vocal {i + 1} of {len(todo)}: {name[:60]}")
         work = os.path.join(vdir, "_sep", f"s{i}")
         try:
-            a_cappella = any(w in name.lower() for w in ACAPPELLA_WORDS)
+            if name in smeta:
+                a_cappella = not smeta[name].get("has_music", True)
+            else:
+                a_cappella = any(w in name.lower() for w in ACAPPELLA_WORDS)
             sep = separation.separate_pro(os.path.join(vdir, "songs", name), work, has_music=not a_cappella,
                                           split_backing=not a_cappella, dereverb=True)
             stem = re.sub(r"[^\w]+", "_", os.path.splitext(name)[0])[:40]
@@ -433,7 +475,7 @@ def _train(model_id: str, steps: int, both_gpus: bool = True):
     info = _info(model_id)
     clips = _clips(model_id)
     if len(clips) < 20:
-        raise RuntimeError(f"Only {len(clips)} clean clips were found; add more songs (at least 5).")
+        raise RuntimeError(f"Only {len(clips)} clean clips were found: add more singing (at least 5-10 minutes; 30+ minutes works best).")
     _restore_backup(model_id)
     done = _saved_step(model_id)
     world = _gpu_count() if both_gpus and _gpu_count() > 1 else 1
@@ -564,8 +606,8 @@ def _work(model_id: str, url: Optional[str], limit: int, steps: int, both_gpus: 
     try:
         if url:
             _download(model_id, url, limit)
-        if len(songs(model_id)) < 5:
-            raise RuntimeError(f"Only {len(songs(model_id))} songs are available; at least 5 are needed.")
+        if not songs(model_id):
+            raise RuntimeError("Add some singing first: upload recordings or a playlist.")
         minutes = _prepare(model_id)
         _log(model_id, f"{minutes} minutes of clean singing in {len(_clips(model_id))} clips")
         _train(model_id, steps, both_gpus)

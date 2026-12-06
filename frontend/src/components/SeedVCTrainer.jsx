@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, GraduationCap, Square, Play, RotateCcw, ListMusic, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { X, GraduationCap, Square, Play, RotateCcw, ListMusic, CheckCircle2, AlertCircle, Loader2, Upload, Trash2 } from 'lucide-react';
 
 /** Seed-VC training status of one singer (polled). */
 export function useSeedvcVoice(modelId, active = true, everyMs = 15000) {
@@ -17,10 +17,11 @@ export function useSeedvcVoice(modelId, active = true, everyMs = 15000) {
   return [status, setStatus, load];
 }
 
+// time on Kaggle T4s, measured on the first real run (about 3.2 s per step on one GPU)
 const PRESETS = [
-  { id: 'quick', label: 'Quick', sub: '2,000 steps · ~45 min' },
-  { id: 'standard', label: 'Standard', sub: '3,500 steps · ~1.3 h' },
-  { id: 'best', label: 'Best', sub: '5,000 steps · ~2 h' },
+  { id: 'quick', label: 'Quick', one: '~1.8 h', two: '~1 h' },
+  { id: 'standard', label: 'Standard', one: '~3 h', two: '~1.8 h' },
+  { id: 'best', label: 'Best', one: '~4.5 h', two: '~2.6 h' },
 ];
 const SONG_COUNTS = [15, 20, 25, 30, 40];
 
@@ -29,7 +30,7 @@ const SONG_COUNTS = [15, 20, 25, 30, 40];
  * clean the vocals, cut clips and fine-tune. Progress is saved every 500 steps and continues
  * after a Kaggle restart.
  */
-export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
+export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPersonal = false, onDeleted }) {
   const [status, setStatus, load] = useSeedvcVoice(modelId, open, 4000);
   const [playlist, setPlaylist] = useState('');
   const [count, setCount] = useState(25);
@@ -37,11 +38,38 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
   const [error, setError] = useState('');
   const [showLog, setShowLog] = useState(false);
   const [bothGpus, setBothGpus] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [withMusic, setWithMusic] = useState(false);
   useEffect(() => { if (open) setError(''); }, [open]);
   if (!open) return null;
 
   const st = status || {};
   const name = st.name || singerName || 'this singer';
+  const whose = isPersonal ? 'your' : `${name}'s`;
+  const upload = async (files) => {
+    if (!files?.length) return;
+    setUploading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      Array.from(files).forEach((f) => fd.append('files', f));
+      fd.append('has_music', withMusic ? 'true' : 'false');
+      const res = await fetch(`/api/seedvc_voices/${modelId}/songs`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Upload failed');
+      setStatus(data);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+  const trainUploaded = () => call('train', { preset, both_gpus: (st.gpu_count || 0) > 1 && bothGpus });
+  const deleteVoice = async () => {
+    if (!window.confirm(`Delete the voice "${name}" and everything trained for it?`)) return;
+    await fetch(`/api/voices/${modelId}`, { method: 'DELETE' }).catch(() => {});
+    onDeleted?.();
+  };
   const running = st.running;
   const canContinue = !running && ['stopped', 'error'].includes(st.state) && (st.songs >= 5);
 
@@ -75,11 +103,12 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold flex items-center gap-2 text-white" style={{ fontFamily: 'var(--font-display)' }}>
-              <GraduationCap className="w-5 h-5 text-[#00a99a]" /> Train Seed-VC on {name}
+              <GraduationCap className="w-5 h-5 text-[#00a99a]" /> Train Seed-VC on {isPersonal ? 'your voice' : name}
             </h2>
             <p className="text-xs text-white/55 mt-1">
-              Seed-VC learns {name}'s real voice from his songs: clearer Hindi words with a closer likeness.
-              Done once; after that the <b>Seed-VC</b> engine sings as him.
+              {isPersonal
+                ? <>Seed-VC learns your voice from your own singing. Done once; after that you can convert any song into <b>your voice</b>.</>
+                : <>Seed-VC learns {name}'s real voice from his songs: clearer Hindi words with a closer likeness. Done once; after that the <b>Seed-VC</b> engine sings as him.</>}
             </p>
           </div>
           <button type="button" onClick={onClose} className="btn btn-secondary btn-sm btn-icon" title="Close"><X /></button>
@@ -93,7 +122,7 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
 
         {st.trained && !running && (
           <div className="rounded-2xl border border-emerald-300/60 bg-emerald-50 p-3 text-sm text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" /> {name}'s Seed-VC voice is trained and in use. Pick Seed-VC on the song page.
+            <CheckCircle2 className="w-4 h-4" /> {isPersonal ? 'Your' : `${name}'s`} Seed-VC voice is trained and in use. Pick it on the song page and convert any song.
           </div>
         )}
 
@@ -150,7 +179,26 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
         {!running && (
           <div className="space-y-3">
             <div className="panel-inset p-3 space-y-2.5">
-              <div className="text-xs text-white/75 flex items-center gap-2"><ListMusic className="w-4 h-4 text-[#00a99a]" /> YouTube playlist of {name}'s songs</div>
+              <div className="text-xs text-white/75 flex items-center gap-2"><Upload className="w-4 h-4 text-[#635bff]" /> Upload {isPersonal ? 'your singing' : 'recordings'}</div>
+              <label className={`flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed px-4 py-4 cursor-pointer ${uploading ? 'opacity-50 pointer-events-none' : 'border-white/15 bg-[#ffffff]/60 hover:bg-[#ffffff]'}`}>
+                {uploading ? <Loader2 className="w-5 h-5 animate-spin text-[#635bff]" /> : <Upload className="w-5 h-5 text-[#635bff]" />}
+                <span className="text-sm text-white">{uploading ? 'Uploading…' : 'Choose audio files (you can pick many)'}</span>
+                <span className="text-[11px] text-white/45">{isPersonal ? 'Sing several songs in a quiet room: 15-30 minutes in total works best, at least 5.' : 'Clean recordings of this singer alone.'}</span>
+                <input type="file" accept="audio/*" multiple className="hidden" onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+              </label>
+              <button type="button" onClick={() => setWithMusic(!withMusic)} className="w-full flex items-center justify-between gap-3 text-left text-[11px] text-white/60 cursor-pointer" aria-pressed={withMusic}>
+                <span>These recordings have music behind the voice (Lyra removes it)</span>
+                <span className="switch" data-on={withMusic} />
+              </button>
+              {st.songs > 0 && (
+                <button type="button" className="btn btn-primary w-full" disabled={st.seedvc_installed === false} onClick={trainUploaded}>
+                  <GraduationCap /> Train on {st.songs} recording{st.songs === 1 ? '' : 's'}
+                </button>
+              )}
+            </div>
+            <div className="text-center text-[11px] text-white/35">or</div>
+            <div className="panel-inset p-3 space-y-2.5">
+              <div className="text-xs text-white/75 flex items-center gap-2"><ListMusic className="w-4 h-4 text-[#00a99a]" /> YouTube playlist of {whose} songs</div>
               <input value={playlist} onChange={(e) => setPlaylist(e.target.value)} placeholder="https://youtube.com/playlist?list=..."
                 className="w-full rounded-xl bg-[#ffffff] border border-white/10 px-3 py-2 text-xs font-mono outline-none focus:border-[#00a99a]/60 select-text" />
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/55">
@@ -166,10 +214,10 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
                 <span>Quality</span>
                 <div className="seg">
                   {PRESETS.map((p) => (
-                    <button key={p.id} type="button" className="seg-item !h-7 !px-2.5 !text-[11px]" data-active={preset === p.id} data-tone="teal" onClick={() => setPreset(p.id)} title={p.sub}>{p.label}</button>
+                    <button key={p.id} type="button" className="seg-item !h-7 !px-2.5 !text-[11px]" data-active={preset === p.id} data-tone="teal" onClick={() => setPreset(p.id)}>{p.label}</button>
                   ))}
                 </div>
-                <span>{PRESETS.find((p) => p.id === preset)?.sub}</span>
+                <span>{(() => { const p = PRESETS.find((x) => x.id === preset); return multi && bothGpus ? `${p.two} on 2 GPUs` : `${p.one} on 1 GPU`; })()}</span>
               </div>
               <button type="button" className="btn btn-teal w-full" disabled={!playlist.includes('list=') || st.seedvc_installed === false} onClick={startFromPlaylist}>
                 <GraduationCap /> Download {count} songs &amp; train
@@ -194,6 +242,9 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
           </div>
         )}
         {error && <p className="text-xs text-rose-600">{error}</p>}
+        {isPersonal && !running && (
+          <button type="button" onClick={deleteVoice} className="text-[11px] text-rose-600/80 hover:text-rose-600 underline inline-flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete this voice</button>
+        )}
       </div>
     </div>
   );

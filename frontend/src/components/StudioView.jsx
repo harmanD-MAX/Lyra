@@ -187,6 +187,7 @@ export default function StudioView({
   onBackToLanding,
   onDeleteJob,
   personalVoices = [],
+  onVoicesChanged,
   initialTab = 'studio',
   auth = null,
   onLogin,
@@ -228,8 +229,24 @@ export default function StudioView({
     }).catch(() => { if (alive) timer = setTimeout(load, 20000); });
     load();
     return () => { alive = false; clearTimeout(timer); };
-  }, []);
+  }, [personalVoices.length]);
   const [showSeedvcTrainer, setShowSeedvcTrainer] = useState(false);
+  const isPersonal = Boolean(personalVoices.find((v) => v.id === selectedModel));
+  // personal voices trained only with Seed-VC have no RVC model
+  const rvcReady = selectedModel === 'raw' || !engineInfo || engineInfo.voices?.[selectedModel]?.available?.rvc !== false;
+  const voiceName = (SINGERS.find((x) => x.id === selectedModel) || personalVoices.find((v) => v.id === selectedModel) || {}).name;
+  const createVoice = async () => {
+    const name = window.prompt('Name your voice (for example your own name):', '');
+    if (!name || !name.trim()) return;
+    const fd = new FormData();
+    fd.append('name', name.trim());
+    const res = await fetch('/api/voices/create', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.voice) { window.alert(data.detail || 'Could not create the voice'); return; }
+    onVoicesChanged?.();
+    setSelectedModel(data.voice.id);
+    setShowSeedvcTrainer(true);
+  };
   const [seedvcTraining, , reloadSeedvcTraining] = useSeedvcVoice(selectedModel, Boolean(engineInfo?.seedvc_installed) && selectedModel !== 'raw', 10000);
   const seedvcVoiceReady = Boolean(engineInfo?.voices?.[selectedModel]?.available?.seedvc) || Boolean(seedvcTraining?.trained);
   const seedvcState = !engineInfo ? 'unknown'
@@ -237,8 +254,10 @@ export default function StudioView({
       : seedvcVoiceReady ? 'ready' : 'no_sample';
   useEffect(() => {
     // never let a song be "converted with Seed-VC" when Seed-VC cannot sing it
-    if (selectedEngine === 'seedvc' && seedvcState !== 'ready' && seedvcState !== 'unknown') setSelectedEngine('rvc');
-  }, [selectedEngine, seedvcState]);
+    if (selectedEngine === 'seedvc' && seedvcState !== 'ready' && seedvcState !== 'unknown' && rvcReady) setSelectedEngine('rvc');
+    // a voice that only has Seed-VC sings with Seed-VC
+    if (selectedEngine === 'rvc' && !rvcReady && seedvcState === 'ready') setSelectedEngine('seedvc');
+  }, [selectedEngine, seedvcState, rvcReady]);
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
   // Auto-tune & Fix Pitch toggle checkbox for recorded/uploaded audio
   const [fixPitch, setFixPitch] = useState(true);
@@ -2259,6 +2278,27 @@ export default function StudioView({
                               {selectedModel === sg.id && <Check className="w-4 h-4 ml-auto shrink-0" style={{ color: sg.color }} />}
                             </button>
                           ))}
+                          {creationCategory !== 'sang_by_me' && personalVoices.map((v) => (
+                            <button key={v.id} type="button" onClick={() => setSelectedModel(v.id)} className="option-card" data-active={selectedModel === v.id} style={{ '--accent': '#a78bfa' }}>
+                              <span className="w-9 h-9 rounded-full grid place-items-center shrink-0 text-[11px] font-bold bg-[#a78bfa]/15 text-[#7c5ce0] border border-[#a78bfa]/50">
+                                {(v.name || '?').slice(0, 2).toUpperCase()}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold truncate">{v.name}</span>
+                                <span className="block text-[11px] text-white/45 truncate">{v.seedvc_ready || v.is_ready ? 'Your voice' : 'Not trained yet'}</span>
+                              </span>
+                              {selectedModel === v.id && <Check className="w-4 h-4 ml-auto shrink-0 text-[#7c5ce0]" />}
+                            </button>
+                          ))}
+                          {creationCategory !== 'sang_by_me' && engineInfo?.seedvc_installed && (
+                            <button type="button" onClick={createVoice} className="option-card border-dashed !border-[#a78bfa]/50" title="Train Seed-VC on your own singing, then convert songs into your voice">
+                              <span className="w-9 h-9 rounded-full grid place-items-center shrink-0 bg-[#a78bfa]/10 text-[#7c5ce0] border border-dashed border-[#a78bfa]/60"><PlusCircle className="w-4 h-4" /></span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold truncate">Your voice</span>
+                                <span className="block text-[11px] text-white/45 truncate">Train on your singing</span>
+                              </span>
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -2269,11 +2309,13 @@ export default function StudioView({
                             { id: 'rvc', name: 'RVC v2', sub: 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
                             { id: 'seedvc', name: 'Seed-VC', sub: 'Clear lyrics · 44.1 kHz', icon: Waves, color: TEAL },
                           ].map((en) => {
-                            const blocked = en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown';
-                            const trainable = blocked && seedvcState === 'no_sample';
+                            const blocked = (en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown')
+                              || (en.id === 'rvc' && !rvcReady);
+                            const trainable = blocked && en.id === 'seedvc' && seedvcState === 'no_sample';
                             const training = en.id === 'seedvc' && seedvcTraining?.running;
                             const note = training ? `Training… ${seedvcTraining.progress || 0}%`
                               : !blocked ? en.sub
+                                : en.id === 'rvc' ? 'No RVC model for this voice'
                                 : seedvcState === 'installing' ? 'Installing… ready in a few minutes'
                                   : seedvcState === 'missing' ? 'Not installed'
                                     : 'Not trained yet · Train →';
@@ -2299,7 +2341,7 @@ export default function StudioView({
                         </div>
                         {engineInfo?.seedvc_installed && selectedModel !== 'raw' && seedvcState === 'ready' && !seedvcTraining?.running && (
                           <button type="button" onClick={() => setShowSeedvcTrainer(true)} className="mt-1.5 text-[11px] text-white/45 hover:text-[#00a99a] underline">
-                            {seedvcTraining?.trained ? 'Seed-VC trained on his songs · train again' : 'Train Seed-VC on his songs for a closer likeness'}
+                            {seedvcTraining?.trained ? 'Seed-VC trained on this voice · train again' : 'Train Seed-VC on this voice for a closer likeness'}
                           </button>
                         )}
                         <button
@@ -2350,7 +2392,9 @@ export default function StudioView({
         open={showSeedvcTrainer}
         onClose={() => { setShowSeedvcTrainer(false); reloadSeedvcTraining(); fetch('/api/engines').then((r) => (r.ok ? r.json() : null)).then((d) => d && setEngineInfo(d)).catch(() => {}); }}
         modelId={selectedModel}
-        singerName={(SINGERS.find((x) => x.id === selectedModel) || {}).name}
+        singerName={voiceName}
+        isPersonal={isPersonal}
+        onDeleted={() => { setShowSeedvcTrainer(false); setSelectedModel('arijit_singh'); onVoicesChanged?.(); }}
       />
 
       {/* Save-to-cloud confirmation */}

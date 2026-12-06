@@ -831,6 +831,32 @@ async def seedvc_voice_train(model_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
+@app.post("/api/voices/create")
+async def create_voice(name: str = Form(...)):
+    """A new personal voice with no model yet: train Seed-VC on the person's singing next."""
+    name = (name or "").strip()[:60]
+    if not name:
+        raise HTTPException(status_code=400, detail="Give the voice a name")
+    meta = voices.new_voice(name, status="seedvc")
+    meta["tagline"] = "Your voice · Seed-VC"
+    return JSONResponse(content={"voice": voices.write_meta(meta["id"], meta)})
+
+
+@app.post("/api/seedvc_voices/{model_id}/songs")
+async def seedvc_voice_upload(model_id: str, files: list[UploadFile] = File(...), has_music: bool = Form(False)):
+    """Upload recordings (your own singing, or songs) for Seed-VC training."""
+    _seedvc_voice_or_404(model_id)
+    saved = []
+    for f in files:
+        if not (f.filename or "").lower().endswith((".mp3", ".wav", ".flac", ".m4a", ".ogg", ".opus", ".aac", ".webm")):
+            continue
+        saved.append((_save_upload(f, f"svup_{int(time.time() * 1000)}_{len(saved)}"), f.filename))
+    if not saved:
+        raise HTTPException(status_code=400, detail="No audio files found (mp3, wav, flac, m4a, ogg)")
+    n = await asyncio.get_running_loop().run_in_executor(None, seedvc_voice.add_uploads, model_id, saved, bool(has_music))
+    return JSONResponse(content={"added": n, **seedvc_voice.status(model_id)})
+
+
 @app.post("/api/seedvc_voices/{model_id}/stop")
 async def seedvc_voice_stop(model_id: str):
     seedvc_voice.stop(_seedvc_voice_or_404(model_id))

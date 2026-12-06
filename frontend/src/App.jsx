@@ -389,6 +389,7 @@ export default function App() {
           onBackToLanding={() => navigateTo('landing')}
           onDeleteJob={handleDeleteJob}
           personalVoices={personalVoices}
+          onVoicesChanged={refreshVoices}
           initialTab={studioTab}
           auth={auth}
           onLogin={openLogin}
