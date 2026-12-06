@@ -8,11 +8,11 @@ import LyraLogo from './LyraLogo';
 import Glyph3D from './three/Glyph3D';
 import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
-import { StepArt, TuneIllustration } from './landing/Illustrations';
+import { TuneIllustration } from './landing/Illustrations';
 import QualityRadar from './landing/QualityRadar';
 import WhyLyra from './landing/WhyLyra';
 import EngineArt from './landing/EngineArt';
-import StageArt from './landing/StageArt';
+import CleanArt from './landing/CleanArt';
 
 const GOLD = '#635bff';
 
@@ -181,33 +181,28 @@ function PitchDemo() {
     const s = vals.reduce((a, v, i) => a + Math.abs(v - pts[i].note), 0) / vals.length;
     return Math.round(s * 100);
   };
-  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
   return (
     <div className="grid lg:grid-cols-[1fr_280px] gap-6">
       <div className="relative rounded-3xl border border-[#ffffff]/80 bg-gradient-to-br from-[#ffffff]/75 to-[#f1efff]/60 backdrop-blur p-4 sm:p-6 overflow-hidden shadow-[0_30px_60px_-30px_rgba(50,50,93,0.35)]">
-        <div className="flex items-center justify-between mb-3 text-xs font-mono">
-          <span className="text-white/50">PITCH CURVE • C MAJOR</span>
-          <div className="flex gap-4">
-            <span className="text-white/50">before <b className="text-rose-300">{cents(pts.map((p) => p.raw))}¢</b> off</span>
-            <span className="text-white/50">after <b style={{ color: TEAL }}>{cents(corrected)}¢</b> off</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <span className="text-sm font-semibold text-white">Your melody</span>
+          <div className="flex items-center gap-4 text-xs font-medium text-white/60">
+            {showRaw && <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-[#fb7185]" /> You</span>}
+            <span className="inline-flex items-center gap-1.5"><span className="w-4 h-1 rounded-full bg-gradient-to-r from-[#635bff] to-[#e5468f]" /> Lyra</span>
+            <span className="rounded-full bg-[#00a99a]/12 text-[#00806f] px-2.5 py-1 font-semibold">{Math.max(0, 100 - cents(corrected))}% in tune</span>
           </div>
         </div>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
-          {Array.from({ length: 11 }, (_, k) => 59 + k).map((m) => {
-            const inScale = [0, 2, 4, 5, 7, 9, 11].includes(m % 12);
-            return (
-              <g key={m}>
-                <rect x="0" y={y(m + 0.5)} width={W} height={H / (hi - lo)} fill={inScale ? 'rgba(99,91,255,0.05)' : 'transparent'} />
-                <line x1="0" x2={W} y1={y(m)} y2={y(m)} stroke="rgba(10,37,64,0.06)" strokeDasharray={inScale ? '' : '3 5'} />
-                <text x="6" y={y(m) - 3} fill="rgba(10,37,64,0.3)" fontSize="10" fontFamily="JetBrains Mono, monospace">{names[m % 12]}{Math.floor(m / 12) - 1}</text>
-              </g>
-            );
-          })}
-          {showRaw && <path d={path(pts.map((p) => p.raw))} fill="none" stroke="rgba(251,113,133,0.75)" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" />}
-          <path d={path(corrected)} fill="none" stroke={TEAL} strokeWidth="3" strokeLinecap="round" style={{ filter: `drop-shadow(0 0 6px ${TEAL})`, transition: 'd 300ms ease' }} />
+          <defs>
+            <linearGradient id="demo-g" x1="0" x2="1"><stop offset="0" stopColor="#635bff" /><stop offset="0.6" stopColor="#e5468f" /><stop offset="1" stopColor="#ff8a4c" /></linearGradient>
+          </defs>
+          {Array.from({ length: 11 }, (_, k) => 59 + k).filter((m) => [0, 2, 4, 5, 7, 9, 11].includes(m % 12)).map((m) => (
+            <line key={m} x1="0" x2={W} y1={y(m)} y2={y(m)} stroke="rgba(99,91,255,0.08)" strokeWidth="1" />
+          ))}
+          {showRaw && <path d={path(pts.map((p) => p.raw))} fill="none" stroke="rgba(251,113,133,0.6)" strokeWidth="2" strokeDasharray="1 5" strokeLinecap="round" />}
+          <path d={path(corrected)} fill="none" stroke="url(#demo-g)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 4px 8px rgba(229,70,143,0.35))', transition: 'd 300ms ease' }} />
         </svg>
-        <p className="mt-3 text-xs text-white/40">Illustration of Lyra's melody engine: notes move onto the scale, wobble is steadied, and long notes can bloom vibrato — glides between notes are kept.</p>
       </div>
       <div className="flex flex-col gap-5 rounded-3xl border border-[#ffffff]/80 bg-gradient-to-br from-[#635bff]/10 to-[#e5468f]/8 backdrop-blur p-6">
         {[
@@ -351,7 +346,7 @@ function GuideSection() {
             return (
               <Reveal key={g.title} delay={i * 80}>
                 <div className="group panel !rounded-3xl p-5 h-full flex flex-col hover:border-white/20 transition-colors">
-                  <div className={`rounded-2xl p-2 bg-gradient-to-br ${['from-[#635bff]/12 to-[#e5468f]/8', 'from-[#e5468f]/12 to-[#ff8a4c]/8', 'from-[#00a99a]/12 to-[#635bff]/8'][i % 3]} transition-transform duration-500 group-hover:-translate-y-1`}><StepArt kind={g.art} /></div>
+                  <div className="transition-transform duration-500 group-hover:-translate-y-1"><CleanArt kind={g.art} /></div>
                   <div className="mt-5 flex items-center gap-3">
                     <span className="font-mono text-xs text-[#635bff]">0{i + 1}</span>
                     <h3 className="text-lg font-semibold text-white">{g.title}</h3>
@@ -474,8 +469,9 @@ export default function LandingPage({ onLaunchStudio }) {
         <div className="relative z-10 max-w-7xl mx-auto w-full grid lg:grid-cols-[1fr_1.05fr] gap-12 lg:gap-6 items-center">
           <div className="text-center lg:text-left">
             <Reveal>
-              <span className="chip !h-7 !px-3 !text-[11px] !tracking-[0.18em] uppercase !bg-[#ffffff]/70 !text-[#0a2540] !border-[#ffffff]/60 backdrop-blur">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00a99a] shadow-[0_0_8px_#00a99a]" /> Neural vocal studio
+              <span className="inline-flex items-center gap-2 h-8 pl-1.5 pr-4 rounded-full bg-[#0a2540] text-[12px] font-semibold tracking-wide shadow-[0_10px_24px_-12px_rgba(10,37,64,0.7)]" style={{ color: '#ffffff' }}>
+                <span className="h-5 px-2 rounded-full grid place-items-center text-[10px] font-bold bg-gradient-to-r from-[#635bff] via-[#e5468f] to-[#ff8a4c]">NEW</span>
+                AI vocal studio for Hindi songs
               </span>
             </Reveal>
 
@@ -491,23 +487,13 @@ export default function LandingPage({ onLaunchStudio }) {
               </p>
             </Reveal>
 
-            <Reveal delay={850}>
-              <div className="mt-9 flex flex-wrap justify-center lg:justify-start gap-3">
-                <button type="button" onClick={() => launch(undefined, { mode: 'convert' })} className="btn btn-lg btn-ink hover-arrow">
-                  Start now <ArrowGlyph />
-                </button>
-                <button type="button" onClick={() => document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })} className="btn btn-lg btn-glass hover-arrow">
-                  See how it works <ArrowGlyph />
-                </button>
-              </div>
-            </Reveal>
 
             <Reveal delay={1000}>
-              <div className="mt-10 grid grid-cols-3 gap-4 max-w-md mx-auto lg:mx-0">
-                {[[2, 'singing engines'], [3, 'legend voices + yours'], [4, 'stems per render']].map(([n, l]) => (
-                  <div key={l} className="text-left">
-                    <div className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}><CountUp to={n} duration={1100} /></div>
-                    <div className="text-xs text-white/55">{l}</div>
+              <div className="mt-9 grid grid-cols-3 gap-3 max-w-lg mx-auto lg:mx-0">
+                {[[2, 'Singing engines', 'from-[#635bff] to-[#8f88ff]'], [3, 'Singers + your voice', 'from-[#e5468f] to-[#ff8a4c]'], [4, 'Stems per song', 'from-[#00a99a] to-[#635bff]']].map(([n, l, g]) => (
+                  <div key={l} className="text-left rounded-2xl bg-[#ffffff]/85 border border-[#ffffff] p-4 shadow-[0_18px_36px_-20px_rgba(50,50,93,0.45)] backdrop-blur transition-transform hover:-translate-y-1">
+                    <div className={`text-3xl font-bold bg-gradient-to-r ${g} bg-clip-text text-transparent`} style={{ fontFamily: 'var(--font-display)' }}><CountUp to={n} duration={1100} /></div>
+                    <div className="mt-1 text-xs font-medium text-white/65 leading-snug">{l}</div>
                   </div>
                 ))}
               </div>
@@ -585,10 +571,10 @@ export default function LandingPage({ onLaunchStudio }) {
           <Reveal delay={200}>
             <div className="panel rim-glow p-5 sm:p-7 !bg-gradient-to-br !from-[#ffffff]/80 !to-[#f3e8ff]/60">
               <div className="flex items-center justify-between mb-4">
-                <span className="eyebrow text-white/50">Pitch curve</span>
-                <div className="flex gap-2">
-                  <span className="chip chip-rose">±42¢ before</span>
-                  <span className="chip chip-teal">±3¢ after</span>
+                <span className="text-sm font-semibold text-white">Your take, fixed</span>
+                <div className="flex gap-4 text-xs font-medium text-white/60">
+                  <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-[#fb7185]" /> You</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="w-4 h-1 rounded-full bg-gradient-to-r from-[#635bff] to-[#e5468f]" /> Lyra</span>
                 </div>
               </div>
               <TuneIllustration />
@@ -609,7 +595,7 @@ export default function LandingPage({ onLaunchStudio }) {
               <Reveal key={s.title} delay={i * 100}>
                 <TiltCard className="h-full" glow={i % 2 ? TEAL : GOLD}>
                   <div className="relative h-full flex flex-col p-5 gap-4">
-                    <div className="transition-transform duration-500 group-hover:-translate-y-1"><StageArt kind={s.art} /></div>
+                    <div className="transition-transform duration-500 group-hover:-translate-y-1"><CleanArt kind={s.art} /></div>
                     <div className="flex items-center gap-3">
                       <span className="w-9 h-9 rounded-xl grid place-items-center bg-[#ffffff]/80 border border-white/10">
                         <s.icon className="w-4 h-4" style={{ color: i % 2 ? TEAL : GOLD }} />

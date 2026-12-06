@@ -18,9 +18,9 @@ const wave = (x0, x1, y, amp, freq, phase = 0, step = 4) => {
   return d;
 };
 
-/** Hindi letters riding on a voice wave. */
+/** Sung sounds (consonants, breaths, long notes) kept as bubbles riding on a voice wave. */
 function HindiArt() {
-  const letters = [['ठ', 70, V], ['थ', 170, P], ['ह', 270, T], ['ध', 370, O]];
+  const letters = [['c', 70, V], ['b', 170, P], ['v', 270, T], ['s', 370, O]];
   return (
     <svg viewBox="0 0 440 130" className="w-full h-auto" aria-hidden="true">
       <path d={wave(10, 430, 70, 34, 4)} fill="none" stroke="url(#why-h)" strokeWidth="3" strokeLinecap="round" />
@@ -29,7 +29,10 @@ function HindiArt() {
         <g key={ch} transform={`translate(${x} 64)`}>
           <animateTransform attributeName="transform" type="translate" values={`${x} 64;${x} 52;${x} 64`} dur="3s" begin={`${i * 0.4}s`} repeatCount="indefinite" />
           <circle r="22" fill="#ffffff" stroke={c} strokeWidth="2" />
-          <text y="8" textAnchor="middle" fontSize="22" fontWeight="700" fill={c}>{ch}</text>
+          {ch === 'c' && <path d="M-9 -6 v12 M-3 -9 v18 M3 -4 v8 M9 -7 v14" stroke={c} strokeWidth="3" strokeLinecap="round" />}
+          {ch === 'b' && <path d="M-10 2 C -5 -10, 5 -10, 10 2 M-6 6 C -2 0, 2 0, 6 6" fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" />}
+          {ch === 'v' && <path d="M-11 0 Q-8 -7 -5 0 T1 0 T7 0 T11 -2" fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" />}
+          {ch === 's' && <path d="M-10 4 L-4 -4 L2 2 L10 -8" fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
         </g>
       ))}
     </svg>
@@ -148,7 +151,7 @@ function ReelArt() {
 }
 
 const TILES = [
-  { title: 'Made for Hindi singing', body: 'Keeps the ठ, थ, ह sounds, breaths and soft lines that typical converters blur.', Art: HindiArt, wide: true, tint: 'from-[#635bff]/15 to-[#e5468f]/10' },
+  { title: 'Made for Hindi singing', body: 'Keeps the sharp consonants, breaths and soft lines that typical converters blur.', Art: HindiArt, wide: true, tint: 'from-[#635bff]/15 to-[#e5468f]/10' },
   { title: 'Your voice, from a playlist', body: 'Paste a playlist or upload your singing. No setup, no ML skills.', Art: PlaylistArt, tint: 'from-[#e5468f]/15 to-[#ff8a4c]/10' },
   { title: 'Old classics restored', body: 'Kishore and Rafi era tapes: hiss gone, back in tune.', Art: OldSongArt, tint: 'from-[#ff8a4c]/15 to-[#e5468f]/10' },
   { title: 'Two engines, best line wins', body: 'RVC and Seed-VC sing it; each line keeps the better take.', Art: EnginesArt, tint: 'from-[#00a99a]/15 to-[#635bff]/10' },

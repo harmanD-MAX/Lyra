@@ -115,7 +115,7 @@ const TUNE_NOTES = [[20, 120, 3], [120, 210, 1], [210, 300, 2], [300, 410, 0], [
 const rowY = (r) => 70 + r * 40;
 
 export function TuneIllustration() {
-  const W = 520, H = 300;
+  const W = 520, H = 250;
   const notes = TUNE_NOTES;
   const rawPath = useMemo(() => {
     let d = '';
@@ -148,25 +148,15 @@ export function TuneIllustration() {
       <defs>
         <linearGradient id="tune-g" x1="0" x2="1">
           <stop offset="0%" stopColor={GOLD} />
-          <stop offset="100%" stopColor={TEAL} />
+          <stop offset="100%" stopColor="#e5468f" />
         </linearGradient>
       </defs>
-      {[0, 1, 2, 3].map((r) => (
-        <g key={r}>
-          <rect x="0" y={rowY(r) - 20} width={W} height="40" fill={r % 2 ? 'rgba(10,37,64,0.018)' : 'transparent'} />
-          <line x1="28" x2={W} y1={rowY(r)} y2={rowY(r)} stroke="rgba(10,37,64,0.07)" />
-          <text x="6" y={rowY(r) + 3} fontSize="10" fill="rgba(10,37,64,0.35)" fontFamily="JetBrains Mono">{names[r]}4</text>
-        </g>
-      ))}
+      <filter id="tune-sh" x="-20%" y="-50%" width="140%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="5" floodColor="#32325d" floodOpacity="0.14" /></filter>
       {notes.map(([a, b, r]) => (
-        <rect key={a} x={a + 2} y={rowY(r) - 7} width={b - a - 4} height="14" rx="5" fill="rgba(99,91,255,0.08)" stroke="rgba(99,91,255,0.25)" />
+        <rect key={a} x={a + 3} y={rowY(r) - 11} width={b - a - 6} height="22" rx="11" fill="#ffffff" filter="url(#tune-sh)" />
       ))}
-      <path d={rawPath} fill="none" stroke={ROSE} strokeOpacity="0.75" strokeWidth="1.8" strokeDasharray="1 4" strokeLinecap="round" />
-      <path d={fixedPath} fill="none" stroke="url(#tune-g)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="draw-line" style={{ '--len': 900 }} />
-      <g fontFamily="JetBrains Mono" fontSize="10">
-        <circle cx="30" cy="262" r="4" fill={ROSE} /><text x="40" y="266" fill="rgba(10,37,64,0.6)">your take</text>
-        <circle cx="130" cy="262" r="4" fill={GOLD} /><text x="140" y="266" fill="rgba(10,37,64,0.6)">after Lyra (vibrato kept on long notes)</text>
-      </g>
+      <path d={rawPath} fill="none" stroke={ROSE} strokeOpacity="0.55" strokeWidth="2" strokeDasharray="1 5" strokeLinecap="round" />
+      <path d={fixedPath} fill="none" stroke="url(#tune-g)" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" className="draw-line" style={{ '--len': 900 }} />
     </svg>
   );
 }

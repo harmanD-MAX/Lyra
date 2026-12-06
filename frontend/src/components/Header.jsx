@@ -50,7 +50,7 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
         </div>
 
         {/* Center Nav Links */}
-        <nav className="hidden lg:flex items-center gap-1 text-sm font-medium text-white/75 absolute left-1/2 -translate-x-1/2 isolate">
+        <nav className="hidden lg:flex items-center gap-1 text-sm font-semibold text-white absolute left-1/2 -translate-x-1/2 isolate">
           {[
             ['guide', 'How to use'],
             ['benchmarks', 'Benchmarks'],
@@ -63,7 +63,7 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
               key={id}
               type="button"
               onClick={() => handleNavigation(id)}
-              className="nav-link hover:text-white cursor-pointer"
+              className="nav-link cursor-pointer"
             >
               {label}
             </button>
