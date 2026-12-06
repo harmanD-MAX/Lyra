@@ -8,7 +8,8 @@ import LyraLogo from './LyraLogo';
 import Glyph3D from './three/Glyph3D';
 import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
-import { StepArt, TuneIllustration, BenchmarkChart, EngineScoreBar } from './landing/Illustrations';
+import { StepArt, TuneIllustration } from './landing/Illustrations';
+import StatFigures from './landing/StatFigures';
 import StageArt from './landing/StageArt';
 
 const GOLD = '#635bff';
@@ -287,138 +288,13 @@ function FeatureRibbon() {
 /* ---------------------------------------------------------------------------
  * Benchmarks
  * ------------------------------------------------------------------------- */
-const BENCHMARKS = [
-  {
-    id: 'soft', label: 'Soft lines stay soft', icon: Waves, unit: 'dB', lyra: 13, base: 0, max: 16,
-    ticks: [0, 4, 8, 12, 16], better: 'higher', axis: 'How much quieter a soft line stays than the chorus (dB)',
-    headline: '13 dB of feeling kept', source: 'Measured on a test vocal',
-    aLabel: 'Lyra', aSub: 'expression transfer', bLabel: 'Voice model alone', bSub: 'one level for every line', bShort: 'model alone',
-    body: 'Voice models sing every line at about the same loudness. Lyra copies the original singer\'s loud and soft shape back onto the new voice, along with real breaths and consonants.',
-  },
-  {
-    id: 'tape', label: 'Old songs in tune', icon: Gauge, unit: '¢', lyra: 3, base: 30, max: 40,
-    ticks: [0, 10, 20, 30, 40], better: 'lower', axis: 'Distance from standard tuning (cents)',
-    headline: '30¢ off → 3¢', source: 'Measured on a test recording',
-    aLabel: 'Lyra', aSub: 'tape-speed fix', bLabel: 'Old recording', bSub: 'as it was transferred', bShort: 'as is',
-    body: 'Old tapes were often copied a little fast or slow, so the song sits between keys. Lyra finds the offset and plays the song back at true speed before tuning anything.',
-  },
-  {
-    id: 'vibrato', label: 'Vibrato kept', icon: Music4, unit: '%', lyra: 100, base: 0, max: 100,
-    ticks: [0, 25, 50, 75, 100], better: 'higher', axis: 'Vibrato depth on held notes, compared with the original (%)',
-    headline: 'every held note', source: 'Measured on a test held note',
-    aLabel: 'Lyra', aSub: 'vibrato restore', bLabel: 'Pitch cleanup only', bSub: 'smoothing removes it', bShort: 'cleanup only',
-    body: 'Cleaning and tuning a pitch curve tends to iron out vibrato. Lyra measures the original singer\'s vibrato on every held note and puts the same speed and depth back.',
-  },
-  {
-    id: 'words', label: 'Hindi word clarity', icon: AudioWaveform, unit: '%', lyra: 88, base: 75, max: 100,
-    ticks: [0, 25, 50, 75, 100], better: 'higher', axis: 'Words clearly understood on Hindi songs (%)',
-    headline: '+10-15 points', source: 'Estimate',
-    aLabel: 'Seed-VC', aSub: 'trained on the singer', bLabel: 'RVC v2', bSub: 'same singer', bShort: 'RVC',
-    body: 'Seed-VC understands speech sounds better, so ठ, थ and ह and fast words come out clearer. This is an estimate, not a measurement: convert one song with both engines to hear the difference.',
-  },
-  {
-    id: 'train', label: 'Voice training time', icon: Cpu, unit: 'h', lyra: 2.6, base: 4.5, max: 5,
-    ticks: [0, 1, 2, 3, 4, 5], better: 'lower', axis: 'Hours to train Seed-VC on one singer ("Best", Kaggle T4)',
-    headline: 'about 1.7× faster', source: '1 GPU measured · 2 GPUs estimated',
-    aLabel: 'Two GPUs', aSub: 'Kaggle T4 x2', bLabel: 'One GPU', bSub: 'Kaggle T4', bShort: 'one GPU',
-    body: 'Train Seed-VC on any singer, or on your own voice, from a playlist or your recordings. Progress is saved every 500 steps and continues after a restart.',
-  },
-];
-
 function BenchmarkSection() {
-  const [activeId, setActiveId] = useState('soft');
-  const m = BENCHMARKS.find((b) => b.id === activeId) || BENCHMARKS[0];
-
   return (
-    <section id="benchmarks" className="relative py-24 sm:py-32 px-4 sm:px-6">
+    <section id="benchmarks" className="relative py-24 sm:py-28 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto">
-        <SectionHead eyebrow="What it changes" icon={BarChart3} color={TEAL} title={<>Numbers, <span className="font-accent text-[#00a99a]">honestly labelled.</span></>}>
-          What each part of Lyra does to your song. Measured numbers come from Lyra's own tests on test audio; estimates are marked as estimates.
-        </SectionHead>
-
-        <Reveal delay={120} className="mt-12">
-          <div className="panel rim-glow p-4 sm:p-6 grid lg:grid-cols-[260px_1fr] gap-6">
-            {/* metric picker */}
-            <div className="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible -mx-1 px-1 pb-1 lg:pb-0">
-              {BENCHMARKS.map((b) => {
-                const Icon = b.icon;
-                const on = b.id === activeId;
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => setActiveId(b.id)}
-                    className="option-card shrink-0 lg:w-full"
-                    data-active={on}
-                    style={{ '--accent': TEAL }}
-                  >
-                    <span className={`w-9 h-9 rounded-xl grid place-items-center border ${on ? 'border-[#00a99a]/50 bg-[#00a99a]/10' : 'border-white/10 bg-white/[0.03]'}`}>
-                      <Icon className={`w-4 h-4 ${on ? 'text-[#00a99a]' : 'text-white/50'}`} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{b.label}</span>
-                      <span className="block text-[11px] font-mono text-white/45">{b.headline}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* chart */}
-            <div className="panel-inset p-5 sm:p-6 min-w-0">
-              <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
-                <div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-white">{m.label}</h3>
-                  <p className="mt-1 text-sm text-white/55 max-w-lg leading-relaxed">{m.body}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1.5">
-                  <span className="chip chip-teal"><CheckCircle2 className="w-3 h-3" /> {m.headline}</span>
-                  <span className={`chip !h-5 !text-[10px] ${m.source === 'Estimate' ? 'chip-rose' : ''}`}>{m.source}</span>
-                </div>
-              </div>
-              <BenchmarkChart key={m.id} metric={m} />
-            </div>
-          </div>
-        </Reveal>
-
-        {/* small multiples: every metric at a glance */}
-        <div className="mt-6 grid grid-cols-2 lg:grid-cols-5 gap-3">
-          {BENCHMARKS.map((b, i) => {
-            const lyraPct = (b.lyra / b.max) * 100;
-            const basePct = (b.base / b.max) * 100;
-            return (
-              <Reveal key={b.id} delay={i * 80}>
-                <button type="button" onClick={() => setActiveId(b.id)} className="w-full text-left panel !rounded-2xl p-4 hover:border-white/20 transition cursor-pointer">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-xs text-white/55">{b.label}</span>
-                    <span className="text-[10px] font-mono text-white/35">{b.better === 'lower' ? '↓ better' : '↑ better'}</span>
-                  </div>
-                  <div className="mt-2 text-2xl font-bold font-mono text-white">{b.lyra.toLocaleString()}<span className="text-sm text-white/45 ml-1">{b.unit}</span></div>
-                  <div className="mt-3 space-y-1.5">
-                    <div className="h-1.5 rounded-full bg-white/[0.06]"><div className="h-full rounded-full" style={{ width: `${Math.max(2, lyraPct)}%`, background: GOLD }} /></div>
-                    <div className="h-1.5 rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-[#6b7280]" style={{ width: `${Math.max(2, basePct)}%` }} /></div>
-                  </div>
-                  <div className="mt-2 flex justify-between text-[10px] font-mono text-white/40">
-                    <span>{b.aLabel}</span><span>{b.bShort} {b.base.toLocaleString()}</span>
-                  </div>
-                </button>
-              </Reveal>
-            );
-          })}
-        </div>
-
-        <Reveal delay={150} className="mt-6">
-          <div className="panel !rounded-2xl p-5 sm:p-6 grid md:grid-cols-[1fr_1.4fr] gap-6 items-center">
-            <div>
-              <div className="eyebrow text-white/50"><Gauge className="w-3.5 h-3.5" /> Choosing an engine</div>
-              <h3 className="mt-2 text-lg sm:text-xl font-semibold text-white">Best engine for every line</h3>
-              <p className="mt-2 text-sm text-white/55 leading-relaxed">
-                When a voice has both engines, Lyra sings the song with RVC and Seed-VC and keeps, line by line, the version that scores higher.
-              </p>
-            </div>
-            <EngineScoreBar />
-          </div>
-        </Reveal>
+        <SectionHead eyebrow="What it changes" icon={BarChart3} color={TEAL} title={<>Hear the <span className="font-accent text-[#00a99a]">difference.</span></>} />
+        <div className="mt-10"><StatFigures /></div>
+        <p className="mt-4 text-[11px] text-white/40">Measured on test audio in Lyra's own tests; the estimate is marked.</p>
       </div>
     </section>
   );
@@ -430,32 +306,32 @@ function BenchmarkSection() {
 const GUIDE = [
   {
     art: 'mode', title: 'Choose a mode',
-    body: 'Vocal Take — you sang it and want it fixed. AI Song Cover — re-sing an existing song in another voice.',
+    body: 'Fix your own take, or re-sing any song in another voice.',
     where: 'Studio → mode switch',
   },
   {
     art: 'source', title: 'Add your audio',
-    body: 'Record from the mic or upload a file. For covers you can also paste a Spotify or YouTube link.',
+    body: 'Record, upload, or paste a YouTube or Spotify link.',
     where: 'Studio → source tabs',
   },
   {
     art: 'voice', title: 'Pick voice & engine',
-    body: 'Arijit Singh, Sonu Nigam, KK or your own trained voice. Then RVC v2 (tight pitch) or Seed-VC (clearest words). Old songs are restored automatically.',
+    body: 'Arijit, Sonu, KK, or your own trained voice.',
     where: 'Studio → voice & engine',
   },
   {
     art: 'tune', title: 'Fix pitch',
-    body: 'Pitch is locked to the key while vibrato, sharp leaps, soft lines and breaths are kept. Hear a part you don\'t like? Fix this part re-sings it.',
+    body: 'In tune, with vibrato and breaths kept.',
     where: 'Fix Pitch switch · Fix this part',
   },
   {
     art: 'mix', title: 'Listen & mix',
-    body: 'Switch between Master 3D, the solo vocal, instrumental and your original. Open the Acoustic Rack to rebalance.',
+    body: 'Solo vocal, music, and a simple mixer.',
     where: 'Player → stems · rack',
   },
   {
     art: 'export', title: 'Export & keep',
-    body: 'Download the master (WAV or MP3), stems and MIDI, put the song on a video in Reel Studio, and find everything again in My Songs.',
+    body: 'Download, or make a reel. Saved in My Songs.',
     where: 'Player → export · Create reel',
   },
 ];
@@ -466,7 +342,7 @@ function GuideSection() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(99,91,255,0.07),transparent_60%)] pointer-events-none" />
       <div className="relative max-w-6xl mx-auto">
         <SectionHead eyebrow="How to use Lyra" icon={Compass} title={<>From first take to <span className="font-accent text-[#635bff]">finished master.</span></>}>
-          Six steps, all on one screen in the studio.
+          Six steps, one screen.
         </SectionHead>
 
         <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -498,13 +374,13 @@ function GuideSection() {
 const ENGINES = [
   {
     name: 'Seed-VC', tag: 'Diffusion · 44.1 kHz', color: TEAL,
-    body: 'A diffusion voice model that understands speech sounds. Lyra trains it on a singer\'s songs, or on your own singing, from a YouTube playlist or your recordings.',
-    points: ['Clearest Hindi words, breaths and soft lines', 'Train it on any voice, even yours', 'Long held notes sung again with extra care'],
+    body: 'Clearest words. Trains on any voice, even yours.',
+    points: ['Clear Hindi words and soft lines', 'Train it on your own voice'],
   },
   {
     name: 'RVC v2', tag: 'Retrieval · 40 / 48 kHz', color: GOLD,
-    body: 'Retrieval-based conversion with RMVPE pitch tracking. Fast and the tightest on pitch.',
-    points: ['Rock-solid pitch, octave slips repaired', 'Eases off on soft lines and long notes', 'Powers the Arijit, Sonu and KK models'],
+    body: 'Fastest, with the tightest pitch.',
+    points: ['Rock-solid pitch', 'Arijit, Sonu and KK built in'],
   },
 ];
 
@@ -513,7 +389,7 @@ function EnginesSection() {
     <section id="engines" className="relative py-24 sm:py-32 px-4 sm:px-6 border-t border-white/[0.05]">
       <div className="max-w-6xl mx-auto">
         <SectionHead eyebrow="Two engines" icon={Cpu} color={TEAL} title="Pick the engine for the song.">
-          Pick one per song, or let Lyra use both and keep the better version of every line.
+          Or use both: the better line wins.
         </SectionHead>
         <div className="mt-12 grid md:grid-cols-2 gap-5">
           {ENGINES.map((e, i) => (
@@ -554,12 +430,12 @@ const VOICES = [
 ];
 
 const PIPELINE = [
-  { icon: Scissors, title: 'Separate', body: 'Mel-Band RoFormer pulls the vocal out and splits the lead from backing harmonies and echo.', art: 'separate' },
-  { icon: Waves, title: 'Restore', body: 'Old songs are found automatically: tape speed fixed, hiss removed, a second model cleans the vocal.', art: 'restore' },
-  { icon: Music4, title: 'Melody engine', body: 'Octave slips repaired, notes tuned to the key, sharp leaps kept sharp, vibrato put back.', art: 'melody' },
-  { icon: Mic2, title: 'Sing', body: 'RVC v2 or Seed-VC, or both: every line keeps the version with truer pitch and no cracks.', art: 'sing' },
-  { icon: AudioWaveform, title: 'Expression', body: 'The original\'s soft and loud shape, its breaths and its consonants go back onto the new voice.', art: 'expression' },
-  { icon: Layers, title: 'Master & share', body: 'Mastered WAV and MP3, stems and MIDI, and Reel Studio to put the song on a video.', art: 'master' },
+  { icon: Scissors, title: 'Separate', body: 'Voice pulled cleanly from the music.', art: 'separate' },
+  { icon: Waves, title: 'Restore', body: 'Old songs: hiss gone, back in tune.', art: 'restore' },
+  { icon: Music4, title: 'Melody engine', body: 'In key, with leaps and vibrato kept.', art: 'melody' },
+  { icon: Mic2, title: 'Sing', body: 'Two engines; the better line wins.', art: 'sing' },
+  { icon: AudioWaveform, title: 'Expression', body: 'Soft parts, breaths and words kept.', art: 'expression' },
+  { icon: Layers, title: 'Master & share', body: 'Master, stems, MIDI, and reels.', art: 'master' },
 ];
 
 const FAQ = [
@@ -681,9 +557,9 @@ export default function LandingPage({ onLaunchStudio }) {
             <SectionHead eyebrow="Vocal Take mode" icon={Mic2} title="For people who love singing more than they're good at it." />
             <div className="mt-10 space-y-6">
               {[
-                ['01', 'Sing your take', 'Record in the studio or upload a vocal. Lyra auto-tunes it as soon as it lands.'],
-                ['02', 'Compare before you commit', 'Flip between Fixed Notes and Raw in the preview player — pick what sounds like you.'],
-                ['03', 'Choose who sings', 'Keep my voice — fixed and in tune — or hand the performance to a singer model.'],
+                ['01', 'Sing your take', 'Record or upload. Tuned the moment it lands.'],
+                ['02', 'Compare', 'Fixed or raw: keep what sounds like you.'],
+                ['03', 'Choose who sings', 'Your voice, in tune, or a singer.'],
               ].map(([n, t, b], i) => (
                 <Reveal key={n} delay={i * 120}>
                   <div className="flex gap-5 group">
@@ -718,7 +594,7 @@ export default function LandingPage({ onLaunchStudio }) {
       {/* ============================================================ PIPELINE */}
       <section id="features" className="relative py-24 sm:py-32 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
-          <SectionHead eyebrow="Under the hood" icon={Layers} color={TEAL} title="Six stages. One render. Every feeling kept." />
+          <SectionHead eyebrow="Under the hood" icon={Layers} color={TEAL} title="Six steps inside every render." />
 
           <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {PIPELINE.map((s, i) => (
@@ -801,12 +677,12 @@ export default function LandingPage({ onLaunchStudio }) {
           </Reveal>
           <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
-              [Download, 'Isolated stems', 'Sample-aligned converted lead vocals and clean instrumental backing track.'],
-              [Music4, 'Sur Lock pitch tuning', 'Visual melody tracking and automatic musical scale correction.'],
-              [Gauge, 'Key & BPM', 'Detected from the backing track and used to tune notes in key.'],
-              [Wand2, 'Harmony in key', 'A diatonic third or fifth sung by the same voice, mixed beside the lead.'],
-              [SlidersHorizontal, 'Real-time stem mixer', 'Balance lead vocals and backing track directly in the player.'],
-              [Sparkles, 'Reel Studio', 'Put the finished song on a video: trim, frame, add text and export a reel.'],
+              [Download, 'Stems', 'Lead vocal and music, ready for your DAW.'],
+              [Music4, 'Pitch tuning', 'Locked to the key, vibrato kept.'],
+              [Gauge, 'Key & BPM', 'Detected for you.'],
+              [Wand2, 'Harmony', 'A third or fifth, in the same voice.'],
+              [SlidersHorizontal, 'Mixer', 'Balance voice and music in the player.'],
+              [Sparkles, 'Reel Studio', 'Put the song on a video.'],
             ].map(([Icon, t, b], i) => (
               <Reveal key={t} delay={i * 80}>
                 <div className="h-full rounded-2xl border border-white/10 bg-black/40 backdrop-blur p-6 hover:border-[#00a99a]/40 hover:bg-black/60 transition group">
