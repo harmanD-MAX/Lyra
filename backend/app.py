@@ -825,7 +825,8 @@ async def seedvc_voice_train(model_id: str, request: Request):
     try:
         return seedvc_voice.start(_seedvc_voice_or_404(model_id), url,
                                   limit=max(5, min(60, int(body.get("songs") or seedvc_voice.DEFAULT_SONGS))),
-                                  preset=str(body.get("preset") or "best"), restart=bool(body.get("restart")))
+                                  preset=str(body.get("preset") or "best"), restart=bool(body.get("restart")),
+                                  both_gpus=bool(body.get("both_gpus", True)))
     except RuntimeError as e:
         raise HTTPException(status_code=409, detail=str(e))
 

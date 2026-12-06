@@ -178,6 +178,7 @@ def status(model_id: str) -> dict:
         "clips": len(clips),
         "clip_minutes": minutes,
         "saved_step": _saved_step(model_id),
+        "gpu_count": _gpu_count(),
         "log_tail": _log_tail(model_id),
     }
 
@@ -365,13 +366,40 @@ def _prepare(model_id: str):
 # training
 # ---------------------------------------------------------------------------
 
-def _gpu_for_training() -> int:
-    """The second GPU when there are two (Kaggle T4 x2), so songs can still be converted on the first."""
+def _gpu_count() -> int:
     try:
         import torch
-        return 1 if torch.cuda.device_count() > 1 else 0
+        return torch.cuda.device_count() if torch.cuda.is_available() else 0
     except Exception:
         return 0
+
+
+def _gpu_for_training() -> int:
+    """The second GPU when there are two (Kaggle T4 x2), so songs can still be converted on the first."""
+    return 1 if _gpu_count() > 1 else 0
+
+
+MULTI_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "seedvc_train_multi.py")
+
+
+def _plan(model_id: str, preset_steps: int, done: int, world: int) -> dict:
+    """
+    How many optimizer steps this run needs. On N GPUs each step learns from N times the clips,
+    so the remaining work takes 1/N of the steps. Runs that switch between one and two GPUs keep
+    an "equivalent one-GPU steps" count, so the preset always means the same amount of training.
+    """
+    old = read_status(model_id).get("plan") or {}
+    if old and done >= old.get("step_base", 0):
+        equiv = old.get("equiv_base", 0) + (done - old.get("step_base", 0)) * old.get("world", 1)
+    else:
+        equiv = done
+    if old.get("world") == world and old.get("preset_steps") == preset_steps and done >= old.get("step_base", 0):
+        return old
+    left = max(0, preset_steps - equiv)
+    plan = {"world": world, "preset_steps": preset_steps, "step_base": done, "equiv_base": equiv,
+            "max_steps": done + -(-left // world)}
+    _set(model_id, plan=plan)
+    return plan
 
 
 def _backup_latest(model_id: str):
@@ -401,20 +429,33 @@ def _restore_backup(model_id: str):
             shutil.copy2(b, dest)
 
 
-def _train(model_id: str, steps: int):
+def _train(model_id: str, steps: int, both_gpus: bool = True):
     info = _info(model_id)
     clips = _clips(model_id)
     if len(clips) < 20:
         raise RuntimeError(f"Only {len(clips)} clean clips were found; add more songs (at least 5).")
     _restore_backup(model_id)
     done = _saved_step(model_id)
-    gpu = _gpu_for_training()
-    cmd = [engines._python(), "train.py", "--config", engines.SEEDVC_SINGING_CONFIG,
-           "--dataset-dir", os.path.join(voice_dir(model_id), "clips"), "--run-name", _run_name(model_id),
-           "--batch-size", "2", "--max-steps", str(int(steps)), "--max-epochs", "1000",
-           "--save-every", str(SAVE_EVERY), "--num-workers", "0", "--gpu", str(gpu)]
-    _set(model_id, state="training", step=done, total_steps=int(steps), progress=int(100 * done / steps),
-         message=(f"Resuming training from step {done}..." if done else "Starting training (downloads the base model once)..."))
+    world = _gpu_count() if both_gpus and _gpu_count() > 1 else 1
+    plan = _plan(model_id, int(steps), done, world)
+    max_steps = plan["max_steps"]
+    args = ["--config", engines.SEEDVC_SINGING_CONFIG,
+            "--dataset-dir", os.path.join(voice_dir(model_id), "clips"), "--run-name", _run_name(model_id),
+            "--batch-size", "2", "--max-steps", str(int(max_steps)), "--max-epochs", "1000",
+            "--save-every", str(SAVE_EVERY), "--num-workers", "0"]
+    if world > 1:
+        cmd = [engines._python(), "-m", "torch.distributed.run", "--nproc_per_node", str(world),
+               "--master_port", "29531", MULTI_SCRIPT] + args
+    else:
+        cmd = [engines._python(), "train.py"] + args + ["--gpu", str(_gpu_for_training())]
+
+    def equiv(step: int) -> int:
+        return plan["equiv_base"] + (step - plan["step_base"]) * plan["world"]
+
+    _set(model_id, state="training", step=done, total_steps=int(max_steps), gpus=world,
+         progress=int(100 * min(1.0, equiv(done) / steps)),
+         message=(f"Resuming training from step {done} on {world} GPU{'s' if world > 1 else ''}..." if done
+                  else f"Starting training on {world} GPU{'s' if world > 1 else ''} (downloads the base model once)..."))
     _log(model_id, f"$ {' '.join(cmd)}")
     env = dict(os.environ, PYTHONUNBUFFERED="1", MPLBACKEND="Agg")
     proc = subprocess.Popen(cmd, cwd=engines.SEEDVC_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -431,10 +472,11 @@ def _train(model_id: str, steps: int):
             if m:
                 step = int(m.group(2))
                 rate = (step - step0) / max(1e-6, time.time() - t0)
-                left = (steps - step) / rate if rate > 0 and step > step0 else None
-                _set(model_id, step=step, progress=int(100 * step / steps), loss=round(float(m.group(3)), 4),
+                left = (max_steps - step) / rate if rate > 0 and step > step0 else None
+                _set(model_id, step=step, progress=int(100 * min(1.0, equiv(step) / steps)), loss=round(float(m.group(3)), 4),
                      eta_s=int(left) if left else None,
-                     message=f"Training: step {step} of {steps}" + (f" · about {_fmt(left)} left" if left else ""))
+                     message=f"Training: step {step} of {max_steps}" + (f" on {world} GPUs" if world > 1 else "")
+                     + (f" · about {_fmt(left)} left" if left else ""))
                 if step % 100 == 0:
                     _log(model_id, line)
                 continue
@@ -493,7 +535,7 @@ def _fmt(seconds: float) -> str:
 # ---------------------------------------------------------------------------
 
 def start(model_id: str, playlist_url: Optional[str] = None, limit: int = DEFAULT_SONGS,
-          preset: str = "best", restart: bool = False) -> dict:
+          preset: str = "best", restart: bool = False, both_gpus: bool = True) -> dict:
     """Download (optional), prepare and train in one go, in the background."""
     if not engines.seedvc_available():
         raise RuntimeError("Seed-VC is not installed yet. Start Lyra with Seed-VC switched on and wait until it is ready.")
@@ -505,13 +547,15 @@ def start(model_id: str, playlist_url: Optional[str] = None, limit: int = DEFAUL
     if restart:
         shutil.rmtree(_run_dir(model_id), ignore_errors=True)
         shutil.rmtree(_backup_dir(model_id), ignore_errors=True)
+        _set(model_id, plan=None)
     _set(model_id, state="downloading" if playlist_url else "preparing", progress=0, preset=preset, total_steps=steps,
          message="Reading the playlist..." if playlist_url else "Starting...", started_at=time.time(), error=None)
-    threading.Thread(target=_work, args=(model_id, playlist_url, int(limit), steps), daemon=True).start()
+    _set(model_id, both_gpus=bool(both_gpus))
+    threading.Thread(target=_work, args=(model_id, playlist_url, int(limit), steps, bool(both_gpus)), daemon=True).start()
     return status(model_id)
 
 
-def _work(model_id: str, url: Optional[str], limit: int, steps: int):
+def _work(model_id: str, url: Optional[str], limit: int, steps: int, both_gpus: bool = True):
     try:
         if url:
             _download(model_id, url, limit)
@@ -519,7 +563,7 @@ def _work(model_id: str, url: Optional[str], limit: int, steps: int):
             raise RuntimeError(f"Only {len(songs(model_id))} songs are available; at least 5 are needed.")
         minutes = _prepare(model_id)
         _log(model_id, f"{minutes} minutes of clean singing in {len(_clips(model_id))} clips")
-        _train(model_id, steps)
+        _train(model_id, steps, both_gpus)
         _set(model_id, state="ready", progress=100, eta_s=None,
              message=f"Done. Seed-VC now sings as {_info(model_id)['name']} (trained on {minutes} min of singing).")
     except InterruptedError:

@@ -36,6 +36,7 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
   const [preset, setPreset] = useState('best');
   const [error, setError] = useState('');
   const [showLog, setShowLog] = useState(false);
+  const [bothGpus, setBothGpus] = useState(true);
   useEffect(() => { if (open) setError(''); }, [open]);
   if (!open) return null;
 
@@ -58,11 +59,12 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
     }
     load();
   };
-  const startFromPlaylist = () => call('train', { playlist_url: playlist.trim(), songs: count, preset });
-  const cont = () => call('train', { preset: st.preset || preset });
+  const multi = (st.gpu_count || 0) > 1;
+  const startFromPlaylist = () => call('train', { playlist_url: playlist.trim(), songs: count, preset, both_gpus: multi && bothGpus });
+  const cont = () => call('train', { preset: st.preset || preset, both_gpus: multi && bothGpus });
   const restart = () => {
     if (window.confirm('Train again from the beginning? The songs and clean clips are kept; only the training restarts.')) {
-      call('train', { preset, restart: true });
+      call('train', { preset, restart: true, both_gpus: multi && bothGpus });
     }
   };
   const stop = () => call('stop');
@@ -107,7 +109,12 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
               {st.state === 'preparing' && <>Step 2 of 3 · cleaning vocals and cutting clips ({st.clips || 0} clips so far)</>}
               {st.state === 'training' && <>Step 3 of 3 · training on {st.clip_minutes || '…'} min of singing{st.loss ? ` · loss ${st.loss}` : ''}</>}
             </div>
-            <p className="text-[11px] text-white/40">You can close this window and keep using Lyra (training uses the second GPU). Keep the Kaggle cell running; progress is saved every 500 steps.</p>
+            <p className="text-[11px] text-white/40">
+              {st.gpus > 1
+                ? 'Training on both GPUs: please don\'t convert songs until it finishes. '
+                : 'You can close this window and keep converting songs (training uses the second GPU). '}
+              Keep the Kaggle cell running; progress is saved every 500 steps.
+            </p>
             <div className="flex items-center gap-3">
               <button type="button" className="btn btn-secondary btn-sm" onClick={stop}><Square /> Stop</button>
               <button type="button" className="text-[11px] text-white/45 hover:text-white underline" onClick={() => setShowLog((v) => !v)}>{showLog ? 'Hide details' : 'Show details'}</button>
@@ -128,6 +135,16 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName }) {
         )}
         {showLog && st.log_tail?.length > 0 && (
           <pre className="max-h-48 overflow-auto rounded-xl bg-[#0a2540] text-[#e3e8ee] p-3 text-[10px] leading-snug whitespace-pre-wrap select-text">{st.log_tail.join('\n')}</pre>
+        )}
+
+        {!running && multi && (
+          <button type="button" onClick={() => setBothGpus(!bothGpus)} className="w-full option-card !py-2.5" aria-pressed={bothGpus}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-white">Use both GPUs</span>
+              <span className="block text-[11px] text-white/45">{bothGpus ? 'About 1.7× faster; songs can\'t be converted while it trains' : 'Slower; trains on the second GPU so you can keep converting songs'}</span>
+            </span>
+            <span className="switch" data-on={bothGpus} />
+          </button>
         )}
 
         {!running && (
