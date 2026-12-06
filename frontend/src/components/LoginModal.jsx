@@ -52,7 +52,7 @@ export default function LoginModal({ auth, open, onClose }) {
         </button>
 
         {/* 3D voice orb */}
-        <div className="relative h-56 md:h-auto md:min-h-[440px] bg-gradient-to-br from-[#e5a958]/10 via-transparent to-[#3fe0c5]/10 border-b md:border-b-0 md:border-r border-white/[0.06]">
+        <div className="relative h-56 md:h-auto md:min-h-[440px] bg-gradient-to-br from-[#635bff]/10 via-transparent to-[#00a99a]/10 border-b md:border-b-0 md:border-r border-white/[0.06]">
           <div className="hero-grid absolute inset-0 pointer-events-none opacity-60" />
           <Suspense fallback={null}>
             <VoiceOrb className="absolute inset-0" scale={0.85} active />
@@ -79,8 +79,8 @@ export default function LoginModal({ auth, open, onClose }) {
           </div>
 
           <ul className="space-y-2.5 text-sm text-white/70">
-            <li className="flex items-center gap-2.5"><Music2 className="w-4 h-4 text-[#e5a958]" /> All your songs in My Songs</li>
-            <li className="flex items-center gap-2.5"><Cloud className="w-4 h-4 text-[#3fe0c5]" /> Stored in Cloudflare, on any device</li>
+            <li className="flex items-center gap-2.5"><Music2 className="w-4 h-4 text-[#635bff]" /> All your songs in My Songs</li>
+            <li className="flex items-center gap-2.5"><Cloud className="w-4 h-4 text-[#00a99a]" /> Stored in Cloudflare, on any device</li>
             <li className="flex items-center gap-2.5"><ShieldCheck className="w-4 h-4 text-white/60" /> We only see your name, email and photo</li>
           </ul>
 
@@ -90,7 +90,7 @@ export default function LoginModal({ auth, open, onClose }) {
                 type="button"
                 onClick={auth.signIn}
                 disabled={auth.signingIn}
-                className="w-full h-12 rounded-full bg-white text-[#1f1f1f] font-medium text-sm flex items-center justify-center gap-3 hover:bg-white/90 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className="w-full h-12 rounded-full bg-white text-[#f1f4f9] font-medium text-sm flex items-center justify-center gap-3 hover:bg-white/90 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
                 <GoogleLogo />
                 {auth.signingIn ? 'Signing in…' : 'Continue with Google'}

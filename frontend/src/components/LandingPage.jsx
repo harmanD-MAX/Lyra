@@ -7,10 +7,19 @@ import {
 import LyraLogo from './LyraLogo';
 import Glyph3D from './three/Glyph3D';
 import HeroVoiceRing from './landing/HeroVoiceRing';
+import GradientMesh from './landing/GradientMesh';
 import { StepArt, TuneIllustration, BenchmarkChart, EngineScoreBar } from './landing/Illustrations';
 
-const GOLD = '#e5a958';
-const TEAL = '#3fe0c5';
+const GOLD = '#635bff';
+
+/** Stripe-style arrow: the stem slides in and the head moves right on hover. */
+const ArrowGlyph = () => (
+  <svg className="arrow-glyph" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+    <path className="arrow-stem" d="M0 5h7" />
+    <path className="arrow-head" d="M1 1l4 4-4 4" />
+  </svg>
+);
+const TEAL = '#00a99a';
 
 /* ---------------------------------------------------------------------------
  * Motion helpers
@@ -41,6 +50,42 @@ function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }) {
       {children}
     </Tag>
   );
+}
+
+/** Headline whose words rise into place one after another (Stripe-style). */
+function RiseWords({ text, delay = 0, step = 70, className = '' }) {
+  return text.split(' ').map((w, i) => (
+    <React.Fragment key={i}>
+      <span className="rise-word-wrap">
+        <span className={`rise-word ${className}`} style={{ animationDelay: `${delay + i * step}ms` }}>{w}</span>
+      </span>{' '}
+    </React.Fragment>
+  ));
+}
+
+/** Number that counts up when it scrolls into view. */
+function CountUp({ to, decimals = 0, duration = 1400, suffix = '' }) {
+  const ref = useRef(null);
+  const [val, setVal] = useState(prefersReducedMotion() ? to : 0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return undefined;
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const tick = (now) => {
+        const k = Math.min(1, (now - t0) / duration);
+        setVal(to * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [to, duration]);
+  return <span ref={ref}>{val.toFixed(decimals)}{suffix}</span>;
 }
 
 /** Card that tilts toward the cursor with a moving glare. */
@@ -149,9 +194,9 @@ function PitchDemo() {
             const inScale = [0, 2, 4, 5, 7, 9, 11].includes(m % 12);
             return (
               <g key={m}>
-                <rect x="0" y={y(m + 0.5)} width={W} height={H / (hi - lo)} fill={inScale ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.25)'} />
-                <line x1="0" x2={W} y1={y(m)} y2={y(m)} stroke="rgba(255,255,255,0.06)" strokeDasharray={inScale ? '' : '3 5'} />
-                <text x="6" y={y(m) - 3} fill="rgba(255,255,255,0.3)" fontSize="10" fontFamily="JetBrains Mono, monospace">{names[m % 12]}{Math.floor(m / 12) - 1}</text>
+                <rect x="0" y={y(m + 0.5)} width={W} height={H / (hi - lo)} fill={inScale ? 'rgba(10,37,64,0.025)' : 'rgba(0,0,0,0.25)'} />
+                <line x1="0" x2={W} y1={y(m)} y2={y(m)} stroke="rgba(10,37,64,0.06)" strokeDasharray={inScale ? '' : '3 5'} />
+                <text x="6" y={y(m) - 3} fill="rgba(10,37,64,0.3)" fontSize="10" fontFamily="JetBrains Mono, monospace">{names[m % 12]}{Math.floor(m / 12) - 1}</text>
               </g>
             );
           })}
@@ -273,7 +318,7 @@ function BenchmarkSection() {
   return (
     <section id="benchmarks" className="relative py-24 sm:py-32 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto">
-        <SectionHead eyebrow="Benchmarks" icon={BarChart3} color={TEAL} title={<>Measured, <span className="font-accent text-[#3fe0c5]">not guessed.</span></>}>
+        <SectionHead eyebrow="Benchmarks" icon={BarChart3} color={TEAL} title={<>Measured, <span className="font-accent text-[#00a99a]">not guessed.</span></>}>
           Lyra's pipeline against a typical PyTorch RVC WebUI setup, on the same Apple Silicon machine.
         </SectionHead>
 
@@ -293,8 +338,8 @@ function BenchmarkSection() {
                     data-active={on}
                     style={{ '--accent': TEAL }}
                   >
-                    <span className={`w-9 h-9 rounded-xl grid place-items-center border ${on ? 'border-[#3fe0c5]/50 bg-[#3fe0c5]/10' : 'border-white/10 bg-white/[0.03]'}`}>
-                      <Icon className={`w-4 h-4 ${on ? 'text-[#3fe0c5]' : 'text-white/50'}`} />
+                    <span className={`w-9 h-9 rounded-xl grid place-items-center border ${on ? 'border-[#00a99a]/50 bg-[#00a99a]/10' : 'border-white/10 bg-white/[0.03]'}`}>
+                      <Icon className={`w-4 h-4 ${on ? 'text-[#00a99a]' : 'text-white/50'}`} />
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold">{b.label}</span>
@@ -401,9 +446,9 @@ const GUIDE = [
 function GuideSection() {
   return (
     <section id="guide" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(229,169,88,0.07),transparent_60%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(99,91,255,0.07),transparent_60%)] pointer-events-none" />
       <div className="relative max-w-6xl mx-auto">
-        <SectionHead eyebrow="How to use Lyra" icon={Compass} title={<>From first take to <span className="font-accent text-[#e5a958]">finished master.</span></>}>
+        <SectionHead eyebrow="How to use Lyra" icon={Compass} title={<>From first take to <span className="font-accent text-[#635bff]">finished master.</span></>}>
           Six steps, all on one screen in the studio.
         </SectionHead>
 
@@ -414,7 +459,7 @@ function GuideSection() {
                 <div className="group panel !rounded-3xl p-5 h-full flex flex-col hover:border-white/20 transition-colors">
                   <div className="transition-transform duration-500 group-hover:-translate-y-1"><StepArt kind={g.art} /></div>
                   <div className="mt-5 flex items-center gap-3">
-                    <span className="font-mono text-xs text-[#e5a958]">0{i + 1}</span>
+                    <span className="font-mono text-xs text-[#635bff]">0{i + 1}</span>
                     <h3 className="text-lg font-semibold text-white">{g.title}</h3>
                   </div>
                   <p className="mt-2 text-sm text-white/60 leading-relaxed flex-1">{g.body}</p>
@@ -488,7 +533,7 @@ function EnginesSection() {
 const VOICES = [
   { key: 'arijit_singh', name: 'Arijit Singh', tag: 'Soulful • warm chest voice', style: 'Meend glides, delayed vibrato bloom', color: GOLD, colorB: '#ff8a5c', rate: 5.15 },
   { key: 'sonu_nigam', name: 'Sonu Nigam', tag: 'Classical • crystal high register', style: 'Harkat & murki on note changes', color: TEAL, colorB: '#7aa2ff', rate: 5.95 },
-  { key: 'kk', name: 'KK', tag: 'Rock & soul • belting power', style: 'Straight-tone push, late vibrato', color: '#f472b6', colorB: '#a78bfa', rate: 5.75 },
+  { key: 'kk', name: 'KK', tag: 'Rock & soul • belting power', style: 'Straight-tone push, late vibrato', color: '#e5468f', colorB: '#a78bfa', rate: 5.75 },
 ];
 
 const PIPELINE = [
@@ -518,58 +563,62 @@ export default function LandingPage({ onLaunchStudio }) {
   const launch = (model, opts) => onLaunchStudio && onLaunchStudio(model, opts);
 
   return (
-    <main className="relative bg-[#07080a] text-white overflow-x-hidden">
+    <main className="relative bg-[#f6f9fc] text-white overflow-x-hidden">
       {/* ================================================================ HERO */}
-      <section id="hero" className="relative min-h-[100svh] flex items-center overflow-hidden pt-28 pb-16 px-4 sm:px-6">
-        <div className="hero-grid absolute inset-0" />
-        <div className="aurora pointer-events-none absolute -top-40 right-[-10%] w-[800px] h-[550px]" />
+      <section id="hero" className="relative min-h-[100svh] flex items-center overflow-hidden pt-28 pb-20 px-4 sm:px-6">
+        {/* flowing gradient band with a slanted lower edge */}
+        <div className="hero-band absolute inset-x-0 -top-[10%] h-[78%] pointer-events-none" aria-hidden="true">
+          <GradientMesh className="hero-band-canvas" />
+        </div>
+        <div className="hero-grid absolute inset-0 opacity-50" />
 
         <div className="relative z-10 max-w-7xl mx-auto w-full grid lg:grid-cols-[1fr_1.05fr] gap-12 lg:gap-6 items-center">
           <div className="text-center lg:text-left">
             <Reveal>
-              <span className="chip !h-7 !px-3 !text-[11px] !tracking-[0.18em] uppercase">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#3fe0c5] shadow-[0_0_8px_#3fe0c5]" /> Neural vocal studio
+              <span className="chip !h-7 !px-3 !text-[11px] !tracking-[0.18em] uppercase !bg-[#ffffff]/70 !text-[#0a2540] !border-[#ffffff]/60 backdrop-blur">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00a99a] shadow-[0_0_8px_#00a99a]" /> Neural vocal studio
               </span>
             </Reveal>
 
-            <Reveal delay={100}>
-              <h1 className="mt-6 text-[2.6rem] sm:text-6xl lg:text-7xl font-bold tracking-[-0.035em] leading-[1.02]" style={{ fontFamily: 'var(--font-display)' }}>
-                Sing it your way.<br />
-                <span className="text-white/90">Hear it </span>
-                <span className="font-accent bg-clip-text text-transparent pr-2" style={{ backgroundImage: `linear-gradient(100deg, ${GOLD}, #ffe2b0 45%, ${TEAL})` }}>
-                  perfected.
-                </span>
-              </h1>
-            </Reveal>
+            <h1 className="mt-6 text-[2.6rem] sm:text-6xl lg:text-7xl font-bold tracking-[-0.035em] leading-[1.04] text-[#0a2540] hero-burn" style={{ fontFamily: 'var(--font-display)' }}>
+              <RiseWords text="Sing it your way." delay={150} /><br />
+              <RiseWords text="Hear it" delay={450} />
+              <span className="rise-word-wrap"><span className="rise-word" style={{ animationDelay: '600ms' }}>perfected.</span></span>
+            </h1>
 
-            <Reveal delay={200}>
-              <p className="mx-auto lg:mx-0 mt-6 max-w-xl text-base sm:text-lg text-white/60 leading-relaxed">
+            <Reveal delay={700}>
+              <p className="mx-auto lg:mx-0 mt-6 max-w-xl text-base sm:text-lg text-[#0a2540]/80 leading-relaxed font-medium">
                 Lyra tunes your take, then sings it back in your own voice — or as Arijit Singh, Sonu Nigam or KK in studio-mastered audio.
               </p>
             </Reveal>
 
-            <Reveal delay={300}>
+            <Reveal delay={850}>
               <div className="mt-9 flex flex-wrap justify-center lg:justify-start gap-3">
-                <button type="button" onClick={() => document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })} className="btn btn-primary btn-lg group">
-                  See how it works <ChevronDown className="transition-transform group-hover:translate-y-0.5" />
+                <button type="button" onClick={() => launch(undefined, { mode: 'convert' })} className="btn btn-lg btn-ink hover-arrow">
+                  Start now <ArrowGlyph />
+                </button>
+                <button type="button" onClick={() => document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })} className="btn btn-lg btn-glass hover-arrow">
+                  See how it works <ArrowGlyph />
                 </button>
               </div>
             </Reveal>
 
-            <Reveal delay={400}>
+            <Reveal delay={1000}>
               <div className="mt-10 grid grid-cols-3 gap-4 max-w-md mx-auto lg:mx-0">
-                {[['2', 'singing engines'], ['3', 'legend voices + yours'], ['4', 'stems per render']].map(([n, l]) => (
+                {[[2, 'singing engines'], [3, 'legend voices + yours'], [4, 'stems per render']].map(([n, l]) => (
                   <div key={l} className="text-left">
-                    <div className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>{n}</div>
-                    <div className="text-xs text-white/45">{l}</div>
+                    <div className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}><CountUp to={n} duration={1100} /></div>
+                    <div className="text-xs text-white/55">{l}</div>
                   </div>
                 ))}
               </div>
             </Reveal>
           </div>
 
-          <Reveal delay={200}>
-            <HeroVoiceRing />
+          <Reveal delay={300}>
+            <div className="hero-float">
+              <HeroVoiceRing />
+            </div>
           </Reveal>
         </div>
 
@@ -601,7 +650,7 @@ export default function LandingPage({ onLaunchStudio }) {
 
       {/* ============================================================ MY VOICE */}
       <section id="myvoice" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_50%,rgba(229,169,88,0.08),transparent_60%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_50%,rgba(99,91,255,0.08),transparent_60%)]" />
         <div className="relative max-w-6xl mx-auto grid lg:grid-cols-2 gap-14 items-center">
           <div>
             <SectionHead eyebrow="Vocal Take mode" icon={Mic2} title="For people who love singing more than they're good at it." />
@@ -614,7 +663,7 @@ export default function LandingPage({ onLaunchStudio }) {
                 <Reveal key={n} delay={i * 120}>
                   <div className="flex gap-5 group">
                     <span className="font-mono text-sm pt-1" style={{ color: GOLD }}>{n}</span>
-                    <div className="border-l border-white/10 pl-5 group-hover:border-[#e5a958]/60 transition-colors">
+                    <div className="border-l border-white/10 pl-5 group-hover:border-[#635bff]/60 transition-colors">
                       <h3 className="text-lg font-semibold">{t}</h3>
                       <p className="text-white/60 mt-1 leading-relaxed">{b}</p>
                     </div>
@@ -672,7 +721,7 @@ export default function LandingPage({ onLaunchStudio }) {
       {/* ============================================================== VOICES */}
       <section id="models" className="relative py-24 sm:py-32 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
-          <SectionHead eyebrow="Voices" icon={Mic2} title={<>Three legends. <span className="font-accent text-[#e5a958]">And you.</span></>} />
+          <SectionHead eyebrow="Voices" icon={Mic2} title={<>Three legends. <span className="font-accent text-[#635bff]">And you.</span></>} />
           <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-4 gap-5">
             {VOICES.map((v, i) => (
               <Reveal key={v.key} delay={i * 100}>
@@ -692,7 +741,7 @@ export default function LandingPage({ onLaunchStudio }) {
             ))}
             <Reveal delay={300}>
               <TiltCard className="h-[420px] border border-cyan-500/30" glow={TEAL} onClick={() => launch(undefined, { mode: 'convert' })}>
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_25%,rgba(63,224,197,0.12),transparent_60%)]" />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_25%,rgba(0,169,154,0.12),transparent_60%)]" />
                 <div className="relative h-full p-6 flex flex-col">
                   {/* graphic gets its own space above the text */}
                   <div className="relative h-48 shrink-0 -mx-6">
@@ -719,7 +768,7 @@ export default function LandingPage({ onLaunchStudio }) {
       {/* =========================================================== COMPOSERS */}
       <section id="composers" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
         <div className="hero-grid absolute inset-0 opacity-60" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_30%,rgba(63,224,197,0.08),transparent_55%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_30%,rgba(0,169,154,0.08),transparent_55%)]" />
         <div className="relative max-w-6xl mx-auto">
           <Reveal>
             <p className="text-xs tracking-[0.3em] uppercase" style={{ color: TEAL }}>For composers & musicians</p>
@@ -737,7 +786,7 @@ export default function LandingPage({ onLaunchStudio }) {
               [Sparkles, 'Measured, not guessed', 'A benchmark scores both engines on likeness, pitch and lyric clarity, and picks the winner per voice.'],
             ].map(([Icon, t, b], i) => (
               <Reveal key={t} delay={i * 80}>
-                <div className="h-full rounded-2xl border border-white/10 bg-black/40 backdrop-blur p-6 hover:border-[#3fe0c5]/40 hover:bg-black/60 transition group">
+                <div className="h-full rounded-2xl border border-white/10 bg-black/40 backdrop-blur p-6 hover:border-[#00a99a]/40 hover:bg-black/60 transition group">
                   <Icon className="w-6 h-6 transition-transform group-hover:scale-110 group-hover:-rotate-6" style={{ color: TEAL }} />
                   <h3 className="mt-4 text-lg font-semibold">{t}</h3>
                   <p className="mt-2 text-sm text-white/60 leading-relaxed">{b}</p>
@@ -756,7 +805,7 @@ export default function LandingPage({ onLaunchStudio }) {
             {FAQ.map(([q, a], i) => (
               <Reveal key={q} delay={i * 60}>
                 <button type="button" onClick={() => setOpenFaq(openFaq === i ? null : i)} className="w-full text-left py-5 flex items-center justify-between gap-6 cursor-pointer group">
-                  <span className="text-base sm:text-lg font-medium group-hover:text-[#e5a958] transition-colors">{q}</span>
+                  <span className="text-base sm:text-lg font-medium group-hover:text-[#635bff] transition-colors">{q}</span>
                   <span className={`w-8 h-8 shrink-0 rounded-full grid place-items-center border border-white/10 transition-all duration-300 ${openFaq === i ? 'rotate-180 bg-white/10' : ''}`}>
                     <ChevronDown className="w-4 h-4 text-white/60" />
                   </span>
@@ -771,14 +820,19 @@ export default function LandingPage({ onLaunchStudio }) {
       </section>
 
       {/* ================================================================= CTA */}
-      <section className="relative py-28 px-4 sm:px-6 overflow-hidden border-t border-white/5">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(229,169,88,0.1),#07080a_70%)]" />
-        <Reveal className="relative max-w-3xl mx-auto text-center">
+      <section className="relative py-32 px-4 sm:px-6 overflow-hidden">
+        <div className="cta-band absolute inset-x-0 top-1/2 h-[70%] -translate-y-1/2 pointer-events-none" aria-hidden="true">
+          <GradientMesh />
+        </div>
+        <Reveal className="relative max-w-3xl mx-auto text-center panel !rounded-[2rem] px-6 py-14 sm:px-12">
           <div className="flex justify-center"><LyraLogo /></div>
           <h2 className="mt-6 text-3xl sm:text-5xl font-bold tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
-            Your song is <span className="font-accent text-[#e5a958]">waiting.</span>
+            Your song is <span className="font-accent text-[#635bff]">waiting.</span>
           </h2>
           <p className="mt-4 text-white/60 text-base sm:text-lg">Upload a take, paste a link, or record your voice.</p>
+          <button type="button" onClick={() => launch(undefined, { mode: 'convert' })} className="mt-8 btn btn-lg btn-ink hover-arrow">
+            Open the studio <ArrowGlyph />
+          </button>
         </Reveal>
       </section>
 

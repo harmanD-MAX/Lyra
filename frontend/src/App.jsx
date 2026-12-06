@@ -319,7 +319,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0c0e] text-[#ececec] flex flex-col selection:bg-[#e5a958] selection:text-black">
+    <div className="min-h-screen bg-[#0b0c0e] text-[#0a2540] flex flex-col selection:bg-[#635bff] selection:text-black">
 
       {/* View 1: Landing Page (Matches Screenshot) */}
       {currentView === 'landing' ? (

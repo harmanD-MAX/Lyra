@@ -25,7 +25,7 @@ function Slider({ label, value, onChange, min = 0, max = 1, step = 0.01, format 
 function StepTitle({ n, children }) {
   return (
     <h3 className="flex items-center gap-2.5 text-sm font-semibold text-white/90 mb-3">
-      <span className="w-6 h-6 rounded-full grid place-items-center text-[11px] font-mono bg-[#e5a958]/15 text-[#e5a958] border border-[#e5a958]/30">{n}</span>
+      <span className="w-6 h-6 rounded-full grid place-items-center text-[11px] font-mono bg-[#635bff]/15 text-[#635bff] border border-[#635bff]/30">{n}</span>
       {children}
     </h3>
   );
@@ -66,8 +66,8 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm animate-fadeIn" onClick={onClose}>
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border border-white/10 bg-[#111317] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#111317]/95 backdrop-blur">
+      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border border-white/10 bg-[#ffffff] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#ffffff]/95 backdrop-blur">
           <h2 className="text-lg font-bold" style={{ fontFamily: "var(--font-display)" }}>Set up your song</h2>
           <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-white/10 cursor-pointer" aria-label="Close"><X className="w-5 h-5" /></button>
         </div>
@@ -89,9 +89,9 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                     if (v === 'convert' && selectedModel === 'raw') setSelectedModel('arijit_singh');
                     if (v === 'my_voice' && SINGERS.some((x) => x.id === selectedModel)) setSelectedModel('raw');
                   }}
-                  className={`text-left rounded-2xl border p-4 transition cursor-pointer ${creative.studioMode === v ? 'border-[#e5a958] bg-[#e5a958]/10' : 'border-white/10 hover:border-white/25'}`}
+                  className={`text-left rounded-2xl border p-4 transition cursor-pointer ${creative.studioMode === v ? 'border-[#635bff] bg-[#635bff]/10' : 'border-white/10 hover:border-white/25'}`}
                 >
-                  <Icon className="w-5 h-5 text-[#e5a958]" />
+                  <Icon className="w-5 h-5 text-[#635bff]" />
                   <div className="mt-2 font-semibold">{t}</div>
                   <div className="text-xs text-white/55 mt-1">{b}</div>
                 </button>
@@ -108,9 +108,9 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                   key={t.id}
                   type="button"
                   onClick={() => setSelectedModel(t.id)}
-                  className={`relative text-left rounded-xl border p-3 transition cursor-pointer ${selectedModel === t.id ? 'border-[#e5a958] bg-[#e5a958]/10' : 'border-white/10 hover:border-white/25'}`}
+                  className={`relative text-left rounded-xl border p-3 transition cursor-pointer ${selectedModel === t.id ? 'border-[#635bff] bg-[#635bff]/10' : 'border-white/10 hover:border-white/25'}`}
                 >
-                  {selectedModel === t.id && <Check className="absolute top-2.5 right-2.5 w-3.5 h-3.5 text-[#e5a958]" />}
+                  {selectedModel === t.id && <Check className="absolute top-2.5 right-2.5 w-3.5 h-3.5 text-[#635bff]" />}
                   <div className="flex items-center gap-2 font-medium text-sm"><t.icon className="w-4 h-4 text-white/60" />{t.name}</div>
                   <div className="text-[11px] text-white/45 mt-0.5">{t.vibe}</div>
                 </button>
@@ -118,7 +118,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
             </div>
             {engineLine && (
               <p className="mt-3 flex items-center gap-1.5 text-[11px] text-white/55">
-                <Cpu className="w-3.5 h-3.5 text-[#3fe0c5]" /> Sings with {engineLine}
+                <Cpu className="w-3.5 h-3.5 text-[#00a99a]" /> Sings with {engineLine}
               </p>
             )}
           </section>
@@ -137,7 +137,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                   <input value={creative.guideUrl} onChange={(e) => set({ guideUrl: e.target.value, guideFile: null })} placeholder="or paste a YouTube / Spotify link" className="flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-white/30" />
                 </div>
               </div>
-              <p className="mt-2 text-[11px] text-white/45 flex items-center gap-1.5"><Music4 className="w-3.5 h-3.5 text-[#3fe0c5]" /> Lyra will follow its melody & timing and use its music.</p>
+              <p className="mt-2 text-[11px] text-white/45 flex items-center gap-1.5"><Music4 className="w-3.5 h-3.5 text-[#00a99a]" /> Lyra will follow its melody & timing and use its music.</p>
             </section>
           )}
 
@@ -152,11 +152,11 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                     key={k}
                     type="button"
                     onClick={() => set({ preset: k, advanced: false })}
-                    className={`relative text-left rounded-xl border p-3.5 transition cursor-pointer ${active ? 'border-[#e5a958] bg-[#e5a958]/10' : 'border-white/10 hover:border-white/25'}`}
+                    className={`relative text-left rounded-xl border p-3.5 transition cursor-pointer ${active ? 'border-[#635bff] bg-[#635bff]/10' : 'border-white/10 hover:border-white/25'}`}
                   >
                     <div className="font-semibold text-sm flex items-center gap-1.5">
                       {p.label}
-                      {k === 'polished' && <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#3fe0c5]/15 text-[#3fe0c5]">Recommended</span>}
+                      {k === 'polished' && <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#00a99a]/15 text-[#00a99a]">Recommended</span>}
                     </div>
                     <div className="text-[11px] text-white/50 mt-1 leading-snug">{p.blurb}</div>
                   </button>
@@ -165,7 +165,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
             </div>
             {selectedModel !== 'raw' && (
               <label className="mt-4 flex items-center gap-2.5 text-sm text-white/80 cursor-pointer w-fit">
-                <input type="checkbox" checked={creative.addHarmony} onChange={(e) => set({ addHarmony: e.target.checked })} className="accent-[#e5a958] w-4 h-4" />
+                <input type="checkbox" checked={creative.addHarmony} onChange={(e) => set({ addHarmony: e.target.checked })} className="accent-[#635bff] w-4 h-4" />
                 Add a harmony voice
               </label>
             )}
@@ -174,7 +174,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
           {/* Advanced (collapsed) */}
           <details className="group rounded-2xl border border-white/10" open={creative.advanced} onToggle={(e) => openAdvanced(e.currentTarget.open)}>
             <summary className="list-none flex items-center justify-between px-4 py-3 cursor-pointer text-sm text-white/60 hover:text-white">
-              <span>Advanced settings {creative.advanced && <span className="text-[#e5a958]">· in use</span>}</span>
+              <span>Advanced settings {creative.advanced && <span className="text-[#635bff]">· in use</span>}</span>
               <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
             </summary>
             <div className="px-4 pb-5 pt-1 space-y-5 border-t border-white/5">
@@ -182,7 +182,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
               <div className="grid sm:grid-cols-2 gap-5">
                 <label className="block text-xs">
                   <span className="text-white/75">Tuning mode</span>
-                  <select value={creative.pitchMode} onChange={(e) => set({ pitchMode: e.target.value })} className="mt-1.5 w-full bg-[#1a1d23] border border-white/10 rounded-lg px-2 py-2 text-sm">
+                  <select value={creative.pitchMode} onChange={(e) => set({ pitchMode: e.target.value })} className="mt-1.5 w-full bg-[#f6f9fc] border border-white/10 rounded-lg px-2 py-2 text-sm">
                     <option value="auto">Auto</option>
                     <option value="scale">Snap to key</option>
                     <option value="guide">Follow guide song</option>
@@ -192,10 +192,10 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                 <div className="text-xs">
                   <span className="text-white/75">Key</span>
                   <div className="mt-1.5 flex gap-2">
-                    <select value={keyRoot} onChange={(e) => set({ key: e.target.value === 'auto' ? 'auto' : `${e.target.value} ${keyMode}` })} className="flex-1 bg-[#1a1d23] border border-white/10 rounded-lg px-2 py-2 text-sm">
+                    <select value={keyRoot} onChange={(e) => set({ key: e.target.value === 'auto' ? 'auto' : `${e.target.value} ${keyMode}` })} className="flex-1 bg-[#f6f9fc] border border-white/10 rounded-lg px-2 py-2 text-sm">
                       {KEYS.map((k) => <option key={k} value={k}>{k === 'auto' ? 'Auto-detect' : k}</option>)}
                     </select>
-                    <select disabled={keyRoot === 'auto'} value={keyMode} onChange={(e) => set({ key: `${keyRoot} ${e.target.value}` })} className="flex-1 bg-[#1a1d23] border border-white/10 rounded-lg px-2 py-2 text-sm disabled:opacity-40">
+                    <select disabled={keyRoot === 'auto'} value={keyMode} onChange={(e) => set({ key: `${keyRoot} ${e.target.value}` })} className="flex-1 bg-[#f6f9fc] border border-white/10 rounded-lg px-2 py-2 text-sm disabled:opacity-40">
                       <option value="major">major</option>
                       <option value="minor">minor</option>
                       <option value="harmonic_minor">harm. minor</option>
@@ -204,7 +204,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                 </div>
  <label className="block text-xs sm:col-span-2">
                   <span className="text-white/75">Voice engine</span>
-                  <select value={creative.engine} onChange={(e) => set({ engine: e.target.value })} className="mt-1.5 w-full bg-[#1a1d23] border border-white/10 rounded-lg px-2 py-2 text-sm">
+                  <select value={creative.engine} onChange={(e) => set({ engine: e.target.value })} className="mt-1.5 w-full bg-[#f6f9fc] border border-white/10 rounded-lg px-2 py-2 text-sm">
                     <option value="auto">Auto — benchmark winner, else Seed-VC when ready, else RVC</option>
                     <option value="seedvc" disabled={voiceEngine && !voiceEngine.available?.seedvc}>Seed-VC singing (44.1 kHz) — clearer lyrics, closer likeness</option>
                     <option value="rvc" disabled={voiceEngine && !voiceEngine.available?.rvc}>RVC v2 (40/48 kHz) — tightest pitch, cleanest audio</option>
@@ -218,7 +218,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
               <div className="grid sm:grid-cols-2 gap-3 text-sm text-white/75">
                 <label className="text-xs">
                   <span className="text-white/75">Harmony interval</span>
-                  <select value={creative.harmony} onChange={(e) => set({ harmony: e.target.value, addHarmony: true })} className="mt-1.5 w-full bg-[#1a1d23] border border-white/10 rounded-lg px-2 py-2 text-sm">
+                  <select value={creative.harmony} onChange={(e) => set({ harmony: e.target.value, addHarmony: true })} className="mt-1.5 w-full bg-[#f6f9fc] border border-white/10 rounded-lg px-2 py-2 text-sm">
                     <option value="third_above">3rd above</option>
                     <option value="third_below">3rd below</option>
                     <option value="fifth_above">5th above</option>
@@ -231,7 +231,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                     ...(myVoice ? [['alignTiming', 'Align my timing to the song']] : []),
                   ].map(([k, label]) => (
                     <label key={k} className="flex items-center gap-2 cursor-pointer text-xs">
-                      <input type="checkbox" checked={creative[k]} onChange={(e) => set({ [k]: e.target.checked })} className="accent-[#e5a958]" />
+                      <input type="checkbox" checked={creative[k]} onChange={(e) => set({ [k]: e.target.checked })} className="accent-[#635bff]" />
                       {label}
                     </label>
                   ))}
@@ -241,8 +241,8 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
           </details>
         </div>
 
-        <div className="sticky bottom-0 px-6 py-4 border-t border-white/10 bg-[#111317]/95 backdrop-blur flex justify-end">
-          <button type="button" onClick={onClose} className="rounded-full bg-[#e5a958] text-black font-semibold px-6 py-2.5 cursor-pointer hover:bg-[#f0bb6e]">Done</button>
+        <div className="sticky bottom-0 px-6 py-4 border-t border-white/10 bg-[#ffffff]/95 backdrop-blur flex justify-end">
+          <button type="button" onClick={onClose} className="rounded-full bg-[#635bff] text-black font-semibold px-6 py-2.5 cursor-pointer hover:bg-[#f0bb6e]">Done</button>
         </div>
       </div>
     </div>

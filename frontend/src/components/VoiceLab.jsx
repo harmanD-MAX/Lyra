@@ -169,7 +169,7 @@ function Recorder({ takes, setTakes }) {
       <div className="rounded-2xl bg-black/50 border border-white/10 p-5 shadow-inner">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
           <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-wider font-mono text-[#3fe0c5]">
+            <span className="text-xs uppercase tracking-wider font-mono text-[#00a99a]">
               Prompt {prompt + 1} of {PROMPTS.length} • {PROMPTS[prompt].title}
             </span>
           </div>
@@ -181,7 +181,7 @@ function Recorder({ takes, setTakes }) {
                 type="button"
                 onClick={() => setAutoScroll(!autoScroll)}
                 className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition ${
-                  autoScroll ? 'bg-[#3fe0c5]/15 border-[#3fe0c5]/40 text-[#3fe0c5]' : 'bg-white/5 border-white/10 text-white/40'
+                  autoScroll ? 'bg-[#00a99a]/15 border-[#00a99a]/40 text-[#00a99a]' : 'bg-white/5 border-white/10 text-white/40'
                 }`}
               >
                 {autoScroll ? '⚡ Auto-Scroll Active' : 'Auto-Scroll Off'}
@@ -195,7 +195,7 @@ function Recorder({ takes, setTakes }) {
                       type="button"
                       onClick={() => setScrollSpeed(s)}
                       className={`px-1.5 py-0.5 rounded cursor-pointer ${
-                        scrollSpeed === s ? 'bg-[#e5a958] text-black font-bold' : 'text-white/40 hover:text-white'
+                        scrollSpeed === s ? 'bg-[#635bff] text-black font-bold' : 'text-white/40 hover:text-white'
                       }`}
                     >
                       {s[0].toUpperCase()}
@@ -213,7 +213,7 @@ function Recorder({ takes, setTakes }) {
                   type="button"
                   onClick={() => !recording && setPrompt(i)}
                   className={`w-2 h-2 rounded-full cursor-pointer transition ${
-                    i === prompt ? 'bg-[#e5a958] scale-125' : 'bg-white/20 hover:bg-white/40'
+                    i === prompt ? 'bg-[#635bff] scale-125' : 'bg-white/20 hover:bg-white/40'
                   }`}
                   aria-label={`Prompt ${i + 1}`}
                 />
@@ -235,7 +235,7 @@ function Recorder({ takes, setTakes }) {
 
         {/* Dynamic Scrolling & Breath Suggestion Banner */}
         <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-white/50">
-          <div className="flex items-center gap-1.5 text-[#e5a958]">
+          <div className="flex items-center gap-1.5 text-[#635bff]">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span><b>Scroll Suggestion:</b> {PROMPTS[prompt].suggestion}</span>
           </div>
@@ -251,7 +251,7 @@ function Recorder({ takes, setTakes }) {
           className={`relative w-16 h-16 rounded-full grid place-items-center cursor-pointer transition-all shadow-xl flex-shrink-0 ${
             recording
               ? 'bg-rose-500 text-white scale-105 shadow-[0_0_25px_rgba(244,63,94,0.5)]'
-              : 'bg-[#e5a958] text-black hover:scale-105 shadow-[0_0_20px_rgba(229,169,88,0.4)]'
+              : 'bg-[#635bff] text-black hover:scale-105 shadow-[0_0_20px_rgba(99,91,255,0.4)]'
           }`}
           aria-label={recording ? 'Stop recording' : 'Start recording'}
         >
@@ -270,7 +270,7 @@ function Recorder({ takes, setTakes }) {
           {/* Progress towards training threshold */}
           <div className="h-2 rounded-full bg-white/10 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#e5a958] to-[#3fe0c5] transition-all duration-300"
+              className="h-full bg-gradient-to-r from-[#635bff] to-[#00a99a] transition-all duration-300"
               style={{ width: `${Math.min(100, (total / target) * 100)}%` }}
             />
           </div>
@@ -278,7 +278,7 @@ function Recorder({ takes, setTakes }) {
           {/* Live Audio Level Meter */}
           <div className="mt-2 h-1.5 rounded-full bg-black/40 overflow-hidden border border-white/5">
             <div
-              className="h-full bg-[#3fe0c5] transition-[width] duration-75 shadow-[0_0_8px_#3fe0c5]"
+              className="h-full bg-[#00a99a] transition-[width] duration-75 shadow-[0_0_8px_#00a99a]"
               style={{ width: `${level * 100}%` }}
             />
           </div>
@@ -297,7 +297,7 @@ function Recorder({ takes, setTakes }) {
         <div className="space-y-2">
           <div className="text-xs font-semibold text-white/70 flex items-center justify-between">
             <span>Recorded Vocal Takes ({takes.length})</span>
-            <span className="font-mono text-[11px] text-[#3fe0c5]">Total: {fmt(total)}</span>
+            <span className="font-mono text-[11px] text-[#00a99a]">Total: {fmt(total)}</span>
           </div>
 
           <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
@@ -440,7 +440,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
             <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
               Your Trained Models ({voices.length})
             </h3>
-            <span className="text-xs text-[#3fe0c5] font-mono">Ready for Studio Inference</span>
+            <span className="text-xs text-[#00a99a] font-mono">Ready for Studio Inference</span>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
@@ -453,7 +453,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
                   ) : v.status === 'error' ? (
                     <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
                   ) : (
-                    <Loader2 className="w-5 h-5 animate-spin text-[#e5a958] shrink-0" />
+                    <Loader2 className="w-5 h-5 animate-spin text-[#635bff] shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-white truncate">{v.name}</div>
@@ -464,7 +464,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
                     </div>
                     {['training', 'queued'].includes(v.status) && (
                       <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div className="h-full bg-[#e5a958] transition-all" style={{ width: `${v.progress || 0}%` }} />
+                        <div className="h-full bg-[#635bff] transition-all" style={{ width: `${v.progress || 0}%` }} />
                       </div>
                     )}
                   </div>
@@ -500,7 +500,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. My Singing Voice, Harman Studio..."
-            className="w-full bg-[#171a20] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#e5a958]"
+            className="w-full bg-[#171a20] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#635bff]"
           />
         </div>
 
@@ -515,7 +515,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
               type="button"
               onClick={() => setSource(v)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-                source === v ? 'bg-[#e5a958] text-black shadow-md' : 'text-white/65 hover:text-white'
+                source === v ? 'bg-[#635bff] text-black shadow-md' : 'text-white/65 hover:text-white'
               }`}
             >
               <Icon className="w-4 h-4" /> {label}
@@ -530,9 +530,9 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
             <button
               type="button"
               onClick={() => recInput.current?.click()}
-              className="w-full flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/20 p-8 text-sm text-white/70 hover:border-[#e5a958]/60 hover:bg-white/[0.02] cursor-pointer transition"
+              className="w-full flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/20 p-8 text-sm text-white/70 hover:border-[#635bff]/60 hover:bg-white/[0.02] cursor-pointer transition"
             >
-              <Upload className="w-8 h-8 text-[#e5a958]" />
+              <Upload className="w-8 h-8 text-[#635bff]" />
               <span className="font-semibold text-white">
                 {files.length ? `${files.length} audio file${files.length > 1 ? 's' : ''} selected (${(files.reduce((a, f) => a + f.size, 0) / 1e6).toFixed(1)} MB)` : 'Drop or Choose Voice Recordings (WAV, MP3, M4A)'}
               </span>
@@ -550,8 +550,8 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
         )}
 
         {/* Smart Auto Adaptive Training Banner */}
-        <div className="rounded-2xl border border-[#3fe0c5]/25 bg-[#3fe0c5]/[0.05] p-4 text-xs text-white/80 leading-relaxed">
-          <div className="flex items-center gap-2 text-[#3fe0c5] font-semibold text-sm mb-1">
+        <div className="rounded-2xl border border-[#00a99a]/25 bg-[#00a99a]/[0.05] p-4 text-xs text-white/80 leading-relaxed">
+          <div className="flex items-center gap-2 text-[#00a99a] font-semibold text-sm mb-1">
             <Sparkles className="w-4 h-4" /> Smart Auto-Tuned Training (Zero Overheating)
           </div>
           <p className="text-white/60">
@@ -560,14 +560,14 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
           {minutes !== null && minutes > 0 ? (
             <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/10 text-white/90 text-xs flex items-center justify-between">
               <span>Total Recorded Audio: <b>{minutes.toFixed(1)} mins</b></span>
-              <span className="text-[#3fe0c5] font-bold">
+              <span className="text-[#00a99a] font-bold">
                 {minutes <= 1.5 ? '⚡ ~2.5 mins (180 steps)' : minutes <= 3.5 ? '⚡ ~3.5 mins (240 steps)' : minutes <= 7 ? '⚡ ~4.5 mins (320 steps)' : '⚡ ~6 mins (450 steps)'}
               </span>
             </div>
           ) : files.length > 0 ? (
             <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/10 text-white/90 text-xs flex items-center justify-between">
               <span>Selected Recordings: <b>{files.length}</b></span>
-              <span className="text-[#3fe0c5] font-bold">⚡ Auto-calculated on start</span>
+              <span className="text-[#00a99a] font-bold">⚡ Auto-calculated on start</span>
             </div>
           ) : null}
         </div>
@@ -577,7 +577,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
           type="button"
           disabled={busy || training}
           onClick={train}
-          className="w-full rounded-full bg-gradient-to-r from-[#e5a958] to-[#f5ba6e] text-black font-bold py-4 text-base cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-[0_0_30px_rgba(229,169,88,0.4)] transition"
+          className="w-full rounded-full bg-gradient-to-r from-[#635bff] to-[#f5ba6e] text-black font-bold py-4 text-base cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:shadow-[0_0_30px_rgba(99,91,255,0.4)] transition"
         >
           {training ? 'A voice model is currently training…' : busy ? 'Uploading voice recordings…' : 'Start Fast Voice Training'}
         </button>
@@ -607,12 +607,12 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
               return (
                 <label key={id} className="flex items-center justify-between rounded-xl border border-white/10 px-3.5 py-2.5 text-xs cursor-pointer hover:border-white/25">
                   <span>{label} <span className="text-[10px] text-white/45">• {has ? 'sample ready' : 'no sample yet'}</span></span>
-                  <span className="text-xs font-semibold text-[#e5a958]">Upload Clip</span>
+                  <span className="text-xs font-semibold text-[#635bff]">Upload Clip</span>
                   <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && uploadSample(id, e.target.files[0])} />
                 </label>
               );
             })}
-            {sampleMsg && <p className="text-xs text-[#3fe0c5]">{sampleMsg}</p>}
+            {sampleMsg && <p className="text-xs text-[#00a99a]">{sampleMsg}</p>}
           </div>
         </details>
 
@@ -643,7 +643,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
               type="button"
               disabled={busy}
               onClick={upload}
-              className="w-full rounded-xl border border-white/20 py-2 text-xs font-semibold text-white hover:border-[#e5a958] cursor-pointer disabled:opacity-40 transition"
+              className="w-full rounded-xl border border-white/20 py-2 text-xs font-semibold text-white hover:border-[#635bff] cursor-pointer disabled:opacity-40 transition"
             >
               Add Pre-Trained Model
             </button>

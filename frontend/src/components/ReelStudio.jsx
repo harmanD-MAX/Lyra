@@ -20,8 +20,8 @@ import {
  * fades and overlaps are sample-accurate) and the server renders it with ffmpeg.
  */
 
-const GOLD = '#e5a958';
-const TEAL = '#3fe0c5';
+const GOLD = '#635bff';
+const TEAL = '#00a99a';
 
 const TRACKS = [
   { id: 'master', label: 'Full song', hint: 'Master mix' },
@@ -54,7 +54,7 @@ const LOOKS = [
   { id: 'moody', label: 'Moody', a: { brightness: -0.05, contrast: 1.18, saturation: 0.8 } },
   { id: 'mono', label: 'B & W', a: { brightness: 0, contrast: 1.12, saturation: 0 } },
 ];
-const TEXT_COLORS = ['#ffffff', '#e5a958', '#3fe0c5', '#f472b6', '#facc15', '#000000'];
+const TEXT_COLORS = ['#ffffff', '#635bff', '#00a99a', '#e5468f', '#facc15', '#000000'];
 const TABS = [
   { id: 'audio', label: 'Audio', icon: Music },
   { id: 'frame', label: 'Frame', icon: Crop },
@@ -136,7 +136,7 @@ function Slider({ label, value, min, max, step, onChange, onStart, display, colo
         onPointerDown={onStart} onKeyDown={onStart}
         onChange={(e) => onChange(parseFloat(e.target.value))}
         className="lyra-range w-full cursor-pointer"
-        style={{ background: `linear-gradient(90deg, ${color} ${pct}%, rgba(255,255,255,0.1) ${pct}%)` }}
+        style={{ background: `linear-gradient(90deg, ${color} ${pct}%, rgba(10,37,64,0.1) ${pct}%)` }}
       />
     </label>
   );
@@ -150,7 +150,7 @@ function Seg({ options, value, onChange, small }) {
           key={o.id} type="button" title={o.hint}
           onClick={() => onChange(o.id)}
           className={`rounded-lg border px-2.5 ${small ? 'py-1 text-[11px]' : 'py-1.5 text-xs'} transition-colors ${value === o.id
-            ? 'border-[#e5a958]/60 bg-[#e5a958]/15 text-[#ffd9a1]'
+            ? 'border-[#635bff]/60 bg-[#635bff]/15 text-[#a39dff]'
             : 'border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.07]'}`}
         >
           {o.label}{o.sub && <span className="ml-1 text-white/40">{o.sub}</span>}
@@ -941,11 +941,11 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
     const busy = stage === 'importing' || (stage === 'edit' && !project);
     return (
       <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm animate-fadeIn" onClick={close}>
-        <div className="panel rim-glow w-full max-w-xl !bg-[#0f1115] p-6 sm:p-7 animate-scaleIn" onClick={(e) => e.stopPropagation()}>
+        <div className="panel rim-glow w-full max-w-xl !bg-[#ffffff] p-6 sm:p-7 animate-scaleIn" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-start justify-between gap-3 mb-5">
             <div>
               <h2 className="text-lg font-bold flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
-                <Clapperboard className="w-5 h-5 text-[#e5a958]" /> Create a reel
+                <Clapperboard className="w-5 h-5 text-[#635bff]" /> Create a reel
               </h2>
               <p className="text-xs text-white/50 mt-1">Put <span className="text-white/80">{songTitle}</span> on a video, then trim, frame, add text and export.</p>
             </div>
@@ -954,7 +954,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
 
           {busy ? (
             <div className="py-10 flex flex-col items-center gap-3 text-center">
-              <Loader2 className="w-8 h-8 text-[#e5a958] animate-spin" />
+              <Loader2 className="w-8 h-8 text-[#635bff] animate-spin" />
               <p className="text-sm text-white/80">{reel?.message || 'Preparing...'}</p>
               <p className="text-xs text-white/40">Instagram videos usually take 5–20 seconds.</p>
             </div>
@@ -991,9 +991,9 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                 onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) startImport({ file: f }); }}
-                className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-8 cursor-pointer transition-colors ${dragOver ? 'border-[#e5a958] bg-[#e5a958]/10' : 'border-white/15 bg-white/[0.02] hover:bg-white/[0.05]'}`}
+                className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-8 cursor-pointer transition-colors ${dragOver ? 'border-[#635bff] bg-[#635bff]/10' : 'border-white/15 bg-white/[0.02] hover:bg-white/[0.05]'}`}
               >
-                <Upload className="w-6 h-6 text-[#3fe0c5]" />
+                <Upload className="w-6 h-6 text-[#00a99a]" />
                 <span className="text-sm text-white/80">Upload a video from your device</span>
                 <span className="text-[11px] text-white/40">MP4, MOV or WebM, up to 15 minutes</span>
                 <input type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) startImport({ file: f }); }} />
@@ -1045,7 +1045,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
       {/* header */}
       <div className="flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-white/[0.07] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <Clapperboard className="w-5 h-5 text-[#e5a958] shrink-0" />
+          <Clapperboard className="w-5 h-5 text-[#635bff] shrink-0" />
           <div className="min-w-0">
             <div className="text-sm font-semibold truncate">Reel Studio</div>
             <div className="text-[11px] text-white/45 truncate">{songTitle} · {fmt(L)}</div>
@@ -1086,7 +1086,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                   <div
                     key={t.id}
                     onPointerDown={(e) => dragTextInFrame(e, t)}
-                    className={`absolute whitespace-pre text-center font-bold cursor-move leading-tight ${selected?.id === t.id ? 'outline outline-1 outline-dashed outline-[#e5a958]' : ''}`}
+                    className={`absolute whitespace-pre text-center font-bold cursor-move leading-tight ${selected?.id === t.id ? 'outline outline-1 outline-dashed outline-[#635bff]' : ''}`}
                     style={{
                       left: `${t.x * 100}%`, top: `${t.y * 100}%`, transform: 'translate(-50%, -50%)',
                       fontSize: px, color: t.color, fontFamily: '"DejaVu Sans", Verdana, sans-serif',
@@ -1142,7 +1142,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                     <div
                       key={c.id}
                       onPointerDown={(e) => { e.stopPropagation(); setSelected({ kind: 'clip', id: c.id }); seekFromTimeline(e); }}
-                      className={`absolute top-0 h-full rounded-md overflow-hidden border-2 ${sel ? 'border-[#e5a958]' : 'border-white/15'}`}
+                      className={`absolute top-0 h-full rounded-md overflow-hidden border-2 ${sel ? 'border-[#635bff]' : 'border-white/15'}`}
                       style={{
                         left: starts[i] * pps, width: Math.max(4, w - 2),
                         backgroundImage: reel.filmstrip_url ? `url(${reel.filmstrip_url})` : undefined,
@@ -1150,8 +1150,8 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                       }}
                     >
                       <div className="absolute inset-x-0 bottom-0 px-1 text-[10px] bg-black/50 text-white/80 truncate"><Film className="inline w-3 h-3 mr-0.5" />{fmt(c.out - c.in)}</div>
-                      <div onPointerDown={(e) => dragClipEdge(e, c, 'in')} className="absolute left-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#e5a958]/70 hover:bg-[#e5a958]" title="Trim start" />
-                      <div onPointerDown={(e) => dragClipEdge(e, c, 'out')} className="absolute right-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#e5a958]/70 hover:bg-[#e5a958]" title="Trim end" />
+                      <div onPointerDown={(e) => dragClipEdge(e, c, 'in')} className="absolute left-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#635bff]/70 hover:bg-[#635bff]" title="Trim start" />
+                      <div onPointerDown={(e) => dragClipEdge(e, c, 'out')} className="absolute right-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#635bff]/70 hover:bg-[#635bff]" title="Trim end" />
                     </div>
                   );
                 })}
@@ -1168,16 +1168,16 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                     <div
                       key={s.id}
                       onPointerDown={(e) => { setTab('audio'); dragSong(e, s, 'move'); }}
-                      className={`absolute top-0 h-full rounded-md overflow-hidden border-2 cursor-grab active:cursor-grabbing ${sel ? 'border-[#3fe0c5] bg-[#3fe0c5]/20' : 'border-[#3fe0c5]/35 bg-[#3fe0c5]/10'}`}
+                      className={`absolute top-0 h-full rounded-md overflow-hidden border-2 cursor-grab active:cursor-grabbing ${sel ? 'border-[#00a99a] bg-[#00a99a]/20' : 'border-[#00a99a]/35 bg-[#00a99a]/10'}`}
                       style={{ left: s.at * pps, width: Math.max(4, w) }}
                       title="Drag to move · drag the edges to trim"
                     >
-                      {peaks?.peaks && <Waveform peaks={peaks.peaks} perSecond={peaks.per_second} from={s.in} to={s.out} width={w} height={LANE_H.song - 4} color="rgba(63,224,197,0.75)" />}
+                      {peaks?.peaks && <Waveform peaks={peaks.peaks} perSecond={peaks.per_second} from={s.in} to={s.out} width={w} height={LANE_H.song - 4} color="rgba(0,169,154,0.75)" />}
                       <div className="absolute left-1 top-0.5 text-[10px] text-white/80 pointer-events-none truncate max-w-full">
                         <Music className="inline w-3 h-3 mr-0.5" />{trackLabel(s.track)} · {fmt(s.in)}–{fmt(s.out)}
                       </div>
-                      <div onPointerDown={(e) => dragSong(e, s, 'in')} className="absolute left-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#3fe0c5]/60 hover:bg-[#3fe0c5]" title="Trim start" />
-                      <div onPointerDown={(e) => dragSong(e, s, 'out')} className="absolute right-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#3fe0c5]/60 hover:bg-[#3fe0c5]" title="Trim end" />
+                      <div onPointerDown={(e) => dragSong(e, s, 'in')} className="absolute left-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#00a99a]/60 hover:bg-[#00a99a]" title="Trim start" />
+                      <div onPointerDown={(e) => dragSong(e, s, 'out')} className="absolute right-0 top-0 h-full w-2.5 cursor-ew-resize bg-[#00a99a]/60 hover:bg-[#00a99a]" title="Trim end" />
                     </div>
                   );
                 })}
@@ -1192,12 +1192,12 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                     <div
                       key={t.id}
                       onPointerDown={(e) => dragText(e, t, 'move')}
-                      className={`absolute top-0 h-full rounded-md border-2 px-2 text-[10px] flex items-center truncate cursor-grab ${sel ? 'border-[#f472b6] bg-[#f472b6]/25' : 'border-[#f472b6]/40 bg-[#f472b6]/10'}`}
+                      className={`absolute top-0 h-full rounded-md border-2 px-2 text-[10px] flex items-center truncate cursor-grab ${sel ? 'border-[#e5468f] bg-[#e5468f]/25' : 'border-[#e5468f]/40 bg-[#e5468f]/10'}`}
                       style={{ left: t.start * pps, width: Math.max(6, (t.end - t.start) * pps) }}
                     >
                       <Type className="w-3 h-3 mr-1 shrink-0" /><span className="truncate">{t.text}</span>
-                      <div onPointerDown={(e) => dragText(e, t, 'in')} className="absolute left-0 top-0 h-full w-2 cursor-ew-resize bg-[#f472b6]/50" />
-                      <div onPointerDown={(e) => dragText(e, t, 'out')} className="absolute right-0 top-0 h-full w-2 cursor-ew-resize bg-[#f472b6]/50" />
+                      <div onPointerDown={(e) => dragText(e, t, 'in')} className="absolute left-0 top-0 h-full w-2 cursor-ew-resize bg-[#e5468f]/50" />
+                      <div onPointerDown={(e) => dragText(e, t, 'out')} className="absolute right-0 top-0 h-full w-2 cursor-ew-resize bg-[#e5468f]/50" />
                     </div>
                   );
                 })}
@@ -1206,8 +1206,8 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
               {/* past the end of the reel */}
               <div className="absolute top-6 bottom-0 bg-black/45 pointer-events-none" style={{ left: 12 + L * pps, right: 0 }} />
               {/* playhead */}
-              <div className="absolute top-0 bottom-0 w-0.5 bg-[#e5a958] pointer-events-none" style={{ left: 12 + time * pps }}>
-                <div className="absolute -top-0 -left-[5px] w-3 h-3 rotate-45 bg-[#e5a958]" />
+              <div className="absolute top-0 bottom-0 w-0.5 bg-[#635bff] pointer-events-none" style={{ left: 12 + time * pps }}>
+                <div className="absolute -top-0 -left-[5px] w-3 h-3 rotate-45 bg-[#635bff]" />
               </div>
             </div>
           </div>
@@ -1219,7 +1219,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
             {TABS.map((t) => (
               <button
                 key={t.id} type="button" onClick={() => setTab(t.id)}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs transition-colors ${tab === t.id ? 'text-[#ffd9a1] border-b-2 border-[#e5a958]' : 'text-white/55 hover:text-white'}`}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs transition-colors ${tab === t.id ? 'text-[#a39dff] border-b-2 border-[#635bff]' : 'text-white/55 hover:text-white'}`}
               >
                 <t.icon className="w-3.5 h-3.5" /> {t.label}
               </button>
@@ -1264,7 +1264,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                       <div className="text-[11px] text-white/45">Your audio files</div>
                       {audios.map((a) => (
                         <div key={a.id} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs">
-                          <FileAudio className="w-3.5 h-3.5 text-[#e5a958] shrink-0" />
+                          <FileAudio className="w-3.5 h-3.5 text-[#635bff] shrink-0" />
                           <span className="truncate flex-1">{a.name}</span>
                           <span className="font-mono text-white/40">{fmt(a.duration)}</span>
                           <button type="button" className="text-white/50 hover:text-white" title="Add to the timeline at the playhead" onClick={() => placePiece(a.id, a.duration)}><Plus className="w-3.5 h-3.5" /></button>
@@ -1279,7 +1279,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                       {project.songs.map((s, i) => (
                         <button key={s.id} type="button" onClick={() => setSelected({ kind: 'song', id: s.id })}
                           className="w-full text-left rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] px-3 py-2 text-xs">
-                          <Music className="inline w-3.5 h-3.5 mr-1 text-[#3fe0c5]" /> Piece {i + 1}: {trackLabel(s.track)}, {fmt(s.in)}–{fmt(s.out)} at {fmt(s.at)}
+                          <Music className="inline w-3.5 h-3.5 mr-1 text-[#00a99a]" /> Piece {i + 1}: {trackLabel(s.track)}, {fmt(s.in)}–{fmt(s.out)} at {fmt(s.at)}
                         </button>
                       ))}
                       <p className="text-[11px] text-white/40">Select a piece on the timeline to edit it. Drag it to move, drag its edges to trim, press S to split.</p>
@@ -1289,7 +1289,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                     const sd = songs[selSong.track]?.duration || selSong.out;
                     const dur = selSong.out - selSong.in;
                     return (
-                      <div className="space-y-3 rounded-xl border border-[#3fe0c5]/25 bg-[#3fe0c5]/[0.04] p-3">
+                      <div className="space-y-3 rounded-xl border border-[#00a99a]/25 bg-[#00a99a]/[0.04] p-3">
                         <Seg small value={selSong.track}
                           options={allTracks.map((t) => ({ ...t, label: songs[t.id]?.missing ? `${t.label} ✕` : t.label }))}
                           onChange={(track) => {
@@ -1390,22 +1390,22 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                 {!selText && project.texts.map((t) => (
                   <button key={t.id} type="button" onClick={() => setSelected({ kind: 'text', id: t.id })}
                     className="w-full text-left rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] px-3 py-2 text-xs truncate">
-                    <Type className="inline w-3.5 h-3.5 mr-1 text-[#f472b6]" /> {t.text} <span className="text-white/40">{fmt(t.start)}–{fmt(t.end)}</span>
+                    <Type className="inline w-3.5 h-3.5 mr-1 text-[#e5468f]" /> {t.text} <span className="text-white/40">{fmt(t.start)}–{fmt(t.end)}</span>
                   </button>
                 ))}
                 {selText && (
-                  <div className="space-y-3 rounded-xl border border-[#f472b6]/25 bg-[#f472b6]/[0.04] p-3">
+                  <div className="space-y-3 rounded-xl border border-[#e5468f]/25 bg-[#e5468f]/[0.04] p-3">
                     <textarea
                       value={selText.text} rows={2} onFocus={checkpoint}
                       onChange={(e) => updateText(selText.id, { text: e.target.value }, false)}
-                      className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-2 text-sm outline-none focus:border-[#e5a958]/60 resize-none select-text"
+                      className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-2 text-sm outline-none focus:border-[#635bff]/60 resize-none select-text"
                     />
                     <Slider label="Size" value={selText.size} min={0.02} max={0.12} step={0.002} display={(v) => `${Math.round(v * 1000)}`}
                       onStart={checkpoint} onChange={(v) => updateText(selText.id, { size: v }, false)} />
                     <div className="flex items-center gap-1.5">
                       {TEXT_COLORS.map((c) => (
                         <button key={c} type="button" onClick={() => updateText(selText.id, { color: c })} title={c}
-                          className={`w-6 h-6 rounded-full border-2 ${selText.color === c ? 'border-[#e5a958]' : 'border-white/20'}`} style={{ background: c }} />
+                          className={`w-6 h-6 rounded-full border-2 ${selText.color === c ? 'border-[#635bff]' : 'border-white/20'}`} style={{ background: c }} />
                       ))}
                       <button type="button" onClick={() => updateText(selText.id, { box: !selText.box })}
                         className={`ml-auto btn btn-sm ${selText.box ? 'btn-outline-gold' : 'btn-secondary'}`}>Background</button>
@@ -1426,9 +1426,9 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
       {/* export sheet */}
       {showExport && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm" onClick={() => renderState?.status !== 'rendering' && setShowExport(false)}>
-          <div className="panel rim-glow w-full max-w-md !bg-[#0f1115] p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+          <div className="panel rim-glow w-full max-w-md !bg-[#ffffff] p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="font-bold flex items-center gap-2"><Download className="w-4 h-4 text-[#e5a958]" /> Export reel</h3>
+              <h3 className="font-bold flex items-center gap-2"><Download className="w-4 h-4 text-[#635bff]" /> Export reel</h3>
               {renderState?.status !== 'rendering' && <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowExport(false)}><X /></button>}
             </div>
 
@@ -1451,8 +1451,8 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
 
             {renderState?.status === 'rendering' && (
               <div className="space-y-3">
-                <div className="flex justify-between text-xs"><span className="text-white/70">{renderState.message}</span><span className="font-mono text-[#e5a958]">{renderState.progress || 0}%</span></div>
-                <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#e5a958] transition-all" style={{ width: `${renderState.progress || 0}%` }} /></div>
+                <div className="flex justify-between text-xs"><span className="text-white/70">{renderState.message}</span><span className="font-mono text-[#635bff]">{renderState.progress || 0}%</span></div>
+                <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#635bff] transition-all" style={{ width: `${renderState.progress || 0}%` }} /></div>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={cancelExport}>Cancel</button>
               </div>
             )}
@@ -1470,7 +1470,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                     <button type="button" className="btn btn-ghost btn-sm" onClick={copyCaption}>{copied ? <><Check /> Copied</> : <><Copy /> Copy</>}</button>
                   </div>
                   <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={3}
-                    className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-2 text-xs outline-none focus:border-[#e5a958]/60 resize-none select-text" />
+                    className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-2 text-xs outline-none focus:border-[#635bff]/60 resize-none select-text" />
                 </div>
                 <p className="text-[11px] text-white/40">On your phone, Share opens Instagram directly. On a computer, download the reel and post it from the Instagram app or website.</p>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenderState({ status: 'idle' })}>Export again</button>

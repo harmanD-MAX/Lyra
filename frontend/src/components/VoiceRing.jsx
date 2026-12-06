@@ -13,7 +13,7 @@ const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
  * `variant` picks the look: 'ring' (radial bars), 'waves' (layered contours),
  * 'bloom' (petals) or 'particles' (orbiting dust).
  */
-export default function VoiceRing({ color = [229, 169, 88], getBands, variant = 'ring', className = '', children }) {
+export default function VoiceRing({ color = [99, 91, 255], getBands, variant = 'ring', className = '', children }) {
   const canvasRef = useRef(null);
   const colorRef = useRef(color);
   const getBandsRef = useRef(getBands);
@@ -70,7 +70,7 @@ export default function VoiceRing({ color = [229, 169, 88], getBands, variant = 
 
       // guide rings
       ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.strokeStyle = 'rgba(10,37,64,0.07)';
       ctx.beginPath(); ctx.arc(cx, cy, R - 10, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([2, 8]);
       ctx.strokeStyle = rgb(col, 0.35);
@@ -189,7 +189,7 @@ export default function VoiceRing({ color = [229, 169, 88], getBands, variant = 
       for (let k = 0; k < 3; k++) {
         const a = t * (0.35 + k * 0.12) + k * 2.1;
         const r = R + maxLen + 22;
-        ctx.fillStyle = k === 1 ? 'rgba(255,255,255,0.8)' : rgb(col, 1);
+        ctx.fillStyle = k === 1 ? 'rgba(10,37,64,0.8)' : rgb(col, 1);
         ctx.shadowColor = rgb(col, 1);
         ctx.shadowBlur = 10;
         ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, k === 1 ? 1.8 : 2.8, 0, Math.PI * 2); ctx.fill();
@@ -204,7 +204,7 @@ export default function VoiceRing({ color = [229, 169, 88], getBands, variant = 
   return (
     <div className={`relative aspect-square ${className}`}>
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" aria-hidden="true" />
-      <div className="@container absolute inset-[27%] rounded-full grid place-items-center text-center border border-white/10 bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.08),rgba(10,11,14,0.92)_65%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur overflow-hidden">
+      <div className="@container absolute inset-[27%] rounded-full grid place-items-center text-center border border-white/10 bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.9),rgba(255,255,255,0.97)_65%)] shadow-[inset_0_1px_0_rgba(10,37,64,0.08),0_20px_60px_-20px_rgba(50,50,93,0.35)] backdrop-blur overflow-hidden">
         {children}
       </div>
     </div>

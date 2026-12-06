@@ -25,7 +25,7 @@ export default function AccountMenu({ user, onSignOut, onOpenSongs, align = 'rig
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-9 h-9 rounded-full overflow-hidden border border-white/15 hover:border-[#e5a958] transition-colors cursor-pointer grid place-items-center bg-white/10 text-sm font-semibold text-white"
+        className="w-9 h-9 rounded-full overflow-hidden border border-white/15 hover:border-[#635bff] transition-colors cursor-pointer grid place-items-center bg-white/10 text-sm font-semibold text-white"
         aria-haspopup="menu"
         aria-expanded={open}
         title={user.email}

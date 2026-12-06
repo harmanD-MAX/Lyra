@@ -17,13 +17,13 @@ import DownloadHelper, { useHelperStatus } from './DownloadHelper';
 import VoiceRing from './VoiceRing';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
 
-const GOLD = '#e5a958';
-const TEAL = '#3fe0c5';
+const GOLD = '#635bff';
+const TEAL = '#00a99a';
 
 const SINGERS = [
   { id: 'arijit_singh', name: 'Arijit Singh', vibe: 'Soulful · warm', initials: 'AS', color: GOLD },
   { id: 'sonu_nigam', name: 'Sonu Nigam', vibe: 'Classical · bright', initials: 'SN', color: TEAL },
-  { id: 'kk', name: 'KK', vibe: 'Rock · power', initials: 'KK', color: '#f472b6' },
+  { id: 'kk', name: 'KK', vibe: 'Rock · power', initials: 'KK', color: '#e5468f' },
 ];
 
 const STEMS = [
@@ -68,7 +68,7 @@ function FillRange({ value, min = 0, max = 1, step = 0.01, onChange, color = GOL
       value={value}
       onChange={onChange}
       className={`lyra-range w-full cursor-pointer ${className}`}
-      style={{ background: `linear-gradient(90deg, ${color} ${pct}%, rgba(255,255,255,0.1) ${pct}%)` }}
+      style={{ background: `linear-gradient(90deg, ${color} ${pct}%, rgba(10,37,64,0.1) ${pct}%)` }}
       {...rest}
     />
   );
@@ -107,7 +107,7 @@ function LiveMeter({ analyser, className = '' }) {
         const a = 0.25 + 0.75 * (i / bars);
         const grad = ctx.createLinearGradient(0, h / 2 - bh / 2, 0, h / 2 + bh / 2);
         grad.addColorStop(0, `rgba(251,113,133,${a})`);
-        grad.addColorStop(1, `rgba(229,169,88,${a})`);
+        grad.addColorStop(1, `rgba(99,91,255,${a})`);
         ctx.fillStyle = grad;
         const x = i * bw + bw * 0.25;
         const r = Math.min(bw * 0.25, 2);
@@ -127,9 +127,9 @@ function PreviewPlayer({ playing, onToggle, time, duration, onSeek, formatTime }
   return (
     <div className="flex items-center gap-3 panel-inset px-3 py-2.5">
       <button type="button" onClick={onToggle} className="btn btn-primary btn-sm btn-icon" title={playing ? 'Pause preview' : 'Play preview'}>
-        {playing ? <Pause className="fill-current" /> : <Play className="fill-current ml-0.5" />}
+        {playing ? <Pause key="pause" className="icon-swap fill-current" /> : <Play key="play" className="icon-swap fill-current ml-0.5" />}
       </button>
-      <span className={`eq-loader text-[#e5a958] ${playing ? '' : 'is-paused'}`}><span /><span /><span /></span>
+      <span className={`eq-loader text-[#635bff] ${playing ? '' : 'is-paused'}`}><span /><span /><span /></span>
       <FillRange value={time} min={0} max={duration || 1} step={0.05} onChange={onSeek} />
       <span className="text-[11px] font-mono text-white/55 shrink-0 tabular-nums">{formatTime(time)} / {formatTime(duration)}</span>
     </div>
@@ -147,13 +147,13 @@ function DropArt({ active }) {
           <stop offset="100%" stopColor={TEAL} />
         </linearGradient>
       </defs>
-      <rect x="22" y="10" width="76" height="64" rx="12" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.12)" />
+      <rect x="22" y="10" width="76" height="64" rx="12" fill="rgba(10,37,64,0.03)" stroke="rgba(10,37,64,0.12)" />
       {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => {
         const h = [10, 18, 28, 20, 34, 24, 30, 16, 26, 14, 8][i];
         return <rect key={i} x={31 + i * 5.6} y={52 - h / 2} width="3" height={h} rx="1.5" fill="url(#drop-g)" opacity={0.35 + (i % 3) * 0.2} />;
       })}
       <g className={active ? '' : 'svg-float'}>
-        <circle cx="60" cy="24" r="11" fill="#15171c" stroke={GOLD} />
+        <circle cx="60" cy="24" r="11" fill="#f6f9fc" stroke={GOLD} />
         <path d="M60 29 V19 M55.5 23 L60 18.5 L64.5 23" stroke={GOLD} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </g>
     </svg>
@@ -1069,7 +1069,7 @@ export default function StudioView({
   const isRecordedTake = Boolean(audioFile && audioFile.name?.startsWith('vocal_recording_'));
 
   return (
-    <div className="flex flex-col md:flex-row min-h-[100dvh] md:h-screen w-full bg-[#07080a] text-white overflow-x-clip md:overflow-hidden font-sans select-none">
+    <div className="flex flex-col md:flex-row min-h-[100dvh] md:h-screen w-full bg-[#f6f9fc] text-white overflow-x-clip md:overflow-hidden font-sans select-none">
 
       {/* HTML5 Audio Engine for Available Stems */}
       {activeStemKeys.map((stemKey) => (
@@ -1130,7 +1130,7 @@ export default function StudioView({
       {/* =========================================================================
           MOBILE TOP BAR
          ========================================================================= */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between gap-2 px-3 h-14 bg-[#0a0b0e]/90 backdrop-blur-xl border-b border-white/[0.06]">
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between gap-2 px-3 h-14 bg-[#f6f9fc]/90 backdrop-blur-xl border-b border-white/[0.06]">
         <div className="flex items-center gap-1 min-w-0">
           <button type="button" onClick={() => setMobileNavOpen(true)} className="btn btn-ghost btn-sm btn-icon" title="Menu" aria-label="Open menu">
             <Menu />
@@ -1164,7 +1164,7 @@ export default function StudioView({
       {/* =========================================================================
           SIDEBAR (slide-in drawer on mobile)
          ========================================================================= */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:z-20 md:translate-x-0 md:w-60 lg:w-64 md:overflow-visible bg-[#0a0b0e] md:bg-[#0a0b0e]/90 backdrop-blur-xl border-r border-white/[0.06] flex flex-col justify-between gap-5 p-4 flex-shrink-0`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:z-20 md:translate-x-0 md:w-60 lg:w-64 md:overflow-visible bg-[#f6f9fc] md:bg-[#f6f9fc]/90 backdrop-blur-xl border-r border-white/[0.06] flex flex-col justify-between gap-5 p-4 flex-shrink-0`}>
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
             <button
@@ -1174,7 +1174,7 @@ export default function StudioView({
               title="Back to the home page"
             >
               <LyraLogo />
-              <span className="text-lg font-bold uppercase tracking-[0.22em] text-white group-hover:text-[#e5a958] transition-colors" style={{ fontFamily: 'var(--font-display)' }}>
+              <span className="text-lg font-bold uppercase tracking-[0.22em] text-white group-hover:text-[#635bff] transition-colors" style={{ fontFamily: 'var(--font-display)' }}>
                 Lyra
               </span>
             </button>
@@ -1201,9 +1201,9 @@ export default function StudioView({
                   onClick={() => { setActiveTab(id); setMobileNavOpen(false); }}
                   className={`relative w-full flex items-center justify-between gap-3 px-3 h-10 rounded-xl text-sm transition-all cursor-pointer ${on ? 'bg-white/[0.08] text-white font-semibold' : 'text-white/60 hover:text-white hover:bg-white/[0.04]'}`}
                 >
-                  {on && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-[#e5a958]" />}
+                  {on && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-[#635bff]" />}
                   <span className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 ${on ? 'text-[#e5a958]' : ''}`} />
+                    <Icon className={`w-4 h-4 ${on ? 'text-[#635bff]' : ''}`} />
                     {label}
                   </span>
                   {count > 0 && <span className="chip chip-gold !h-5 !px-2 !text-[10px]">{count}</span>}
@@ -1240,7 +1240,7 @@ export default function StudioView({
           {currentResults && (
             <div className="panel-inset p-3 flex items-center gap-3 animate-fadeIn">
               <div className={`vinyl w-10 h-10 shrink-0 ${isPlaying ? 'is-playing' : ''}`}>
-                <div className="vinyl-label bg-[#e5a958]">
+                <div className="vinyl-label bg-[#635bff]">
                   {currentResults.thumbnail && <img src={currentResults.thumbnail} alt="" className="w-full h-full object-cover" />}
                 </div>
               </div>
@@ -1248,7 +1248,7 @@ export default function StudioView({
                 <div className="text-xs font-semibold text-white truncate">{cleanTitle(currentResults.title, 'Studio Audio Project')}</div>
                 <div className="text-[10px] text-white/45 truncate">{singerName}</div>
               </div>
-              <span className={`eq-loader text-[#e5a958] ${isPlaying ? '' : 'is-paused'}`}><span /><span /><span /></span>
+              <span className={`eq-loader text-[#635bff] ${isPlaying ? '' : 'is-paused'}`}><span /><span /><span /></span>
             </div>
           )}
         </div>
@@ -1257,8 +1257,8 @@ export default function StudioView({
         <div className="panel-inset p-3 text-[11px] space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-white/55 font-medium">Voice engines</span>
-            <span className="flex items-center gap-1.5 text-[#3fe0c5] font-mono text-[10px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#3fe0c5] shadow-[0_0_6px_#3fe0c5]" /> Online
+            <span className="flex items-center gap-1.5 text-[#00a99a] font-mono text-[10px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00a99a] shadow-[0_0_6px_#00a99a]" /> Online
             </span>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -1313,7 +1313,7 @@ export default function StudioView({
                 <div>
                   <div className="eyebrow text-white/40">Library</div>
                   <h3 className="mt-1 text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                    My <span className="font-accent text-[#e5a958]">songs</span>
+                    My <span className="font-accent text-[#635bff]">songs</span>
                   </h3>
                 </div>
                 <span className="chip chip-gold">{cloudSavedJobs.length} {cloudSavedJobs.length === 1 ? 'track' : 'tracks'}</span>
@@ -1322,7 +1322,7 @@ export default function StudioView({
               {cloudSavedJobs.length === 0 ? (
                 <div className="panel p-8 sm:p-14 text-center my-auto">
                   <div className="vinyl w-20 h-20 mx-auto is-playing">
-                    <div className="vinyl-label bg-gradient-to-br from-[#e5a958] to-[#3fe0c5]" />
+                    <div className="vinyl-label bg-gradient-to-br from-[#635bff] to-[#00a99a]" />
                   </div>
                   <p className="mt-6 text-lg font-semibold text-white">No saved cloud songs yet</p>
                   <p className="mt-1 text-sm text-white/50 max-w-sm mx-auto">Songs saved to Cloudflare R2 will appear here automatically. Master 3D tracks are preserved in cloud storage.</p>
@@ -1356,7 +1356,7 @@ export default function StudioView({
                         >
                           <div className="col-span-1 flex items-center justify-center">
                             {isSelected && isPlaying ? (
-                              <span className="eq-loader text-[#e5a958]"><span /><span /><span /></span>
+                              <span className="eq-loader text-[#635bff]"><span /><span /><span /></span>
                             ) : (
                               <>
                                 <span className="text-xs font-mono text-white/35 group-hover:hidden">{String(idx + 1).padStart(2, '0')}</span>
@@ -1372,14 +1372,14 @@ export default function StudioView({
                               </div>
                             </div>
                             <div className="min-w-0">
-                              <h4 className={`text-sm font-semibold truncate ${isSelected ? 'text-[#e5a958]' : 'text-white'}`} style={{ fontFamily: 'var(--font-sans)', letterSpacing: 0 }}>
+                              <h4 className={`text-sm font-semibold truncate ${isSelected ? 'text-[#635bff]' : 'text-white'}`} style={{ fontFamily: 'var(--font-sans)', letterSpacing: 0 }}>
                                 {displayTitle}
                               </h4>
                               <div className="flex items-center gap-2 text-[11px] text-white/45 font-mono">
                                 <span>{formatTime(r.duration || 180)}</span>
                                 <span className="text-white/20">·</span>
-                                <span className="text-[#e5a958] flex items-center gap-1"><Cloud className="w-3 h-3 inline" /> Master 3D</span>
-                                {isSelected && <><span className="text-white/20">·</span><span className="text-[#3fe0c5]">playing</span></>}
+                                <span className="text-[#635bff] flex items-center gap-1"><Cloud className="w-3 h-3 inline" /> Master 3D</span>
+                                {isSelected && <><span className="text-white/20">·</span><span className="text-[#00a99a]">playing</span></>}
                               </div>
                             </div>
                           </div>
@@ -1440,10 +1440,10 @@ export default function StudioView({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-shrink-0">
                     <div className="flex items-center gap-4 min-w-0">
                       <div className={`vinyl w-14 h-14 sm:w-16 sm:h-16 shrink-0 ${isPlaying ? 'is-playing' : ''}`}>
-                        <div className="vinyl-label bg-gradient-to-br from-[#e5a958] to-[#a8722f]">
+                        <div className="vinyl-label bg-gradient-to-br from-[#635bff] to-[#e5468f]">
                           {currentResults.thumbnail
                             ? <img src={currentResults.thumbnail} alt="" className="w-full h-full object-cover" />
-                            : <span className="w-1.5 h-1.5 rounded-full bg-[#07080a]" />}
+                            : <span className="w-1.5 h-1.5 rounded-full bg-[#f6f9fc]" />}
                         </div>
                       </div>
                       <div className="min-w-0">
@@ -1451,7 +1451,7 @@ export default function StudioView({
                           {cleanTitle(currentResults.title, 'Studio Audio Project')}
                         </h3>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-semibold text-[#e5a958]">{singerName}</span>
+                          <span className="font-semibold text-[#635bff]">{singerName}</span>
                           <span className="text-white/20">·</span>
                           <span className="text-white/50">3D spatial master</span>
                           <span className="text-white/20">·</span>
@@ -1488,7 +1488,7 @@ export default function StudioView({
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
                           <span className="font-mono text-xs text-white/50 tabular-nums">
-                            <span className="text-[#e5a958] font-semibold text-sm">{formatTime(playhead)}</span> / {formatTime(maxDuration)}
+                            <span className="text-[#635bff] font-semibold text-sm">{formatTime(playhead)}</span> / {formatTime(maxDuration)}
                           </span>
                           <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-white/10 w-32">
                             <button
@@ -1512,7 +1512,7 @@ export default function StudioView({
                               min={0}
                               max={1}
                               step={0.05}
-                              color="rgba(255,255,255,0.75)"
+                              color="rgba(10,37,64,0.75)"
                               onChange={(e) => {
                                 const v = parseFloat(e.target.value);
                                 setVolume(v);
@@ -1545,7 +1545,7 @@ export default function StudioView({
                         </VoiceRing>
                         {!decoded && (
                           <span className="absolute left-0 top-0 chip !h-6 animate-fadeIn">
-                            <span className="eq-loader text-[#e5a958] !h-3"><span /><span /><span /></span> Analysing audio…
+                            <span className="eq-loader text-[#635bff] !h-3"><span /><span /><span /></span> Analysing audio…
                           </span>
                         )}
                       </div>
@@ -1561,31 +1561,33 @@ export default function StudioView({
                           setHoverX(e.clientX - rect.left);
                         }}
                         onMouseLeave={() => setHoverTime(null)}
-                        className={`relative ${showAcousticPanel ? 'h-8' : 'h-12'} flex-shrink-0 w-full flex items-center gap-[1px] sm:gap-[2px] px-1 cursor-pointer group rounded-xl bg-black/25 transition-[height] duration-300`}
+                        className={`relative ${showAcousticPanel ? 'h-8' : 'h-12'} flex-shrink-0 w-full flex items-center gap-[1px] sm:gap-[2px] px-1 wave-reveal cursor-pointer group rounded-xl bg-[#f6f9fc] border border-white/[0.06] transition-[height] duration-300`}
                         title="Click to seek"
                       >
                         {duration > 0 && (
                           <div
-                            className="absolute top-0 bottom-0 w-[2px] rounded-full bg-white shadow-[0_0_14px_#e5a958] z-20 pointer-events-none"
+                            className="absolute top-0 bottom-0 w-[2px] rounded-full bg-[#635bff] shadow-[0_0_14px_#635bff] z-20 pointer-events-none transition-[left] duration-200 ease-linear"
                             style={{ left: `${playPct * 100}%` }}
                           />
                         )}
                         {hoverTime !== null && (
                           <div
-                            className="absolute -top-1 px-2 py-0.5 rounded-md bg-[#15171c] border border-white/15 text-[11px] font-mono text-[#e5a958] pointer-events-none z-30 -translate-x-1/2 -translate-y-full shadow-xl"
+                            className="absolute -top-1 px-2 py-0.5 rounded-md bg-[#f6f9fc] border border-white/15 text-[11px] font-mono text-[#635bff] pointer-events-none z-30 -translate-x-1/2 -translate-y-full shadow-xl"
                             style={{ left: `${hoverX}px` }}
                           >
                             {formatTime(hoverTime)}
                           </div>
                         )}
                         {(decoded?.peaks || WAVE.map((h) => h / 100)).map((v, idx, arr) => {
-                          const played = (idx / (arr.length - 1)) <= playPct;
+                          const pos = idx / (arr.length - 1);
+                          const played = pos <= playPct;
+                          const near = isPlaying && Math.abs(pos - playPct) * arr.length < 3;
                           return (
                             <div key={idx} className="flex-1 h-full flex items-center justify-center">
                               <span
                                 style={{ height: `${Math.max(8, v * 90)}%` }}
-                                className={`w-full max-w-[3px] rounded-full transition-colors duration-150 ${played
-                                  ? 'bg-gradient-to-t from-[#e5a958] to-[#f6c98a]'
+                                className={`wave-bar w-full max-w-[3px] rounded-full transition-[background-color,transform] duration-200 ${near ? 'wave-bar-hot' : ''} ${played
+                                  ? 'bg-gradient-to-t from-[#635bff] to-[#8f88ff]'
                                   : decoded ? 'bg-white/20 group-hover:bg-white/30' : 'bg-white/[0.07]'}`}
                               />
                             </div>
@@ -1607,13 +1609,13 @@ export default function StudioView({
                           onMouseUp={handleSeekEnd}
                           onTouchEnd={handleSeekEnd}
                           className="lyra-range w-full cursor-pointer"
-                          style={{ background: `linear-gradient(90deg, #e5a958 ${playPct * 100}%, rgba(255,255,255,0.1) ${playPct * 100}%)` }}
+                          style={{ background: `linear-gradient(90deg, #635bff ${playPct * 100}%, rgba(10,37,64,0.1) ${playPct * 100}%)` }}
                         />
                         <div className="mt-1.5 flex justify-between items-center text-[10px] font-mono text-white/40">
                           <span>{formatTime(playhead)}</span>
                           {isFullyLoaded && (
-                            <span className="text-[#3fe0c5] flex items-center gap-1 font-mono text-[9px] opacity-80" title="Audio is 100% pre-buffered in browser memory. Instant 0ms seeking.">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#3fe0c5]" /> 100% Loaded in RAM
+                            <span className="text-[#00a99a] flex items-center gap-1 font-mono text-[9px] opacity-80" title="Audio is 100% pre-buffered in browser memory. Instant 0ms seeking.">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#00a99a]" /> 100% Loaded in RAM
                             </span>
                           )}
                           {duration > 0 && <span>-{formatTime(Math.max(0, duration - playhead))}</span>}
@@ -1642,7 +1644,7 @@ export default function StudioView({
                       </div>
                       {isCloudSaved && (
                         <span className="chip chip-gold !h-8 !text-[11px] gap-1.5 shrink-0" title="Master 3D is safely backed up to Cloudflare R2 cloud storage">
-                          <Cloud className="w-3.5 h-3.5 text-[#e5a958]" /> Cloudflare R2 Master
+                          <Cloud className="w-3.5 h-3.5 text-[#635bff]" /> Cloudflare R2 Master
                         </span>
                       )}
                     </div>
@@ -1655,16 +1657,16 @@ export default function StudioView({
                         type="button"
                         onClick={handlePlayPause}
                         disabled={isAudioLoading}
-                        className={`relative w-14 h-14 rounded-full grid place-items-center text-[#120c03] cursor-pointer transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait ${isPlaying ? 'pulse-ring' : ''}`}
-                        style={{ background: 'linear-gradient(180deg, #f6c98a, #e5a958 60%, #cf8f3d)', boxShadow: '0 1px 0 rgba(255,255,255,0.45) inset, 0 12px 30px -8px rgba(229,169,88,0.8)' }}
+                        className={`relative w-14 h-14 rounded-full grid place-items-center text-[#ffffff] cursor-pointer transition-transform hover:scale-105 active:scale-95 disabled:cursor-wait ${isPlaying ? 'play-burst' : ''}`}
+                        style={{ background: 'linear-gradient(160deg, #8f88ff, #635bff 55%, #4338ca)', boxShadow: '0 1px 0 rgba(255,255,255,0.35) inset, 0 12px 30px -8px rgba(99,91,255,0.7)' }}
                         title={isAudioLoading ? 'Buffering…' : isPlaying ? 'Pause' : 'Play'}
                       >
                         {isAudioLoading ? (
-                          <span className="ring-loader !w-6 !h-6 !border-[2.5px] !border-black/20 !border-t-black" />
+                          <span className="ring-loader !w-6 !h-6 !border-[2.5px] !border-[#ffffff]/30 !border-t-[#ffffff]" />
                         ) : isPlaying ? (
-                          <Pause className="w-6 h-6 fill-current" />
+                          <Pause key="pause" className="icon-swap w-6 h-6 fill-current" />
                         ) : (
-                          <Play className="w-6 h-6 fill-current ml-0.5" />
+                          <Play key="play" className="icon-swap w-6 h-6 fill-current ml-0.5" />
                         )}
                       </button>
                       <button type="button" onClick={() => skipTime(10)} className="btn btn-secondary btn-icon" title="Forward 10 seconds">
@@ -1703,7 +1705,7 @@ export default function StudioView({
                     <div className="panel-inset p-3 space-y-2.5 animate-fadeIn flex-shrink-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Sliders className="w-4 h-4 text-[#e5a958]" />
+                          <Sliders className="w-4 h-4 text-[#635bff]" />
                           <h4 className="text-sm font-semibold text-white" style={{ fontFamily: 'var(--font-sans)', letterSpacing: 0 }}>Acoustic rack</h4>
                           {remixSuccessMsg && (
                             <span className="chip chip-green animate-fadeIn"><Check className="w-3 h-3" /> Applied</span>
@@ -1744,7 +1746,7 @@ export default function StudioView({
                           <label key={k.label} className="block">
                             <div className="flex justify-between text-[11px] mb-1.5">
                               <span className="text-white/65">{k.label}</span>
-                              <span className="font-mono text-[#e5a958]">{k.fmt(k.val)}</span>
+                              <span className="font-mono text-[#635bff]">{k.fmt(k.val)}</span>
                             </div>
                             <FillRange value={k.val} min={k.min} max={k.max} step={k.step} onChange={(e) => k.set(parseFloat(e.target.value))} />
                           </label>
@@ -1807,14 +1809,14 @@ export default function StudioView({
                         download={`${currentResults.title || 'Lyra_Song'}_Master_3D.wav`}
                         className="btn btn-secondary btn-sm"
                       >
-                        <Download className="text-[#e5a958]" /> Master WAV
+                        <Download className="text-[#635bff]" /> Master WAV
                       </a>
                       <a
                         href={currentResults.master_remastered_mp3 || `/api/audio/${currentJob.id}/master_mp3`}
                         download={`${currentResults.title || 'Lyra_Song'}_Master_3D.mp3`}
                         className="btn btn-secondary btn-sm"
                       >
-                        <Download className="text-[#e5a958]" /> Master MP3
+                        <Download className="text-[#635bff]" /> Master MP3
                       </a>
                     </div>
                   </div>
@@ -1856,8 +1858,8 @@ export default function StudioView({
                       <div className="eyebrow text-white/40">New song</div>
                       <h3 className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
                         {creationCategory === 'sang_by_me'
-                          ? <>Your <span className="font-accent text-[#e5a958]">vocal take</span></>
-                          : <>AI <span className="font-accent text-[#3fe0c5]">song cover</span></>}
+                          ? <>Your <span className="font-accent text-[#635bff]">vocal take</span></>
+                          : <>AI <span className="font-accent text-[#00a99a]">song cover</span></>}
                       </h3>
                       <p className="text-xs text-white/50 mt-0.5">
                         {creationCategory === 'sang_by_me' ? 'Record or upload yourself — Lyra tunes, cleans and masters it.' : 'Separate any song and re-sing the lead in another voice.'}
@@ -1899,7 +1901,7 @@ export default function StudioView({
                     {/* LEFT: source */}
                     <div className="flex flex-col gap-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="eyebrow text-white/45"><span className="text-[#e5a958]">01</span> Source</span>
+                        <span className="eyebrow text-white/45"><span className="text-[#635bff]">01</span> Source</span>
                         <div className="seg">
                           {(creationCategory === 'sang_by_me'
                             ? [
@@ -2001,7 +2003,7 @@ export default function StudioView({
                                     Change
                                   </button>
                                 </div>
-                                <p className="text-[11px] text-white/45 font-mono flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-[#e5a958]" /> Autotune is applied when you convert</p>
+                                <p className="text-[11px] text-white/45 font-mono flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-[#635bff]" /> Autotune is applied when you convert</p>
                                 <PreviewPlayer
                                   playing={previewPlaying}
                                   onToggle={togglePreviewPlay}
@@ -2028,7 +2030,7 @@ export default function StudioView({
                                 }}
                                 onClick={() => fileInputRef.current?.click()}
                                 className={`flex-1 rounded-2xl border-2 border-dashed p-6 flex flex-col items-center justify-center gap-3 text-center cursor-pointer transition-all duration-300 ${dragActive
-                                  ? 'border-[#e5a958] bg-[#e5a958]/[0.07] scale-[0.99]'
+                                  ? 'border-[#635bff] bg-[#635bff]/[0.07] scale-[0.99]'
                                   : 'border-white/12 hover:border-white/25 bg-white/[0.015] hover:bg-white/[0.03]'}`}
                               >
                                 <DropArt active={dragActive} />
@@ -2116,7 +2118,7 @@ export default function StudioView({
                                   ? 'bg-rose-500/20 border-rose-400/60 text-rose-300'
                                   : isRecordedTake
                                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                                    : 'bg-[#e5a958]/10 border-[#e5a958]/35 text-[#e5a958]'}`}>
+                                    : 'bg-[#635bff]/10 border-[#635bff]/35 text-[#635bff]'}`}>
                                   <Mic className="w-6 h-6" />
                                 </div>
                               </div>
@@ -2179,7 +2181,7 @@ export default function StudioView({
                     {/* RIGHT: voice + engine */}
                     <div className="flex flex-col gap-4">
                       <div>
-                        <span className="eyebrow text-white/45"><span className="text-[#e5a958]">02</span> Voice</span>
+                        <span className="eyebrow text-white/45"><span className="text-[#635bff]">02</span> Voice</span>
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
                           {creationCategory === 'sang_by_me' && (
                             <button type="button" onClick={() => setSelectedModel('raw')} className="option-card" data-active={selectedModel === 'raw'} style={{ '--accent': '#a78bfa' }}>
@@ -2206,7 +2208,7 @@ export default function StudioView({
                       </div>
 
                       <div>
-                        <span className="eyebrow text-white/45"><span className="text-[#e5a958]">03</span> Engine & pitch</span>
+                        <span className="eyebrow text-white/45"><span className="text-[#635bff]">03</span> Engine & pitch</span>
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
                           {[
                             { id: 'rvc', name: 'RVC v2', sub: 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
@@ -2229,7 +2231,7 @@ export default function StudioView({
                           className="mt-2 w-full option-card !py-3"
                           aria-pressed={fixPitch}
                         >
-                          <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0 bg-white/[0.05] border border-white/10 text-[#e5a958]">
+                          <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0 bg-white/[0.05] border border-white/10 text-[#635bff]">
                             <Music2 className="w-4 h-4" />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -2278,7 +2280,7 @@ export default function StudioView({
       {showCloudModal && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
           <div className="panel rim-glow p-6 sm:p-7 max-w-md w-full space-y-5 overflow-hidden animate-scaleIn">
-            <div className="absolute -top-16 -left-16 w-40 h-40 bg-[#e5a958]/15 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -top-16 -left-16 w-40 h-40 bg-[#635bff]/15 rounded-full blur-3xl pointer-events-none" />
             <button
               type="button"
               onClick={() => {
@@ -2291,20 +2293,20 @@ export default function StudioView({
               <X />
             </button>
 
-            <div className="relative w-12 h-12 rounded-2xl bg-[#e5a958]/12 border border-[#e5a958]/35 grid place-items-center mx-auto text-[#e5a958]">
+            <div className="relative w-12 h-12 rounded-2xl bg-[#635bff]/12 border border-[#635bff]/35 grid place-items-center mx-auto text-[#635bff]">
               <Cloud className="w-6 h-6" />
             </div>
 
             <div className="relative text-center space-y-1.5">
               <h3 className="text-lg font-bold text-white tracking-tight">Save this master first?</h3>
               <p className="text-sm text-white/55">
-                You're leaving <span className="text-[#e5a958] font-medium">"{cleanTitle(currentResults?.title, 'Current track')}"</span>.
+                You're leaving <span className="text-[#635bff] font-medium">"{cleanTitle(currentResults?.title, 'Current track')}"</span>.
               </p>
             </div>
 
             <ul className="relative panel-inset p-3.5 space-y-2 text-xs text-white/65">
-              <li className="flex gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#e5a958] mt-1.5 shrink-0" /> Master 3D is uploaded directly to Cloudflare R2 cloud storage.</li>
-              <li className="flex gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#3fe0c5] mt-1.5 shrink-0" /> Unsaved songs are removed immediately to keep your Mac disk free.</li>
+              <li className="flex gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#635bff] mt-1.5 shrink-0" /> Master 3D is uploaded directly to Cloudflare R2 cloud storage.</li>
+              <li className="flex gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#00a99a] mt-1.5 shrink-0" /> Unsaved songs are removed immediately to keep your Mac disk free.</li>
             </ul>
 
             <div className="relative space-y-2">

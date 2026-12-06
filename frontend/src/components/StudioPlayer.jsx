@@ -283,7 +283,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
   if (!jobResults) return null;
 
   return (
-    <div className="bg-[#171717] border border-[#282828] rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+    <div className="bg-[#ffffff] border border-[#e3e8ee] rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
       {/* Hidden audio element */}
       <audio
         ref={audioRef}
@@ -306,7 +306,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#10a37f] bg-[#10a37f]/10 px-2.5 py-0.5 rounded-full border border-[#10a37f]/25">
               Synthesis Complete
             </span>
-            <span className="text-xs text-[#888]">
+            <span className="text-xs text-[#697386]">
               {jobResults.title || 'Studio Audio Project'}
             </span>
           </div>
@@ -322,7 +322,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
             onClick={toggleABComparison}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${comparisonMode === 'arijit'
               ? 'bg-[#10a37f]/10 border-[#10a37f]/40 text-[#10a37f] shadow-md'
-              : 'bg-[#1f1f1f] border-[#333] text-[#ccc]'
+              : 'bg-[#f1f4f9] border-[#e3e8ee] text-[#3c4257]'
               }`}
           >
             <ArrowLeftRight className="w-4 h-4 text-[#10a37f]" />
@@ -335,13 +335,13 @@ export default function StudioPlayer({ jobResults, jobId }) {
       </div>
 
       {/* Main Studio Deck Player */}
-      <div className="bg-[#101010] border border-[#242424] rounded-2xl p-6 sm:p-8 mb-8 shadow-inner">
+      <div className="bg-[#ffffff] border border-[#eef2f7] rounded-2xl p-6 sm:p-8 mb-8 shadow-inner">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={togglePlay}
-              className="w-16 h-16 rounded-2xl bg-[#10a37f] hover:bg-[#12b98f] text-black flex items-center justify-center shadow-xl shadow-[#10a37f]/25 hover:scale-105 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
+              className="w-16 h-16 rounded-2xl bg-[#10a37f] hover:bg-[#0e9f7a] text-black flex items-center justify-center shadow-xl shadow-[#10a37f]/25 hover:scale-105 active:scale-95 transition-all flex-shrink-0 cursor-pointer"
             >
               {isPlaying ? <Pause className="w-7 h-7 fill-black" /> : <Play className="w-7 h-7 fill-black ml-1" />}
             </button>
@@ -350,19 +350,19 @@ export default function StudioPlayer({ jobResults, jobId }) {
                 <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${currentTrackData.badgeColor}`}>
                   {currentTrackData.badge}
                 </span>
-                <span className="text-xs text-[#777]">Playing Now</span>
+                <span className="text-xs text-[#697386]">Playing Now</span>
               </div>
               <h3 className="text-lg font-bold text-white mt-0.5">{currentTrackData.name}</h3>
-              <p className="text-xs text-[#888]">{currentTrackData.subtitle}</p>
+              <p className="text-xs text-[#697386]">{currentTrackData.subtitle}</p>
             </div>
           </div>
 
           {/* Volume Control */}
-          <div className="flex items-center gap-3 bg-[#171717] px-4 py-2 rounded-xl border border-[#282828] self-end sm:self-center">
+          <div className="flex items-center gap-3 bg-[#ffffff] px-4 py-2 rounded-xl border border-[#e3e8ee] self-end sm:self-center">
             <button
               type="button"
               onClick={() => setIsMuted(!isMuted)}
-              className="text-[#888] hover:text-white cursor-pointer"
+              className="text-[#697386] hover:text-white cursor-pointer"
             >
               {isMuted || volume === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
@@ -376,7 +376,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                 setVolume(parseFloat(e.target.value));
                 setIsMuted(false);
               }}
-              className="w-20 h-1.5 bg-[#2a2a2a] rounded-lg appearance-none cursor-pointer accent-[#10a37f]"
+              className="w-20 h-1.5 bg-[#d8dee6] rounded-lg appearance-none cursor-pointer accent-[#10a37f]"
             />
           </div>
         </div>
@@ -403,7 +403,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
               setCurrentTime(targetTime);
             }}
             title="Click or drag anywhere to seek"
-            className="h-20 flex items-center gap-[2px] sm:gap-[3px] px-3 py-2 bg-[#0d0d0d] rounded-2xl border border-[#242424] overflow-hidden cursor-pointer hover:border-[#383838] transition-colors relative group select-none"
+            className="h-20 flex items-center gap-[2px] sm:gap-[3px] px-3 py-2 bg-[#f6f9fc] rounded-2xl border border-[#eef2f7] overflow-hidden cursor-pointer hover:border-[#d5dce5] transition-colors relative group select-none"
           >
             {/* Realtime Playhead Needle */}
             {duration > 0 && (
@@ -420,7 +420,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
             {/* Hover Timestamp Tooltip */}
             {hoverTime !== null && (
               <div
-                className="absolute -top-7 px-2 py-0.5 rounded-md bg-[#222] border border-[#333] text-[10px] font-mono text-[#10a37f] pointer-events-none z-30 transform -translate-x-1/2 shadow-lg"
+                className="absolute -top-7 px-2 py-0.5 rounded-md bg-[#eef2f7] border border-[#e3e8ee] text-[10px] font-mono text-[#10a37f] pointer-events-none z-30 transform -translate-x-1/2 shadow-lg"
                 style={{ left: `${hoverX}px` }}
               >
                 {formatTime(hoverTime)}
@@ -445,7 +445,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                   key={i}
                   className={`flex-1 rounded-full transition-all duration-100 ${isPassed
                     ? 'bg-[#10a37f] shadow-[0_0_8px_rgba(16,163,127,0.4)] opacity-100'
-                    : 'bg-[#262626] group-hover:bg-[#2e2e2e] opacity-45'
+                    : 'bg-[#eef2f7] group-hover:bg-[#e3e8ee] opacity-45'
                     }`}
                   style={{ height: `${heightPct}%` }}
                 ></div>
@@ -467,24 +467,24 @@ export default function StudioPlayer({ jobResults, jobId }) {
                 onChange={handleSeekChange}
                 onMouseUp={handleSeekEnd}
                 onTouchEnd={handleSeekEnd}
-                className="w-full h-2 bg-[#222] rounded-lg appearance-none cursor-pointer accent-[#10a37f] hover:accent-[#12b98f] transition-all"
+                className="w-full h-2 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-[#10a37f] hover:accent-[#0e9f7a] transition-all"
               />
             </div>
 
-            <div className="flex justify-between items-center text-xs font-mono text-[#888]">
+            <div className="flex justify-between items-center text-xs font-mono text-[#697386]">
               <div className="flex items-center gap-2">
                 <span className="text-[#10a37f] font-bold text-sm">
                   {formatTime(isSeeking ? seekTime : currentTime)}
                 </span>
-                <span className="text-[#555]">/</span>
+                <span className="text-[#a3acb9]">/</span>
                 <span>{formatTime(duration)}</span>
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-[#666]">
+              <div className="flex items-center gap-2 text-[11px] text-[#8792a2]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#10a37f]/70"></span>
                 <span>40kHz Studio PCM</span>
                 {duration > 0 && (
-                  <span className="hidden sm:inline text-[#555]">
+                  <span className="hidden sm:inline text-[#a3acb9]">
                     • -{formatTime(Math.max(0, duration - (isSeeking ? seekTime : currentTime)))} remaining
                   </span>
                 )}
@@ -517,11 +517,11 @@ export default function StudioPlayer({ jobResults, jobId }) {
                 onClick={() => selectTrack(track.id)}
                 className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${isSelected
                   ? 'bg-[#1a1a1a] border-[#10a37f] shadow-lg shadow-[#10a37f]/10'
-                  : 'bg-[#121212] border-[#252525] hover:border-[#383838] hover:bg-[#151515]'
+                  : 'bg-[#ffffff] border-[#eef2f7] hover:border-[#d5dce5] hover:bg-[#f6f9fc]'
                   }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-[#10a37f]/20 text-[#10a37f]' : 'bg-[#1a1a1a] text-[#777]'
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-[#10a37f]/20 text-[#10a37f]' : 'bg-[#1a1a1a] text-[#697386]'
                     }`}>
                     <Icon className="w-5 h-5" />
                   </div>
@@ -532,7 +532,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                         {track.badge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#888] truncate mt-0.5">{track.subtitle}</p>
+                    <p className="text-[11px] text-[#697386] truncate mt-0.5">{track.subtitle}</p>
                   </div>
                 </div>
 
@@ -543,7 +543,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                       href={getDownloadUrl(track.downloadWav)}
                       download
                       title="Download Lossless WAV"
-                      className="px-2.5 py-1.5 rounded-lg bg-[#202020] hover:bg-[#282828] text-[#ccc] hover:text-white border border-[#303030] text-[11px] font-semibold flex items-center gap-1 transition-all"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#eef2f7] hover:bg-[#e3e8ee] text-[#3c4257] hover:text-white border border-[#dfe5ec] text-[11px] font-semibold flex items-center gap-1 transition-all"
                     >
                       <Download className="w-3.5 h-3.5 text-[#10a37f]" />
                       <span>WAV</span>
@@ -554,7 +554,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                       href={getDownloadUrl(track.downloadMp3)}
                       download
                       title="Download 320kbps MP3"
-                      className="px-2.5 py-1.5 rounded-lg bg-[#202020] hover:bg-[#282828] text-[#ccc] hover:text-white border border-[#303030] text-[11px] font-semibold flex items-center gap-1 transition-all"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#eef2f7] hover:bg-[#e3e8ee] text-[#3c4257] hover:text-white border border-[#dfe5ec] text-[11px] font-semibold flex items-center gap-1 transition-all"
                     >
                       <Download className="w-3.5 h-3.5 text-teal-400" />
                       <span>MP3</span>
@@ -568,7 +568,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
       </div>
 
       {/* Dolby 3D Audio & Grand Hall Orchestra Engine - Interactive Mastering Section */}
-      <div className="pt-2 border-t border-[#262626]">
+      <div className="pt-2 border-t border-[#eef2f7]">
         <div className="bg-[#141414] border border-[#272727] rounded-2xl p-5 sm:p-6 shadow-2xl transition-all">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
             <div className="space-y-1">
@@ -581,7 +581,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                   Mastering Suite
                 </span>
               </div>
-              <p className="text-xs text-[#888]">
+              <p className="text-xs text-[#697386]">
                 Adjust the 4 acoustic pillars with interactive sliders and remaster immediately with zero latency.
               </p>
             </div>
@@ -589,7 +589,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
             <button
               type="button"
               onClick={() => setIsPanelExpanded(!isPanelExpanded)}
-              className="text-xs font-semibold text-[#888] hover:text-white flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1f1f1f] border border-[#2e2e2e] transition-colors cursor-pointer"
+              className="text-xs font-semibold text-[#697386] hover:text-white flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f1f4f9] border border-[#e3e8ee] transition-colors cursor-pointer"
             >
               <span>{isPanelExpanded ? 'Collapse Sliders' : 'Expand Sliders'}</span>
               {isPanelExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -598,32 +598,32 @@ export default function StudioPlayer({ jobResults, jobId }) {
 
           {/* Quick Acoustic Presets */}
           <div className="flex flex-wrap items-center gap-2 mb-5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#777] mr-1">Presets:</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#697386] mr-1">Presets:</span>
             <button
               type="button"
               onClick={() => applyPreset('default')}
-              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#1e1e1e] hover:bg-[#282828] text-white border border-[#333] transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f1f4f9] hover:bg-[#e3e8ee] text-white border border-[#e3e8ee] transition-colors cursor-pointer"
             >
               Dolby 3D Master (Default)
             </button>
             <button
               type="button"
               onClick={() => applyPreset('symphony')}
-              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#1e1e1e] hover:bg-[#282828] text-amber-300 border border-amber-500/30 transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f1f4f9] hover:bg-[#e3e8ee] text-amber-300 border border-amber-500/30 transition-colors cursor-pointer"
             >
               Grand Symphony Hall
             </button>
             <button
               type="button"
               onClick={() => applyPreset('diction')}
-              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#1e1e1e] hover:bg-[#282828] text-emerald-300 border border-emerald-500/30 transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f1f4f9] hover:bg-[#e3e8ee] text-emerald-300 border border-emerald-500/30 transition-colors cursor-pointer"
             >
               Intimate Diction
             </button>
             <button
               type="button"
               onClick={() => applyPreset('dry')}
-              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#1e1e1e] hover:bg-[#282828] text-[#aaa] border border-[#333] transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f1f4f9] hover:bg-[#e3e8ee] text-[#4f566b] border border-[#e3e8ee] transition-colors cursor-pointer"
             >
               100% Dry Clean Mix
             </button>
@@ -634,7 +634,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
               {/* The 4 Core Pillars Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Pillar 1: Direct Center Channel Anchor */}
-                <div className="bg-[#101010] p-4 rounded-xl border border-[#242424] space-y-2.5">
+                <div className="bg-[#ffffff] p-4 rounded-xl border border-[#eef2f7] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Compass className="w-4 h-4 text-emerald-400" />
@@ -652,15 +652,15 @@ export default function StudioPlayer({ jobResults, jobId }) {
                     value={centerAnchor}
                     onChange={(e) => setCenterAnchor(parseFloat(e.target.value))}
                     disabled={isRemixing}
-                    className="w-full h-1.5 bg-[#252525] rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                    className="w-full h-1.5 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-emerald-500"
                   />
-                  <p className="text-[11px] text-[#777] leading-relaxed">
+                  <p className="text-[11px] text-[#697386] leading-relaxed">
                     Preserves dead-center lead vocal presence for 100% diction & pitch clarity. Keeps vocals stationary and pristine in the center of the soundstage.
                   </p>
                 </div>
 
                 {/* Pillar 2: Ultra-Subtle 3D Stereo Spatializer */}
-                <div className="bg-[#101010] p-4 rounded-xl border border-[#242424] space-y-2.5">
+                <div className="bg-[#ffffff] p-4 rounded-xl border border-[#eef2f7] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Radio className="w-4 h-4 text-cyan-400" />
@@ -678,15 +678,15 @@ export default function StudioPlayer({ jobResults, jobId }) {
                     value={spatialDepth}
                     onChange={(e) => setSpatialDepth(parseFloat(e.target.value))}
                     disabled={isRemixing}
-                    className="w-full h-1.5 bg-[#252525] rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                    className="w-full h-1.5 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-cyan-400"
                   />
-                  <p className="text-[11px] text-[#777] leading-relaxed">
+                  <p className="text-[11px] text-[#697386] leading-relaxed">
                     Gentle Haas micro-delays (11.5ms L / 17.8ms R) + stationary reflections (95ms, 185ms, 275ms) + 200Hz-3.6kHz bandpass for transparent side width without circular panning.
                   </p>
                 </div>
 
                 {/* Pillar 3: Grand Hall Orchestra Reverb */}
-                <div className="bg-[#101010] p-4 rounded-xl border border-[#242424] space-y-2.5">
+                <div className="bg-[#ffffff] p-4 rounded-xl border border-[#eef2f7] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-amber-400" />
@@ -704,15 +704,15 @@ export default function StudioPlayer({ jobResults, jobId }) {
                     value={hallGoonj}
                     onChange={(e) => setHallGoonj(parseFloat(e.target.value))}
                     disabled={isRemixing}
-                    className="w-full h-1.5 bg-[#252525] rounded-lg appearance-none cursor-pointer accent-amber-400"
+                    className="w-full h-1.5 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-amber-400"
                   />
-                  <p className="text-[11px] text-[#777] leading-relaxed">
+                  <p className="text-[11px] text-[#697386] leading-relaxed">
                     Ultra-soft, delicate late diffusion tail with 4.5kHz high-cut absorption damping to prevent clutter or splash behind singing words.
                   </p>
                 </div>
 
                 {/* Pillar 4: Lead Vocal Presence */}
-                <div className="bg-[#101010] p-4 rounded-xl border border-[#242424] space-y-2.5">
+                <div className="bg-[#ffffff] p-4 rounded-xl border border-[#eef2f7] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Activity className="w-4 h-4 text-rose-400" />
@@ -730,9 +730,9 @@ export default function StudioPlayer({ jobResults, jobId }) {
                     value={presenceBoostDb}
                     onChange={(e) => setPresenceBoostDb(parseFloat(e.target.value))}
                     disabled={isRemixing}
-                    className="w-full h-1.5 bg-[#252525] rounded-lg appearance-none cursor-pointer accent-rose-400"
+                    className="w-full h-1.5 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-rose-400"
                   />
-                  <p className="text-[11px] text-[#777] leading-relaxed">
+                  <p className="text-[11px] text-[#697386] leading-relaxed">
                     Upper-mid presence lift (+2.8dB at 2.8kHz - 4.8kHz) for crystal clear lyric intelligibility and forward vocal prominence.
                   </p>
                 </div>
@@ -740,7 +740,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
 
               {/* Master Balance Controls Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="bg-[#101010] p-3.5 rounded-xl border border-[#242424] space-y-2">
+                <div className="bg-[#ffffff] p-3.5 rounded-xl border border-[#eef2f7] space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-white font-medium flex items-center gap-1.5">
                       <Mic2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -758,11 +758,11 @@ export default function StudioPlayer({ jobResults, jobId }) {
                     value={vocalGainDb}
                     onChange={(e) => setVocalGainDb(parseFloat(e.target.value))}
                     disabled={isRemixing}
-                    className="w-full h-1.5 bg-[#252525] rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                    className="w-full h-1.5 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-emerald-500"
                   />
                 </div>
 
-                <div className="bg-[#101010] p-3.5 rounded-xl border border-[#242424] space-y-2">
+                <div className="bg-[#ffffff] p-3.5 rounded-xl border border-[#eef2f7] space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-white font-medium flex items-center gap-1.5">
                       <Music className="w-3.5 h-3.5 text-indigo-400" />
@@ -780,7 +780,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                     value={instGainDb}
                     onChange={(e) => setInstGainDb(parseFloat(e.target.value))}
                     disabled={isRemixing}
-                    className="w-full h-1.5 bg-[#252525] rounded-lg appearance-none cursor-pointer accent-indigo-400"
+                    className="w-full h-1.5 bg-[#eef2f7] rounded-lg appearance-none cursor-pointer accent-indigo-400"
                   />
                 </div>
               </div>
@@ -788,8 +788,8 @@ export default function StudioPlayer({ jobResults, jobId }) {
           )}
 
           {/* Action Buttons Row */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-[#202020]">
-            <div className="flex items-center gap-2 text-xs text-[#777]">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-[#eef2f7]">
+            <div className="flex items-center gap-2 text-xs text-[#697386]">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Broadcast Normalization (-14 LUFS) & True-Peak Limiter (-0.5 dBFS)</span>
             </div>
@@ -799,7 +799,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                 type="button"
                 onClick={() => handleApplyRemix(true)}
                 disabled={isRemixing}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl font-bold text-xs bg-[#202020] hover:bg-[#282828] text-[#ccc] border border-[#333] transition-all cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl font-bold text-xs bg-[#eef2f7] hover:bg-[#e3e8ee] text-[#3c4257] border border-[#e3e8ee] transition-all cursor-pointer"
               >
                 Revert Clean Mix
               </button>
@@ -808,7 +808,7 @@ export default function StudioPlayer({ jobResults, jobId }) {
                 type="button"
                 onClick={() => handleApplyRemix(false)}
                 disabled={isRemixing}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 bg-[#10a37f] hover:bg-[#12b98f] text-black shadow-lg shadow-[#10a37f]/20 transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 bg-[#10a37f] hover:bg-[#0e9f7a] text-black shadow-lg shadow-[#10a37f]/20 transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRemixing ? 'animate-spin' : ''}`} />
                 <span>{isRemixing ? 'Remastering...' : 'Remaster with Custom Settings'}</span>

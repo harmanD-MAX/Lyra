@@ -5,8 +5,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
  * stay crisp at every size and cost nothing to render.
  * ------------------------------------------------------------------------- */
 
-const GOLD = '#e5a958';
-const TEAL = '#3fe0c5';
+const GOLD = '#635bff';
+const TEAL = '#00a99a';
 const ROSE = '#fb7185';
 
 /** Deterministic "messy take" waveform across [x0, x1] centred on y. */
@@ -31,7 +31,7 @@ const stepFrame = (children, label) => (
         <stop offset="100%" stopColor={TEAL} />
       </linearGradient>
     </defs>
-    <rect x="1" y="1" width="158" height="108" rx="16" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.07)" />
+    <rect x="1" y="1" width="158" height="108" rx="16" fill="rgba(10,37,64,0.02)" stroke="rgba(10,37,64,0.07)" />
     {children}
   </svg>
 );
@@ -39,18 +39,18 @@ const stepFrame = (children, label) => (
 const STEP_ART = {
   mode: () => stepFrame(
     <>
-      <rect x="18" y="30" width="58" height="50" rx="12" fill="rgba(229,169,88,0.14)" stroke={GOLD} />
+      <rect x="18" y="30" width="58" height="50" rx="12" fill="rgba(99,91,255,0.14)" stroke={GOLD} />
       <rect x="40" y="40" width="14" height="22" rx="7" fill={GOLD} />
       <path d="M34 58 Q34 70 47 70 Q60 70 60 58" stroke={GOLD} strokeWidth="2" fill="none" />
-      <rect x="84" y="30" width="58" height="50" rx="12" fill="rgba(63,224,197,0.08)" stroke="rgba(63,224,197,0.5)" />
+      <rect x="84" y="30" width="58" height="50" rx="12" fill="rgba(0,169,154,0.08)" stroke="rgba(0,169,154,0.5)" />
       <circle cx="113" cy="55" r="13" fill="none" stroke={TEAL} strokeWidth="2" />
       <circle cx="113" cy="55" r="3" fill={TEAL} />
-      <text x="47" y="96" textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.5)" fontFamily="JetBrains Mono">VOCAL TAKE</text>
-      <text x="113" y="96" textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.5)" fontFamily="JetBrains Mono">AI COVER</text>
+      <text x="47" y="96" textAnchor="middle" fontSize="8" fill="rgba(10,37,64,0.5)" fontFamily="JetBrains Mono">VOCAL TAKE</text>
+      <text x="113" y="96" textAnchor="middle" fontSize="8" fill="rgba(10,37,64,0.5)" fontFamily="JetBrains Mono">AI COVER</text>
     </>, 'Choose a mode'),
   source: () => stepFrame(
     <>
-      <rect x="22" y="22" width="116" height="40" rx="10" fill="none" stroke="rgba(255,255,255,0.25)" strokeDasharray="4 4" />
+      <rect x="22" y="22" width="116" height="40" rx="10" fill="none" stroke="rgba(10,37,64,0.25)" strokeDasharray="4 4" />
       <path d="M80 50 V32 M72 39 L80 31 L88 39" stroke={GOLD} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       {[['#22c55e', 'SPOTIFY', 30], ['#ef4444', 'YOUTUBE', 82]].map(([c, t, x]) => (
         <g key={t}>
@@ -61,23 +61,23 @@ const STEP_ART = {
     </>, 'Add a source'),
   voice: () => stepFrame(
     <>
-      {[[42, GOLD, 'AS'], [80, TEAL, 'SN'], [118, '#f472b6', 'KK']].map(([x, c, t], i) => (
+      {[[42, GOLD, 'AS'], [80, TEAL, 'SN'], [118, '#e5468f', 'KK']].map(([x, c, t], i) => (
         <g key={t}>
           <circle cx={x} cy="48" r={i === 0 ? 19 : 16} fill={`${c}22`} stroke={c} strokeWidth={i === 0 ? 2 : 1} />
           <text x={x} y="52" textAnchor="middle" fontSize="10" fontWeight="700" fill={c} fontFamily="Bricolage Grotesque, sans-serif">{t}</text>
         </g>
       ))}
-      <rect x="30" y="78" width="46" height="16" rx="8" fill="rgba(229,169,88,0.18)" stroke={GOLD} />
+      <rect x="30" y="78" width="46" height="16" rx="8" fill="rgba(99,91,255,0.18)" stroke={GOLD} />
       <text x="53" y="89" textAnchor="middle" fontSize="7.5" fill={GOLD} fontFamily="JetBrains Mono">RVC v2</text>
-      <rect x="84" y="78" width="46" height="16" rx="8" fill="none" stroke="rgba(63,224,197,0.5)" />
+      <rect x="84" y="78" width="46" height="16" rx="8" fill="none" stroke="rgba(0,169,154,0.5)" />
       <text x="107" y="89" textAnchor="middle" fontSize="7.5" fill={TEAL} fontFamily="JetBrains Mono">SEED-VC</text>
     </>, 'Pick a voice and engine'),
   tune: () => stepFrame(
     <>
-      {[0, 1, 2, 3].map((k) => <line key={k} x1="18" x2="142" y1={30 + k * 16} y2={30 + k * 16} stroke="rgba(255,255,255,0.06)" />)}
+      {[0, 1, 2, 3].map((k) => <line key={k} x1="18" x2="142" y1={30 + k * 16} y2={30 + k * 16} stroke="rgba(10,37,64,0.06)" />)}
       <path d={jaggedPath(18, 142, 55, 14, 40)} stroke={ROSE} strokeOpacity="0.6" strokeWidth="1.5" fill="none" strokeDasharray="1 3" />
       <path d="M18 62 H52 Q56 62 58 46 H96 Q100 46 102 62 H142" stroke={TEAL} strokeWidth="2.5" fill="none" strokeLinecap="round" />
-      <rect x="44" y="84" width="72" height="16" rx="8" fill="rgba(229,169,88,0.15)" stroke={GOLD} />
+      <rect x="44" y="84" width="72" height="16" rx="8" fill="rgba(99,91,255,0.15)" stroke={GOLD} />
       <circle cx="104" cy="92" r="5" fill={GOLD} />
       <text x="70" y="95" textAnchor="middle" fontSize="7.5" fill={GOLD} fontFamily="JetBrains Mono">FIX PITCH</text>
     </>, 'Fix pitch'),
@@ -85,18 +85,18 @@ const STEP_ART = {
     <>
       {[[30, 0.7, GOLD], [58, 0.45, GOLD], [86, 0.25, TEAL], [114, 0.6, TEAL]].map(([x, v, c]) => (
         <g key={x}>
-          <line x1={x} x2={x} y1="22" y2="86" stroke="rgba(255,255,255,0.12)" strokeWidth="3" strokeLinecap="round" />
+          <line x1={x} x2={x} y1="22" y2="86" stroke="rgba(10,37,64,0.12)" strokeWidth="3" strokeLinecap="round" />
           <line x1={x} x2={x} y1={86 - v * 64} y2="86" stroke={c} strokeWidth="3" strokeLinecap="round" />
-          <rect x={x - 8} y={80 - v * 64} width="16" height="10" rx="3" fill="#15171c" stroke={c} />
+          <rect x={x - 8} y={80 - v * 64} width="16" height="10" rx="3" fill="#f6f9fc" stroke={c} />
         </g>
       ))}
-      <text x="80" y="102" textAnchor="middle" fontSize="7" fill="rgba(255,255,255,0.45)" fontFamily="JetBrains Mono">VOCAL · MUSIC · REVERB · DEPTH</text>
+      <text x="80" y="102" textAnchor="middle" fontSize="7" fill="rgba(10,37,64,0.45)" fontFamily="JetBrains Mono">VOCAL · MUSIC · REVERB · DEPTH</text>
     </>, 'Mix'),
   export: () => stepFrame(
     <>
       {[['WAV', GOLD], ['MP3', GOLD], ['STEMS', TEAL], ['MIDI', TEAL]].map(([t, c], i) => (
         <g key={t} transform={`translate(${20 + i * 31} 26)`}>
-          <path d="M0 0 H18 L26 8 V44 H0 Z" fill="rgba(255,255,255,0.03)" stroke={c} strokeOpacity="0.7" />
+          <path d="M0 0 H18 L26 8 V44 H0 Z" fill="rgba(10,37,64,0.03)" stroke={c} strokeOpacity="0.7" />
           <path d="M18 0 V8 H26" fill="none" stroke={c} strokeOpacity="0.7" />
           <text x="13" y="30" textAnchor="middle" fontSize="6.5" fill={c} fontFamily="JetBrains Mono">{t}</text>
         </g>
@@ -153,19 +153,19 @@ export function TuneIllustration() {
       </defs>
       {[0, 1, 2, 3].map((r) => (
         <g key={r}>
-          <rect x="0" y={rowY(r) - 20} width={W} height="40" fill={r % 2 ? 'rgba(255,255,255,0.018)' : 'transparent'} />
-          <line x1="28" x2={W} y1={rowY(r)} y2={rowY(r)} stroke="rgba(255,255,255,0.07)" />
-          <text x="6" y={rowY(r) + 3} fontSize="10" fill="rgba(255,255,255,0.35)" fontFamily="JetBrains Mono">{names[r]}4</text>
+          <rect x="0" y={rowY(r) - 20} width={W} height="40" fill={r % 2 ? 'rgba(10,37,64,0.018)' : 'transparent'} />
+          <line x1="28" x2={W} y1={rowY(r)} y2={rowY(r)} stroke="rgba(10,37,64,0.07)" />
+          <text x="6" y={rowY(r) + 3} fontSize="10" fill="rgba(10,37,64,0.35)" fontFamily="JetBrains Mono">{names[r]}4</text>
         </g>
       ))}
       {notes.map(([a, b, r]) => (
-        <rect key={a} x={a + 2} y={rowY(r) - 7} width={b - a - 4} height="14" rx="5" fill="rgba(229,169,88,0.08)" stroke="rgba(229,169,88,0.25)" />
+        <rect key={a} x={a + 2} y={rowY(r) - 7} width={b - a - 4} height="14" rx="5" fill="rgba(99,91,255,0.08)" stroke="rgba(99,91,255,0.25)" />
       ))}
       <path d={rawPath} fill="none" stroke={ROSE} strokeOpacity="0.75" strokeWidth="1.8" strokeDasharray="1 4" strokeLinecap="round" />
       <path d={fixedPath} fill="none" stroke="url(#tune-g)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="draw-line" style={{ '--len': 900 }} />
       <g fontFamily="JetBrains Mono" fontSize="10">
-        <circle cx="30" cy="262" r="4" fill={ROSE} /><text x="40" y="266" fill="rgba(255,255,255,0.6)">your take</text>
-        <circle cx="130" cy="262" r="4" fill={GOLD} /><text x="140" y="266" fill="rgba(255,255,255,0.6)">after Lyra (vibrato kept on long notes)</text>
+        <circle cx="30" cy="262" r="4" fill={ROSE} /><text x="40" y="266" fill="rgba(10,37,64,0.6)">your take</text>
+        <circle cx="130" cy="262" r="4" fill={GOLD} /><text x="140" y="266" fill="rgba(10,37,64,0.6)">after Lyra (vibrato kept on long notes)</text>
       </g>
     </svg>
   );
@@ -202,19 +202,19 @@ export function BenchmarkChart({ metric }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${metric.label}: Lyra ${fmt(lyra)}, typical ${fmt(base)}`}>
         {ticks.filter((t, i) => !narrow || i % 2 === 0 || i === ticks.length - 1).map((t) => (
           <g key={t}>
-            <line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 30} stroke="rgba(255,255,255,0.06)" />
-            <text x={x(t)} y={H - 14} textAnchor="middle" fontSize="10" fill="rgba(255,255,255,0.4)" fontFamily="JetBrains Mono">{t.toLocaleString()}</text>
+            <line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 30} stroke="rgba(10,37,64,0.06)" />
+            <text x={x(t)} y={H - 14} textAnchor="middle" fontSize="10" fill="rgba(10,37,64,0.4)" fontFamily="JetBrains Mono">{t.toLocaleString()}</text>
           </g>
         ))}
-        <line x1={L} x2={L} y1={top - 6} y2={H - 30} stroke="rgba(255,255,255,0.25)" />
+        <line x1={L} x2={L} y1={top - 6} y2={H - 30} stroke="rgba(10,37,64,0.25)" />
         {rows.map((r, i) => {
           const y = top + i * (barH + gap);
           const w = Math.max(4, x(r.v) - L);
           return (
             <g key={r.key} onMouseEnter={() => setHover(r.key)} onMouseLeave={() => setHover(null)} style={{ cursor: 'default' }}>
               <rect x="0" y={y - 8} width={W} height={barH + 16} fill="transparent" />
-              <text x={L - 12} y={y + 13} textAnchor="end" fontSize="12.5" fontWeight="600" fill="rgba(255,255,255,0.9)" fontFamily="Inter, sans-serif">{narrow && r.key === 'base' ? 'Typical' : r.label}</text>
-              {!narrow && <text x={L - 12} y={y + 27} textAnchor="end" fontSize="9.5" fill="rgba(255,255,255,0.4)" fontFamily="JetBrains Mono">{r.sub}</text>}
+              <text x={L - 12} y={y + 13} textAnchor="end" fontSize="12.5" fontWeight="600" fill="rgba(10,37,64,0.9)" fontFamily="Inter, sans-serif">{narrow && r.key === 'base' ? 'Typical' : r.label}</text>
+              {!narrow && <text x={L - 12} y={y + 27} textAnchor="end" fontSize="9.5" fill="rgba(10,37,64,0.4)" fontFamily="JetBrains Mono">{r.sub}</text>}
               <rect
                 key={`${metric.id}-${r.key}`}
                 x={L}
@@ -233,7 +233,7 @@ export function BenchmarkChart({ metric }) {
                 textAnchor={x(r.v) + 8 > W - 70 ? 'end' : 'start'}
                 fontSize="13"
                 fontWeight="700"
-                fill={x(r.v) + 8 > W - 70 ? '#0b0c0f' : 'rgba(255,255,255,0.92)'}
+                fill={x(r.v) + 8 > W - 70 ? '#0b0c0f' : 'rgba(10,37,64,0.92)'}
                 fontFamily="JetBrains Mono"
               >
                 {fmt(r.v)}
@@ -244,7 +244,7 @@ export function BenchmarkChart({ metric }) {
       </svg>
       <div className="flex items-center justify-between text-[11px] font-mono text-white/40 mt-1 px-1">
         <span>{metric.axis}</span>
-        <span className={better === 'lower' ? 'text-[#3fe0c5]' : 'text-[#e5a958]'}>{better === 'lower' ? '← lower is better' : 'higher is better →'}</span>
+        <span className={better === 'lower' ? 'text-[#00a99a]' : 'text-[#635bff]'}>{better === 'lower' ? '← lower is better' : 'higher is better →'}</span>
       </div>
     </div>
   );

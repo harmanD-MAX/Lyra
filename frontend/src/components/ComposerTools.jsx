@@ -29,7 +29,7 @@ function PianoRoll({ notes }) {
     const rowH = h / (hi - lo + 1);
     for (let m = lo; m <= hi; m++) {
       const black = [1, 3, 6, 8, 10].includes(m % 12);
-      ctx.fillStyle = black ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.025)';
+      ctx.fillStyle = black ? 'rgba(10,37,64,0.06)' : 'rgba(10,37,64,0.02)';
       ctx.fillRect(0, h - (m - lo + 1) * rowH, w, rowH);
     }
     for (const n of notes) {
@@ -37,8 +37,8 @@ function PianoRoll({ notes }) {
       const nw = Math.max(2, ((n.end - n.start) / end) * w);
       const y = h - (n.note - lo + 1) * rowH;
       const a = 0.45 + 0.55 * (n.velocity / 127);
-      ctx.fillStyle = `rgba(229,169,88,${a})`;
-      ctx.shadowColor = 'rgba(229,169,88,0.6)';
+      ctx.fillStyle = `rgba(99,91,255,${a})`;
+      ctx.shadowColor = 'rgba(99,91,255,0.6)';
       ctx.shadowBlur = 6;
       ctx.fillRect(x, y + 1, nw, Math.max(2, rowH - 2));
     }
@@ -86,8 +86,8 @@ export default function ComposerTools({ open, onClose, job, onRerendered }) {
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm animate-fadeIn" onClick={onClose}>
-      <div className="panel rim-glow w-full max-w-3xl max-h-[92vh] overflow-y-auto !bg-[#0f1115] animate-scaleIn" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0f1115]/95 backdrop-blur rounded-t-3xl">
+      <div className="panel rim-glow w-full max-w-3xl max-h-[92vh] overflow-y-auto !bg-[#ffffff] animate-scaleIn" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#ffffff]/95 backdrop-blur rounded-t-3xl">
           <div>
             <h2 className="text-lg font-bold" style={{ fontFamily: "var(--font-display)" }}>Composer tools</h2>
             <p className="text-xs text-white/50">Stems, MIDI and section re-render for your DAW.</p>
@@ -142,7 +142,7 @@ export default function ComposerTools({ open, onClose, job, onRerendered }) {
 
           {/* Re-render */}
           <section className="panel-inset p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-white/85 flex items-center gap-2"><RefreshCw className="w-4 h-4 text-[#3fe0c5]" /> Re-render a section</h3>
+            <h3 className="text-sm font-semibold text-white/85 flex items-center gap-2"><RefreshCw className="w-4 h-4 text-[#00a99a]" /> Re-render a section</h3>
             {!canRerender ? (
               <p className="text-sm text-white/45">Available for renders made with a voice model.</p>
             ) : (
@@ -155,7 +155,7 @@ export default function ComposerTools({ open, onClose, job, onRerendered }) {
                   ].map(([label, val, set, step]) => (
                     <label key={label} className="block">
                       <span className="text-white/60">{label}</span>
-                      <input type="number" step={step} value={val} onChange={(e) => set(parseFloat(e.target.value) || 0)} className="mt-1 w-full bg-black/35 border border-white/10 rounded-xl px-3 h-10 text-sm font-mono outline-none focus:border-[#e5a958]/55" />
+                      <input type="number" step={step} value={val} onChange={(e) => set(parseFloat(e.target.value) || 0)} className="mt-1 w-full bg-black/35 border border-white/10 rounded-xl px-3 h-10 text-sm font-mono outline-none focus:border-[#635bff]/55" />
                     </label>
                   ))}
                 </div>

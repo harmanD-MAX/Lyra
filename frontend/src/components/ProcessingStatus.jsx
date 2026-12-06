@@ -38,23 +38,23 @@ export default function ProcessingStatus({ job, selectedModel, onReset }) {
 
   return (
     <div className="panel rim-glow p-6 sm:p-8 overflow-hidden">
-      <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl pointer-events-none bg-[#e5a958]/10" />
+      <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl pointer-events-none bg-[#635bff]/10" />
 
       <div className="relative grid md:grid-cols-[200px_1fr] gap-6 items-center">
         {/* 3D voice orb pulses while the pipeline runs */}
         <div className="relative mx-auto w-44 h-44 md:w-[200px] md:h-[200px]">
-          <Suspense fallback={<div className="absolute inset-6 rounded-full bg-[radial-gradient(circle,rgba(229,169,88,0.35),transparent_70%)] animate-pulse" />}>
+          <Suspense fallback={<div className="absolute inset-6 rounded-full bg-[radial-gradient(circle,rgba(99,91,255,0.35),transparent_70%)] animate-pulse" />}>
           <VoiceOrb
             className="absolute inset-0"
             active={isProcessing}
-            colorA={isError ? '#fb7185' : '#e5a958'}
-            colorB={isError ? '#fda4af' : '#3fe0c5'}
+            colorA={isError ? '#fb7185' : '#635bff'}
+            colorB={isError ? '#fda4af' : '#00a99a'}
             interactive={false}
             scale={0.62}
           />
           </Suspense>
           <div className="absolute inset-0 grid place-items-center pointer-events-none">
-            <span className="text-2xl font-bold font-mono text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">{progress}%</span>
+            <span className="text-2xl font-bold font-mono text-white ">{progress}%</span>
           </div>
         </div>
 
@@ -62,14 +62,14 @@ export default function ProcessingStatus({ job, selectedModel, onReset }) {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                {isProcessing && <span className="eq-loader text-[#e5a958]"><span /><span /><span /><span /></span>}
+                {isProcessing && <span className="eq-loader text-[#635bff]"><span /><span /><span /><span /></span>}
                 {isCompleted && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                 {isError && <AlertTriangle className="w-4 h-4 text-rose-400" />}
                 <span className="eyebrow text-white/50">{job.status}</span>
               </div>
               <h3 className="mt-2 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                {isProcessing && <>Rendering with <span className="font-accent text-[#e5a958]">{singerName}</span></>}
-                {isCompleted && <>Ready — sung by <span className="font-accent text-[#e5a958]">{singerName}</span></>}
+                {isProcessing && <>Rendering with <span className="font-accent text-[#635bff]">{singerName}</span></>}
+                {isCompleted && <>Ready — sung by <span className="font-accent text-[#635bff]">{singerName}</span></>}
                 {isError && 'The render stopped'}
               </h3>
               <p className={`mt-1 text-sm truncate ${isError ? "text-rose-300 font-medium" : "text-white/55"}`}>{isError ? (job.error || job.message || 'An error occurred during rendering.') : (job.message || 'Running the voice pipeline…')}</p>
@@ -109,11 +109,11 @@ export default function ProcessingStatus({ job, selectedModel, onReset }) {
               const active = progress >= stage.min && progress < stage.max;
               return (
                 <div key={stage.name} className="min-w-0">
-                  <div className={`h-1 rounded-full mb-2.5 transition-colors duration-500 ${done ? 'bg-[#e5a958]' : active ? 'bg-[#e5a958]/50' : 'bg-white/10'}`} />
+                  <div className={`h-1 rounded-full mb-2.5 transition-colors duration-500 ${done ? 'bg-[#635bff]' : active ? 'bg-[#635bff]/50' : 'bg-white/10'}`} />
                   <div className="flex items-center gap-1.5">
                     <span className={`w-6 h-6 rounded-lg grid place-items-center shrink-0 border transition-colors ${
                       done
-                        ? 'bg-[#e5a958]/15 border-[#e5a958]/40 text-[#e5a958]'
+                        ? 'bg-[#635bff]/15 border-[#635bff]/40 text-[#635bff]'
                         : active
                         ? 'bg-white/10 border-white/25 text-white'
                         : 'bg-white/[0.03] border-white/10 text-white/30'

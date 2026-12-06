@@ -39,18 +39,18 @@ export default function DownloadHelper({ open, onClose }) {
 
   const Step = ({ n, children }) => (
     <li className="flex gap-3">
-      <span className="w-6 h-6 rounded-full grid place-items-center bg-[#e5a958]/15 text-[#e5a958] text-xs font-bold shrink-0">{n}</span>
+      <span className="w-6 h-6 rounded-full grid place-items-center bg-[#635bff]/15 text-[#635bff] text-xs font-bold shrink-0">{n}</span>
       <div className="text-sm text-white/80 leading-relaxed">{children}</div>
     </li>
   );
 
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm animate-fadeIn" onClick={onClose}>
-      <div className="panel rim-glow w-full max-w-lg max-h-[92vh] overflow-y-auto !bg-[#0f1115] p-6 space-y-5 animate-scaleIn" onClick={(e) => e.stopPropagation()}>
+      <div className="panel rim-glow w-full max-w-lg max-h-[92vh] overflow-y-auto !bg-[#ffffff] p-6 space-y-5 animate-scaleIn" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
-              <Laptop className="w-5 h-5 text-[#e5a958]" /> Download through your computer
+              <Laptop className="w-5 h-5 text-[#635bff]" /> Download through your computer
             </h2>
             <p className="text-xs text-white/50 mt-1">
               YouTube and Instagram block downloads from cloud servers like Colab, but not from home internet.
@@ -80,17 +80,17 @@ export default function DownloadHelper({ open, onClose }) {
             <div className="text-[11px] text-white/45 mt-1.5">A small zip, already set up with your Lyra address and a private key.</div>
           </Step>
           <Step n={2}>
-            Install <a className="text-[#e5a958] underline" href="https://www.python.org/downloads/" target="_blank" rel="noreferrer">Python 3</a> if
+            Install <a className="text-[#635bff] underline" href="https://www.python.org/downloads/" target="_blank" rel="noreferrer">Python 3</a> if
             you don't have it (Windows: tick <i>Add python.exe to PATH</i>), and{' '}
-            <a className="text-[#e5a958] underline" href="https://deno.com" target="_blank" rel="noreferrer">Deno</a> for YouTube. Only once.
+            <a className="text-[#635bff] underline" href="https://deno.com" target="_blank" rel="noreferrer">Deno</a> for YouTube. Only once.
           </Step>
           <Step n={3}>
             Unzip it and start it:
             <div className="text-[12px] text-white/60 mt-1 space-y-0.5">
-              <div><b>Windows:</b> double-click <code className="text-[#3fe0c5]">start-helper.bat</code></div>
+              <div><b>Windows:</b> double-click <code className="text-[#00a99a]">start-helper.bat</code></div>
               <div>
-                <b>Mac:</b> open <b>Terminal</b>, type <code className="text-[#3fe0c5]">bash </code> (with a space), drag{' '}
-                <code className="text-[#3fe0c5]">start-helper.command</code> into the Terminal window and press Enter.
+                <b>Mac:</b> open <b>Terminal</b>, type <code className="text-[#00a99a]">bash </code> (with a space), drag{' '}
+                <code className="text-[#00a99a]">start-helper.command</code> into the Terminal window and press Enter.
                 <div className="text-white/40">Double-clicking it shows "Apple could not verify..." because it isn't from the App Store;
                   Terminal avoids that, or allow it once in System Settings → Privacy &amp; Security → Open Anyway.</div>
               </div>

@@ -58,7 +58,7 @@ void main(){
  * A living "voice" orb: noise-displaced sphere, particle halo and orbit rings.
  * Reacts to the cursor; pauses when off-screen.
  */
-export default function VoiceOrb({ className = '', colorA = '#e5a958', colorB = '#3fe0c5', scale = 1, interactive = true, active = false, levelRef = null }) {
+export default function VoiceOrb({ className = '', colorA = '#635bff', colorB = '#00a99a', scale = 1, interactive = true, active = false, levelRef = null }) {
   const [wrapRef, inView] = useInView();
   const mountRef = useRef(null);
   const inViewRef = useRef(inView);

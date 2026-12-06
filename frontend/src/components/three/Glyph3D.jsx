@@ -52,7 +52,7 @@ const BUILDERS = {
   melody: (t, ctx, P, A, B) => {
     for (let lane = 0; lane < 5; lane++) {
       const y = (lane - 2) * 0.45;
-      line(ctx, P(-1.6, y, 0), P(1.6, y, 0), 'rgba(255,255,255,0.12)');
+      line(ctx, P(-1.6, y, 0), P(1.6, y, 0), 'rgba(10,37,64,0.12)');
     }
     for (let i = 0; i < 28; i++) {
       const x = -1.5 + (i / 27) * 3;
@@ -147,7 +147,7 @@ function ring(ctx, P, rad, col, alpha, seg) {
   ctx.stroke();
 }
 
-export default function Glyph3D({ kind, colorA = '#e5a958', colorB = '#3fe0c5', rate, className = '', tilt = 0.45, zoom = 0.9 }) {
+export default function Glyph3D({ kind, colorA = '#635bff', colorB = '#00a99a', rate, className = '', tilt = 0.45, zoom = 0.9 }) {
   const [wrapRef, inView] = useInView('100px');
   const canvasRef = useRef(null);
   const inViewRef = useRef(inView);
@@ -177,7 +177,7 @@ export default function Glyph3D({ kind, colorA = '#e5a958', colorB = '#3fe0c5', 
       const rotY = t * 0.35 + hover.current.x * 0.8;
       const rotX = tilt + hover.current.y * 0.4;
       const P = (x, y, z) => project(x, y, z, rotY, rotX, w, h, zoom);
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'source-over';
       build(t, ctx, P, A, B, { rate });
       ctx.globalCompositeOperation = 'source-over';
       if (still) cancelAnimationFrame(raf);

@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import VoiceRing from '../VoiceRing';
 
 const VOICES = [
-  { id: 'arijit_singh', name: 'Arijit Singh', initials: 'AS', color: [229, 169, 88], tag: 'Soulful · warm' },
-  { id: 'sonu_nigam', name: 'Sonu Nigam', initials: 'SN', color: [63, 224, 197], tag: 'Classical · bright' },
-  { id: 'kk', name: 'KK', initials: 'KK', color: [244, 114, 182], tag: 'Rock · power' },
+  { id: 'arijit_singh', name: 'Arijit Singh', initials: 'AS', color: [99, 91, 255], tag: 'Soulful · warm' },
+  { id: 'sonu_nigam', name: 'Sonu Nigam', initials: 'SN', color: [0, 169, 154], tag: 'Classical · bright' },
+  { id: 'kk', name: 'KK', initials: 'KK', color: [229, 70, 143], tag: 'Rock · power' },
   { id: 'raw', name: 'Your voice', initials: 'You', color: [167, 139, 250], tag: 'In tune · yours' },
 ];
 

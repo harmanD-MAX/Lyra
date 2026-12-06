@@ -168,7 +168,7 @@ export default function InputSection({
   };
 
   return (
-    <div className="bg-[#171717] border border-[#282828] rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+    <div className="bg-[#ffffff] border border-[#e3e8ee] rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
       {/* 3 Main Choice Tabs */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -176,13 +176,13 @@ export default function InputSection({
             <Radio className="w-4 h-4 text-[#10a37f]" />
             Audio Ingestion Source
           </h3>
-          <p className="text-xs text-[#888] mt-0.5">
+          <p className="text-xs text-[#697386] mt-0.5">
             Choose an audio source to transform with your selected artist persona:
           </p>
         </div>
 
         {/* 4 Options Switcher in one straight line */}
-        <div className="grid grid-cols-4 gap-1 p-1 bg-[#101010] rounded-xl border border-[#262626] w-full sm:w-auto">
+        <div className="grid grid-cols-4 gap-1 p-1 bg-[#ffffff] rounded-xl border border-[#eef2f7] w-full sm:w-auto">
           <button
             type="button"
             onClick={() => { setMode('file'); setAudioFile(null); }}
@@ -190,7 +190,7 @@ export default function InputSection({
             className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               mode === 'file'
                 ? 'bg-[#10a37f] text-black shadow-md font-bold'
-                : 'text-[#888] hover:text-[#ddd]'
+                : 'text-[#697386] hover:text-[#2a2f45]'
             }`}
           >
             <UploadCloud className="w-3.5 h-3.5 shrink-0" />
@@ -204,7 +204,7 @@ export default function InputSection({
             className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               mode === 'record'
                 ? 'bg-[#10a37f] text-black shadow-md font-bold'
-                : 'text-[#888] hover:text-[#ddd]'
+                : 'text-[#697386] hover:text-[#2a2f45]'
             }`}
           >
             <Mic className="w-3.5 h-3.5 shrink-0" />
@@ -218,7 +218,7 @@ export default function InputSection({
             className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               mode === 'youtube'
                 ? 'bg-[#10a37f] text-black shadow-md font-bold'
-                : 'text-[#888] hover:text-[#ddd]'
+                : 'text-[#697386] hover:text-[#2a2f45]'
             }`}
           >
             <YoutubeIcon className="w-3.5 h-3.5 shrink-0" />
@@ -232,7 +232,7 @@ export default function InputSection({
             className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
               mode === 'spotify'
                 ? 'bg-[#1DB954] text-black shadow-md font-bold'
-                : 'text-[#888] hover:text-[#1DB954]'
+                : 'text-[#697386] hover:text-[#1DB954]'
             }`}
           >
             <SpotifyIcon className="w-3.5 h-3.5 shrink-0" />
@@ -254,7 +254,7 @@ export default function InputSection({
               className={`border border-dashed rounded-2xl p-10 sm:p-12 text-center cursor-pointer transition-all ${
                 dragActive
                   ? 'border-[#10a37f] bg-[#10a37f]/10 scale-[1.01]'
-                  : 'border-[#2d2d2d] hover:border-[#404040] bg-[#121212] hover:bg-[#151515]'
+                  : 'border-[#e3e8ee] hover:border-[#404040] bg-[#ffffff] hover:bg-[#f6f9fc]'
               }`}
             >
               <input
@@ -265,13 +265,13 @@ export default function InputSection({
                 className="hidden"
                 disabled={disabled}
               />
-              <div className="w-14 h-14 rounded-2xl bg-[#1c1c1c] border border-[#333] mx-auto flex items-center justify-center mb-3.5 text-[#10a37f]">
+              <div className="w-14 h-14 rounded-2xl bg-[#1c1c1c] border border-[#e3e8ee] mx-auto flex items-center justify-center mb-3.5 text-[#10a37f]">
                 <UploadCloud className="w-7 h-7" />
               </div>
               <p className="text-sm font-bold text-white mb-1">
                 Drop Audio File or Browse Computer
               </p>
-              <p className="text-xs text-[#777] mb-4">
+              <p className="text-xs text-[#697386] mb-4">
                 Supports WAV, MP3, FLAC, M4A, AAC (Lossless recommended)
               </p>
               <div className="inline-flex items-center gap-1.5 text-[11px] text-[#10a37f] bg-[#10a37f]/10 px-3 py-1 rounded-full border border-[#10a37f]/25 font-medium">
@@ -280,14 +280,14 @@ export default function InputSection({
               </div>
             </div>
           ) : (
-            <div className="bg-[#121212] border border-[#2d2d2d] rounded-2xl p-4.5 flex items-center justify-between gap-4">
+            <div className="bg-[#ffffff] border border-[#e3e8ee] rounded-2xl p-4.5 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-xl bg-[#1f1f1f] border border-[#333] flex items-center justify-center text-[#10a37f]">
+                <div className="w-11 h-11 rounded-xl bg-[#f1f4f9] border border-[#e3e8ee] flex items-center justify-center text-[#10a37f]">
                   <FileAudio className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-white break-all">{audioFile.name}</h4>
-                  <p className="text-[11px] text-[#888]">
+                  <p className="text-[11px] text-[#697386]">
                     {(audioFile.size / (1024 * 1024)).toFixed(2)} MB • Stems ready for neural conversion
                   </p>
                 </div>
@@ -296,9 +296,9 @@ export default function InputSection({
                 type="button"
                 onClick={() => setAudioFile(null)}
                 disabled={disabled}
-                className="px-3 py-1.5 rounded-xl bg-[#222] hover:bg-[#2c2c2c] text-xs font-semibold text-[#ccc] flex items-center gap-1.5 transition-colors cursor-pointer border border-[#333]"
+                className="px-3 py-1.5 rounded-xl bg-[#eef2f7] hover:bg-[#e3e8ee] text-xs font-semibold text-[#3c4257] flex items-center gap-1.5 transition-colors cursor-pointer border border-[#e3e8ee]"
               >
-                <X className="w-3.5 h-3.5 text-[#888]" />
+                <X className="w-3.5 h-3.5 text-[#697386]" />
                 Remove
               </button>
             </div>
@@ -308,14 +308,14 @@ export default function InputSection({
 
       {/* OPTION 2: Live Microphone Recording */}
       {mode === 'record' && (
-        <div className="bg-[#121212] border border-[#2d2d2d] rounded-2xl p-8 sm:p-10 text-center">
+        <div className="bg-[#ffffff] border border-[#e3e8ee] rounded-2xl p-8 sm:p-10 text-center">
           {!recordedAudioUrl ? (
             <div className="max-w-md mx-auto space-y-5">
               <div className="relative inline-block">
                 <div className={`w-20 h-20 rounded-full flex items-center justify-center transition-all ${
                   isRecording
                     ? 'bg-[#10a37f] text-black shadow-xl shadow-[#10a37f]/40 scale-105 animate-pulse'
-                    : 'bg-[#1c1c1c] border border-[#333] text-[#aaa] hover:border-[#10a37f] hover:text-white'
+                    : 'bg-[#1c1c1c] border border-[#e3e8ee] text-[#4f566b] hover:border-[#10a37f] hover:text-white'
                 }`}>
                   <Mic className="w-8 h-8" />
                 </div>
@@ -331,7 +331,7 @@ export default function InputSection({
                 <h3 className="text-base font-bold text-white">
                   {isRecording ? 'Capturing Vocal Signal...' : 'Studio Microphone Capture'}
                 </h3>
-                <p className="text-xs text-[#888] mt-1">
+                <p className="text-xs text-[#697386] mt-1">
                   {isRecording
                     ? 'Sing or speak into your microphone. Click Stop when finished.'
                     : 'Your vocal performance will be analyzed with sub-cent pitch alignment.'}
@@ -350,7 +350,7 @@ export default function InputSection({
                     type="button"
                     onClick={startRecording}
                     disabled={disabled}
-                    className="px-6 py-3 rounded-xl font-bold text-xs text-black bg-[#10a37f] hover:bg-[#12b98f] shadow-lg shadow-[#10a37f]/20 transition-all flex items-center gap-2 cursor-pointer"
+                    className="px-6 py-3 rounded-xl font-bold text-xs text-black bg-[#10a37f] hover:bg-[#0e9f7a] shadow-lg shadow-[#10a37f]/20 transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <Mic className="w-3.5 h-3.5" />
                     <span>Start Recording</span>
@@ -389,7 +389,7 @@ export default function InputSection({
                   </button>
                   <div className="text-left">
                     <p className="text-xs font-bold text-white">Vocal Performance Capture</p>
-                    <p className="text-[11px] text-[#888]">Duration: {formatTimer(recordingTime)}</p>
+                    <p className="text-[11px] text-[#697386]">Duration: {formatTimer(recordingTime)}</p>
                   </div>
                 </div>
 
@@ -397,7 +397,7 @@ export default function InputSection({
                   type="button"
                   onClick={resetRecording}
                   disabled={disabled}
-                  className="px-3 py-1.5 rounded-lg bg-[#242424] hover:bg-[#2c2c2c] text-xs font-semibold text-[#ccc] flex items-center gap-1.5 transition-colors cursor-pointer border border-[#333]"
+                  className="px-3 py-1.5 rounded-lg bg-[#eef2f7] hover:bg-[#e3e8ee] text-xs font-semibold text-[#3c4257] flex items-center gap-1.5 transition-colors cursor-pointer border border-[#e3e8ee]"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Re-record</span>
@@ -425,7 +425,7 @@ export default function InputSection({
         <div className="space-y-2.5">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <YoutubeIcon className="w-4 h-4 text-[#888]" />
+              <YoutubeIcon className="w-4 h-4 text-[#697386]" />
             </div>
             <input
               type="url"
@@ -433,10 +433,10 @@ export default function InputSection({
               value={youtubeUrl}
               onChange={(e) => setYoutubeUrl(e.target.value)}
               disabled={disabled}
-              className="w-full pl-11 pr-4 py-3.5 bg-[#121212] border border-[#2d2d2d] rounded-2xl text-xs sm:text-sm text-white placeholder-[#666] focus:outline-none focus:border-[#10a37f] focus:ring-1 focus:ring-[#10a37f] transition-all font-medium"
+              className="w-full pl-11 pr-4 py-3.5 bg-[#ffffff] border border-[#e3e8ee] rounded-2xl text-xs sm:text-sm text-white placeholder-[#8792a2] focus:outline-none focus:border-[#10a37f] focus:ring-1 focus:ring-[#10a37f] transition-all font-medium"
             />
           </div>
-          <p className="text-[11px] text-[#777] pl-1">
+          <p className="text-[11px] text-[#697386] pl-1">
             Accepts any public YouTube link. Demucs isolates vocals and backing tracks automatically.
           </p>
         </div>
@@ -455,14 +455,14 @@ export default function InputSection({
               value={spotifyUrl || ''}
               onChange={(e) => setSpotifyUrl(e.target.value)}
               disabled={disabled}
-              className="w-full pl-11 pr-10 py-3.5 bg-[#121212] border border-[#2d2d2d] rounded-2xl text-xs sm:text-sm text-white placeholder-[#666] focus:outline-none focus:border-[#1DB954] focus:ring-1 focus:ring-[#1DB954] transition-all font-medium"
+              className="w-full pl-11 pr-10 py-3.5 bg-[#ffffff] border border-[#e3e8ee] rounded-2xl text-xs sm:text-sm text-white placeholder-[#8792a2] focus:outline-none focus:border-[#1DB954] focus:ring-1 focus:ring-[#1DB954] transition-all font-medium"
             />
             {spotifyUrl && (
               <button
                 type="button"
                 onClick={() => setSpotifyUrl('')}
                 disabled={disabled}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#666] hover:text-white transition-colors cursor-pointer"
+                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#8792a2] hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -471,14 +471,14 @@ export default function InputSection({
 
           {/* Live Preview Card */}
           {isFetchingSpotify && (
-            <div className="flex items-center gap-2.5 px-4 py-3 bg-[#151515] border border-[#252525] rounded-xl text-xs text-[#aaa]">
+            <div className="flex items-center gap-2.5 px-4 py-3 bg-[#f6f9fc] border border-[#eef2f7] rounded-xl text-xs text-[#4f566b]">
               <Loader2 className="w-4 h-4 animate-spin text-[#1DB954]" />
               <span>Fetching track details and cover artwork from Spotify...</span>
             </div>
           )}
 
           {spotifyMeta && !isFetchingSpotify && (
-            <div className="flex items-center gap-3.5 p-3.5 bg-gradient-to-r from-[#14231b] to-[#121212] border border-[#1DB954]/30 rounded-xl shadow-lg transition-all animate-fadeIn">
+            <div className="flex items-center gap-3.5 p-3.5 bg-gradient-to-r from-[#14231b] to-[#ffffff] border border-[#1DB954]/30 rounded-xl shadow-lg transition-all animate-fadeIn">
               {spotifyMeta.thumbnail ? (
                 <img
                   src={spotifyMeta.thumbnail}
@@ -496,13 +496,13 @@ export default function InputSection({
                     Spotify Track Ready
                   </span>
                   {spotifyMeta.duration > 0 && (
-                    <span className="text-[10px] text-[#888] font-mono">
+                    <span className="text-[10px] text-[#697386] font-mono">
                       {Math.floor(spotifyMeta.duration / 60)}:{(spotifyMeta.duration % 60).toString().padStart(2, '0')}
                     </span>
                   )}
                 </div>
                 <h4 className="text-sm font-bold text-white truncate">{spotifyMeta.title}</h4>
-                <p className="text-xs text-[#aaa] truncate">{spotifyMeta.artist || 'Original Artist'}</p>
+                <p className="text-xs text-[#4f566b] truncate">{spotifyMeta.artist || 'Original Artist'}</p>
               </div>
               <div className="hidden sm:flex flex-col items-end shrink-0 pr-1">
                 <div className="w-7 h-7 rounded-full bg-[#1DB954]/15 flex items-center justify-center border border-[#1DB954]/30">
@@ -512,7 +512,7 @@ export default function InputSection({
             </div>
           )}
 
-          <div className="flex items-center justify-between text-[11px] text-[#777] px-1">
+          <div className="flex items-center justify-between text-[11px] text-[#697386] px-1">
             <span>Accepts any public Spotify track or podcast link. Demucs isolates vocals and backing tracks automatically.</span>
             <span className="hidden sm:inline-block text-[#1DB954] font-medium">Lossless 44.1kHz WAV</span>
           </div>
