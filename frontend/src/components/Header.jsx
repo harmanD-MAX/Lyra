@@ -55,6 +55,7 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
             ['guide', 'How to use'],
             ['benchmarks', 'Benchmarks'],
             ['myvoice', 'Vocal Take'],
+            ['reels', 'Reels'],
             ['models', 'Voices'],
             ['composers', 'Composers'],
             ['faq', 'FAQ'],

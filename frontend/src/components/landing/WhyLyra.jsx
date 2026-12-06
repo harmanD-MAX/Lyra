@@ -156,7 +156,7 @@ const TILES = [
   { title: 'Old classics restored', body: 'Kishore and Rafi era tapes: hiss gone, back in tune.', Art: OldSongArt, tint: 'from-[#ff8a4c]/15 to-[#e5468f]/10' },
   { title: 'Two engines, best line wins', body: 'RVC and Seed-VC sing it; each line keeps the better take.', Art: EnginesArt, tint: 'from-[#00a99a]/15 to-[#635bff]/10' },
   { title: 'Runs free on a GPU', body: 'One cell on Kaggle or Colab. No servers to rent.', Art: GpuArt, tint: 'from-[#00a99a]/15 to-[#90e0ff]/15' },
-  { title: 'From song to reel', body: 'Master, stems, MIDI, and a reel ready for Instagram.', Art: ReelArt, wide: true, tint: 'from-[#635bff]/12 to-[#ff8a4c]/12' },
+  { title: 'From song to reel', body: 'Paste an Instagram reel or upload a video, put your song on it, edit and export.', Art: ReelArt, wide: true, tint: 'from-[#635bff]/12 to-[#ff8a4c]/12' },
 ];
 
 export default function WhyLyra({ Reveal }) {

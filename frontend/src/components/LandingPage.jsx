@@ -8,11 +8,12 @@ import LyraLogo from './LyraLogo';
 import Glyph3D from './three/Glyph3D';
 import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
-import { TuneIllustration } from './landing/Illustrations';
 import QualityRadar from './landing/QualityRadar';
 import WhyLyra from './landing/WhyLyra';
 import EngineArt from './landing/EngineArt';
 import CleanArt from './landing/CleanArt';
+import VocalTakeArt from './landing/VocalTakeArt';
+import ReelArt from './landing/ReelArt';
 
 const GOLD = '#635bff';
 
@@ -171,7 +172,8 @@ function PitchDemo() {
   const corrected = useMemo(() => correctDemo(pts, strength, steadiness, vibrato), [pts, strength, steadiness, vibrato]);
 
   const W = 760, H = 300, lo = 58.5, hi = 68.5;
-  const x = (i) => (i / (pts.length - 1)) * W;
+  const KEY = 64;
+  const x = (i) => KEY + 10 + (i / (pts.length - 1)) * (W - KEY - 14);
   const y = (m) => H - ((m - lo) / (hi - lo)) * H;
   const path = (vals) => vals.map((v, i) => {
     const gap = i > 0 && pts[i].i !== pts[i - 1].i;
@@ -197,29 +199,42 @@ function PitchDemo() {
           <defs>
             <linearGradient id="demo-g" x1="0" x2="1"><stop offset="0" stopColor="#635bff" /><stop offset="0.6" stopColor="#e5468f" /><stop offset="1" stopColor="#ff8a4c" /></linearGradient>
           </defs>
-          {Array.from({ length: 11 }, (_, k) => 59 + k).filter((m) => [0, 2, 4, 5, 7, 9, 11].includes(m % 12)).map((m) => (
-            <line key={m} x1="0" x2={W} y1={y(m)} y2={y(m)} stroke="rgba(99,91,255,0.08)" strokeWidth="1" />
+          <filter id="demo-sh" x="-10%" y="-60%" width="120%" height="220%"><feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#32325d" floodOpacity="0.14" /></filter>
+          {/* piano keys */}
+          {Array.from({ length: 10 }, (_, k) => 59 + k).filter((m) => ![1, 3, 6, 8, 10].includes(m % 12)).map((m) => (
+            <line key={m} x1={KEY + 4} x2={W} y1={y(m)} y2={y(m)} stroke="rgba(99,91,255,0.07)" />
+          ))}
+          <rect x="0" y="0" width={KEY} height={H} rx="8" fill="#ffffff" stroke="rgba(10,37,64,0.1)" />
+          {Array.from({ length: 10 }, (_, k) => 59 + k).filter((m) => [4, 11].includes(m % 12)).map((m) => (
+            <line key={m} x1="0" x2={KEY} y1={y(m + 0.5)} y2={y(m + 0.5)} stroke="rgba(10,37,64,0.12)" />
+          ))}
+          {Array.from({ length: 10 }, (_, k) => 59 + k).filter((m) => [1, 3, 6, 8, 10].includes(m % 12)).map((m) => (
+            <rect key={m} x="0" y={y(m) - H / (hi - lo) * 0.3} width={KEY * 0.62} height={H / (hi - lo) * 0.6} rx="4" fill="#0a2540" />
+          ))}
+          {/* the notes of the melody */}
+          {Object.values(pts.reduce((acc, p, k) => { (acc[p.i] ||= { note: p.note, a: k, b: k }).b = k; return acc; }, {})).map((n) => (
+            <rect key={n.a} x={x(n.a)} y={y(n.note) - 9} width={x(n.b) - x(n.a)} height="18" rx="9" fill="#ffffff" filter="url(#demo-sh)" />
           ))}
           {showRaw && <path d={path(pts.map((p) => p.raw))} fill="none" stroke="rgba(251,113,133,0.6)" strokeWidth="2" strokeDasharray="1 5" strokeLinecap="round" />}
           <path d={path(corrected)} fill="none" stroke="url(#demo-g)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 4px 8px rgba(229,70,143,0.35))', transition: 'd 300ms ease' }} />
         </svg>
       </div>
-      <div className="flex flex-col gap-5 rounded-3xl border border-[#ffffff]/80 bg-gradient-to-br from-[#635bff]/10 to-[#e5468f]/8 backdrop-blur p-6">
+      <div className="flex flex-col gap-3">
         {[
           ['Correction', strength, setStrength, 'How firmly notes land on the scale'],
           ['Steadiness', steadiness, setSteadiness, 'Removes shaky drift, keeps vibrato'],
           ['Vibrato bloom', vibrato, setVibrato, 'Adds trained-singer vibrato to long notes'],
         ].map(([label, val, set, hint]) => (
-          <label key={label} className="block">
-            <div className="flex justify-between text-sm mb-2">
-              <span className="text-white/85 font-medium">{label}</span>
-              <span className="font-mono text-white/50">{Math.round(val * 100)}%</span>
+          <label key={label} className="block rounded-2xl bg-[#ffffff]/85 border border-[#ffffff] p-4 shadow-[0_16px_32px_-20px_rgba(50,50,93,0.45)] backdrop-blur">
+            <div className="flex items-baseline justify-between mb-2">
+              <span className="text-sm font-semibold text-white">{label}</span>
+              <span className="text-xl font-bold bg-gradient-to-r from-[#635bff] to-[#e5468f] bg-clip-text text-transparent" style={{ fontFamily: 'var(--font-display)' }}>{Math.round(val * 100)}%</span>
             </div>
             <input type="range" min="0" max="1" step="0.01" value={val} onChange={(e) => set(parseFloat(e.target.value))} className="lyra-range w-full" />
-            <span className="text-xs text-white/40">{hint}</span>
+            <span className="text-xs text-white/50">{hint}</span>
           </label>
         ))}
-        <button type="button" onClick={() => setShowRaw((v) => !v)} className="mt-auto text-sm rounded-full border border-white/15 px-4 py-2 hover:border-white/40 transition cursor-pointer">
+        <button type="button" onClick={() => setShowRaw((v) => !v)} className="mt-auto text-sm font-semibold rounded-full bg-[#0a2540] px-4 py-3 hover:bg-[#635bff] transition cursor-pointer" style={{ color: '#ffffff' }}>
           {showRaw ? 'Hide' : 'Show'} original take
         </button>
       </div>
@@ -468,14 +483,8 @@ export default function LandingPage({ onLaunchStudio }) {
 
         <div className="relative z-10 max-w-7xl mx-auto w-full grid lg:grid-cols-[1fr_1.05fr] gap-12 lg:gap-6 items-center">
           <div className="text-center lg:text-left">
-            <Reveal>
-              <span className="inline-flex items-center gap-2 h-8 pl-1.5 pr-4 rounded-full bg-[#0a2540] text-[12px] font-semibold tracking-wide shadow-[0_10px_24px_-12px_rgba(10,37,64,0.7)]" style={{ color: '#ffffff' }}>
-                <span className="h-5 px-2 rounded-full grid place-items-center text-[10px] font-bold bg-gradient-to-r from-[#635bff] via-[#e5468f] to-[#ff8a4c]">NEW</span>
-                AI vocal studio for Hindi songs
-              </span>
-            </Reveal>
 
-            <h1 className="mt-6 text-[2.6rem] sm:text-6xl lg:text-7xl font-bold tracking-[-0.035em] leading-[1.04] text-[#0a2540] hero-burn" style={{ fontFamily: 'var(--font-display)' }}>
+            <h1 className="text-[2.6rem] sm:text-6xl lg:text-7xl font-bold tracking-[-0.035em] leading-[1.04] text-[#0a2540] hero-burn" style={{ fontFamily: 'var(--font-display)' }}>
               <RiseWords text="Sing it your way." delay={150} /><br />
               <RiseWords text="Hear it" delay={450} />
               <span className="rise-word-wrap"><span className="rise-word" style={{ animationDelay: '600ms' }}>perfected.</span></span>
@@ -569,15 +578,38 @@ export default function LandingPage({ onLaunchStudio }) {
           </div>
 
           <Reveal delay={200}>
-            <div className="panel rim-glow p-5 sm:p-7 !bg-gradient-to-br !from-[#ffffff]/80 !to-[#f3e8ff]/60">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-semibold text-white">Your take, fixed</span>
-                <div className="flex gap-4 text-xs font-medium text-white/60">
-                  <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-[#fb7185]" /> You</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="w-4 h-1 rounded-full bg-gradient-to-r from-[#635bff] to-[#e5468f]" /> Lyra</span>
-                </div>
-              </div>
-              <TuneIllustration />
+            <div className="relative rounded-[2rem] p-4 sm:p-6 bg-gradient-to-br from-[#635bff]/12 via-[#e5468f]/8 to-[#ff8a4c]/10 border border-[#ffffff]/80">
+              <VocalTakeArt />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ============================================================ REELS */}
+      <section id="reels" className="relative py-24 sm:py-28 px-4 sm:px-6 overflow-hidden">
+        <div className="relative max-w-6xl mx-auto grid lg:grid-cols-[1fr_1.1fr] gap-14 items-center">
+          <div>
+            <SectionHead eyebrow="Reel Studio" icon={Sparkles} color="#e5468f" title={<>Your song, on any <span className="font-accent text-[#e5468f]">reel.</span></>} />
+            <p className="mt-5 text-white/60 text-lg max-w-md">Paste an Instagram reel link or upload a video, then drop the song you made in Lyra onto it.</p>
+            <div className="mt-8 grid grid-cols-2 gap-3 max-w-md">
+              {[
+                ['Paste or upload', 'Instagram reel link or your own video'],
+                ['Add your songs', 'Any song you made, or several'],
+                ['Edit the video', 'Trim, split, move, fade, crop to 9:16'],
+                ['Text & export', 'Captions on top, then save the reel'],
+              ].map(([t, b], i) => (
+                <Reveal key={t} delay={i * 80}>
+                  <div className="h-full rounded-2xl bg-[#ffffff]/80 border border-[#ffffff] p-4 shadow-[0_16px_32px_-22px_rgba(50,50,93,0.45)]">
+                    <div className="text-sm font-semibold text-white">{t}</div>
+                    <div className="mt-1 text-xs text-white/55 leading-relaxed">{b}</div>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+          <Reveal delay={150}>
+            <div className="rounded-[2rem] p-4 sm:p-6 bg-gradient-to-br from-[#e5468f]/12 via-[#ff8a4c]/10 to-[#635bff]/12 border border-[#ffffff]/80">
+              <ReelArt />
             </div>
           </Reveal>
         </div>
