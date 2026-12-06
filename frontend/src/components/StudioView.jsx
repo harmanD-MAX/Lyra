@@ -240,8 +240,6 @@ export default function StudioView({
   const [volume, setVolume] = useState(0.85);
   const [isMuted, setIsMuted] = useState(false);
   const [showAcousticPanel, setShowAcousticPanel] = useState(false);
-  // Visualizer look for the player stage: 'ring' | 'waves' | 'bloom' | 'particles'
-  const [vizStyle, setVizStyle] = useState('ring');
   // Mobile: the sidebar becomes a slide-in drawer
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isAudioLoading, setIsAudioLoading] = useState(false);
@@ -1425,7 +1423,7 @@ export default function StudioView({
                         <div className="vinyl-label bg-gradient-to-br from-[#635bff] to-[#e5468f]">
                           {currentResults.thumbnail
                             ? <img src={currentResults.thumbnail} alt="" className="w-full h-full object-cover" />
-                            : <span className="w-1.5 h-1.5 rounded-full bg-[#f6f9fc]" />}
+                            : <Music2 className="w-6 h-6 text-[#ffffff]" />}
                         </div>
                       </div>
                       <div className="min-w-0">
@@ -1456,18 +1454,6 @@ export default function StudioView({
                           <span className="chip chip-gold max-w-full truncate">
                             {activeTrack === 'vocal_arijit' ? `${singerName} · solo vocal` : activeStem.label}
                           </span>
-                          <div className="seg !p-[2px]" title="Visualizer style">
-                            {[
-                              { id: 'ring', label: 'Ring' },
-                              { id: 'waves', label: 'Waves' },
-                              { id: 'bloom', label: 'Bloom' },
-                              { id: 'particles', label: 'Dust' },
-                            ].map((v) => (
-                              <button key={v.id} type="button" className="seg-item !h-6 !px-2 !text-[10px]" data-active={vizStyle === v.id} data-tone="gold" onClick={() => setVizStyle(v.id)}>
-                                {v.label}
-                              </button>
-                            ))}
-                          </div>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
                           <span className="font-mono text-xs text-white/50 tabular-nums">
@@ -1515,7 +1501,7 @@ export default function StudioView({
                       <div className={`relative grid place-items-center overflow-hidden transition-[height,max-height] duration-300 ${showAcousticPanel
                         ? 'h-44 sm:h-52 md:h-auto md:flex-1 md:min-h-[140px] md:max-h-[240px]'
                         : 'h-64 sm:h-80 md:h-auto md:flex-1 md:min-h-[150px]'}`}>
-                        <VoiceRing className="h-full max-w-full" color={ringColor} getBands={getRingBands} variant={vizStyle}>
+                        <VoiceRing className="h-full max-w-full" color={ringColor} getBands={getRingBands}>
                           {/* Text scales with the centre disc; extra lines drop out when it gets small */}
                           <div className="w-full px-[8cqw] min-w-0">
                             <div className="hidden @min-[6.5rem]:block whitespace-nowrap font-mono uppercase text-white/40 text-[clamp(7px,7cqw,10px)] tracking-[0.18em]">{isPlaying ? 'Now playing' : 'Paused'}</div>

@@ -1062,3 +1062,13 @@ body {
   .flow-draw { stroke-dashoffset: 0; }
   .flow-tick { color: #fff; background: #00a99a; }
 }
+
+/* Song artwork tile (replaces the spinning disc) */
+.vinyl {
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, #635bff, #e5468f);
+  box-shadow: 0 8px 20px -10px rgba(99, 91, 255, 0.7);
+  animation: none !important;
+  overflow: hidden;
+}
+.vinyl > .vinyl-label { inset: 0; border-radius: inherit; }
