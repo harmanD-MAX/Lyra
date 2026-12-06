@@ -262,6 +262,9 @@ export default function App() {
     formData.append('mode', c.studioMode);
     formData.append('model_name', selectedModel);
     formData.append('engine', engineToUse);
+    if (options.vintage) formData.append('vintage', options.vintage);
+    if (options.wordCheck) formData.append('word_check', options.wordCheck);
+    if (options.expression !== undefined) formData.append('expression', options.expression ? 'true' : 'false');
     formData.append('pitch_shift', 0);
     formData.append('style_strength', 1.0);
     formData.append('f0_method', 'rmvpe');

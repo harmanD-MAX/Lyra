@@ -31,8 +31,11 @@ import soundfile as sf
 import audio_processor
 import engines
 import melody
+import expression
 import resources
+import restore
 import separation
+import wordcheck
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +80,10 @@ class JobParams:
     warmth: float = 0.55
     clarity: float = 0.85
     master_reference: Optional[str] = None  # a finished song to match when mastering (optional)
+    # quality
+    vintage: str = "auto"                  # old-song restore: auto (detect) | on | off
+    word_check: str = "auto"               # Whisper word check + re-sing unclear lines: auto (GPU only) | on | off
+    expression: bool = True                # copy loud/soft shape, breaths and consonants from the original
 
     def to_dict(self):
         return asdict(self)
@@ -421,6 +428,125 @@ def _render(source: str, out_name: str, job_dir: str, p: "JobParams", model_info
     )
     return {"path": r["path"], "f0": r["f0"], "fps": r["fps"], "engine": "rvc" if r["engine"] == "rvc" else r["engine"]}
 
+def _note_name(midi: float) -> str:
+    m = int(round(midi))
+    return f"{melody.NOTE_NAMES[m % 12]}{m // 12 - 1}"
+
+
+def _range_check(song_f0: Optional[np.ndarray], model_info: dict) -> Optional[dict]:
+    """
+    Compare the song's sung range with the range of the singer's voice sample. Notes far outside
+    what the model has heard are where voices crack or thin out, so they are reported.
+    """
+    if song_f0 is None or not engines.has_reference(model_info):
+        return None
+    cache = os.path.join(model_info["dir"], "voice_range.json")
+    ref = None
+    if os.path.exists(cache):
+        with open(cache) as f:
+            ref = json.load(f)
+    if not ref:
+        import voice_enhance
+        y, sr = _mono(engines.reference_path(model_info))
+        rm = melody.hz_to_midi(voice_enhance.analyse_f0(y, sr))
+        rm = rm[rm > 0]
+        if len(rm) < 50:
+            return None
+        ref = {"low": float(np.percentile(rm, 3)), "high": float(np.percentile(rm, 97))}
+        try:
+            with open(cache, "w") as f:
+                json.dump(ref, f)
+        except Exception:
+            pass
+    sm = melody.hz_to_midi(np.asarray(song_f0))
+    sm = sm[sm > 0]
+    if len(sm) < 50:
+        return None
+    low, high = float(np.percentile(sm, 2)), float(np.percentile(sm, 98))
+    over = max(0.0, high - ref["high"] - 2)
+    under = max(0.0, ref["low"] - low - 2)
+    return {
+        "song": f"{_note_name(low)}-{_note_name(high)}", "voice": f"{_note_name(ref['low'])}-{_note_name(ref['high'])}",
+        "too_high": round(over, 1), "too_low": round(under, 1),
+        "warning": (f"The song goes about {round(over)} semitones above the highest notes in this voice's sample; "
+                    "the top notes may crack or thin out. Try Seed-VC, or the Pitch shift setting."
+                    if over >= 1 else
+                    f"The song goes about {round(under)} semitones below this voice's sample; low notes may sound weak."
+                    if under >= 1 else ""),
+    }
+
+
+MAX_WORD_FIXES = 10
+
+
+def _word_check_and_fix(job_dir: str, p: "JobParams", model_info: dict, engine: str, converter_input: str,
+                        lead_out: str, pitch_options: Optional[dict], key, strength: float,
+                        guide_lead: Optional[str], progress: Callable) -> Optional[dict]:
+    """
+    Whisper reads every sung line of the original and of the converted lead. Lines whose words
+    changed are re-sung with the other engine; the new take is kept only if its words read clearly
+    better. Returns {lines, weak, fixed, ...} for analysis.json, or None when the check is off.
+    """
+    if p.word_check == "off" or not wordcheck.available():
+        return None
+    if p.word_check == "auto" and not wordcheck.has_gpu():
+        return {"skipped": "no GPU (turn the word check on to run it on the CPU)"}
+    progress(85, "Checking every line's words against the original (Whisper)...")
+    lines = wordcheck.check(converter_input, lead_out, "hi")
+    weak = sorted([l for l in lines if l["weak"]], key=lambda l: l["score"])[:MAX_WORD_FIXES]
+    alt = "seedvc" if engine == "rvc" else "rvc"
+    can_alt = bool(engines.engine_options(model_info).get(alt))
+    fixed = 0
+    if weak and can_alt:
+        src, sr = sf.read(converter_input, always_2d=True)
+        src16 = wordcheck.load16(converter_input)
+        for i, line in enumerate(weak):
+            progress(86, f"Re-singing unclear line {i + 1}/{len(weak)} with {engines.ENGINE_LABELS.get(alt, alt)}...")
+            a, b, pad = line["start"], line["end"], 0.4
+            s0, e0 = max(0, int((a - pad) * sr)), min(len(src), int((b + pad) * sr))
+            seg = os.path.join(job_dir, "_wfix_in.wav")
+            sf.write(seg, src[s0:e0], sr, subtype="PCM_24")
+            po = dict(pitch_options) if pitch_options else None
+            g_path = None
+            if po and po.get("mode") == "guide" and guide_lead:
+                g, gsr = sf.read(guide_lead, always_2d=True)
+                g_path = os.path.join(job_dir, "_wfix_guide.wav")
+                sf.write(g_path, g[int(s0 * gsr / sr): int(e0 * gsr / sr)], gsr, subtype="PCM_24")
+                po["guide_audio_path"] = g_path
+            try:
+                r = _render(seg, "_wfix_out.wav", job_dir, p, model_info, alt, po, key, strength, g_path)
+            except Exception as e_r:
+                logger.warning(f"Re-singing line {a:.1f}s failed: {e_r}")
+                continue
+            if r.get("engine") != alt:
+                continue  # the other engine fell back; nothing new to compare
+            out, osr = sf.read(r["path"], always_2d=True)
+            lead_pad = a - s0 / sr
+            patch = out[int(lead_pad * osr): int((lead_pad + (b - a)) * osr)]
+            patch_path = os.path.join(job_dir, "_wfix_patch.wav")
+            sf.write(patch_path, patch, osr, subtype="PCM_24")
+            new_score, _, new_text = wordcheck.score_clip(src16[int(a * 16000): int(b * 16000)],
+                                                          wordcheck.load16(patch_path))
+            line["score_alt"] = round(new_score, 2)
+            if new_score >= line["score"] + 0.08:
+                _splice(lead_out, patch_path, a, b, lead_out)
+                line.update(fixed=True, fixed_with=alt, converted_text=new_text)
+                fixed += 1
+        for tmp in ("_wfix_in.wav", "_wfix_out.wav", "_wfix_patch.wav", "_wfix_guide.wav"):
+            try:
+                os.remove(os.path.join(job_dir, tmp))
+            except Exception:
+                pass
+    weak_all = [l for l in lines if l["weak"]]
+    return {
+        "lines": len(lines),
+        "weak": [{k: l.get(k) for k in ("start", "end", "score", "score_alt", "source_text", "converted_text", "fixed", "fixed_with")}
+                 for l in weak_all],
+        "fixed": fixed,
+        "other_engine": alt if can_alt else None,
+        "clarity": round(float(np.mean([l["score"] for l in lines])), 2) if lines else None,
+    }
+
 
 # ---------------------------------------------------------------------------
 # main entry
@@ -436,6 +562,24 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
     meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader")}
 
+    # 0. Old song mode: detect an old recording and put it back at standard tuning
+    vintage = None
+    if p.mode == "convert" and p.has_music and not is_raw and p.vintage != "off":
+        try:
+            progress(18, "Checking whether this is an old recording...")
+            vintage = restore.detect(src["audio_path"])
+            vintage["on"] = p.vintage == "on" or vintage["vintage"]
+            if vintage["on"] and abs(vintage["tuning_cents"]) >= 15:
+                progress(20, f"Old song: correcting tape speed ({vintage['tuning_cents']:+.0f} cents off standard tuning)...")
+                fixed = os.path.join(job_dir, "input_speed_fixed.wav")
+                restore.fix_tape_speed(src["audio_path"], fixed, vintage["tuning_cents"])
+                src["audio_path"] = fixed
+                vintage["speed_fixed"] = True
+        except Exception as e_vin:
+            logger.warning(f"Old-song check skipped: {e_vin}")
+            vintage = None
+    old_song = bool(vintage and vintage.get("on"))
+
     # The engine is known before separation: Seed-VC copies everything it hears
     # (reverb, backing harmonies, music bleed), so its input is always fully cleaned.
     planned_engine = None if is_raw else engines.choose_engine(model_info, p.engine)[0]
@@ -449,12 +593,21 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     sep = separation.separate_pro(
         src["audio_path"], job_dir,
         has_music=p.has_music,
-        split_backing=p.split_backing and p.has_music and (full_clean or not resources.LITE),
-        dereverb=p.dereverb and (full_clean or not resources.LITE),
-        gate_bleed=full_clean and p.has_music,
+        split_backing=p.split_backing and p.has_music and (full_clean or old_song or not resources.LITE),
+        dereverb=(p.dereverb or old_song) and (full_clean or old_song or not resources.LITE),
+        gate_bleed=(full_clean or old_song) and p.has_music,
         progress_cb=progress,
+        ensemble=old_song and not resources.LITE,
     )
     converter_input = sep["lead_dry_path"]
+    if old_song:
+        try:
+            progress(57, "Old song: removing tape hiss from the vocal...")
+            clean = os.path.join(job_dir, "vocals_lead_dry_restored.wav")
+            vintage["denoise"] = restore.denoise(converter_input, clean)
+            converter_input = clean
+        except Exception as e_dn:
+            logger.warning(f"Hiss removal skipped: {e_dn}")
     accompaniment = sep["accompaniment_path"] or sep["instrumental_path"] or None
     audio_processor.clear_memory()
 
@@ -526,6 +679,40 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         if r["engine"] != engine:
             engine_reason = f"fell back from {engine}"
         f0, fps, engine = r["f0"], r["fps"], r["engine"]
+
+        # 6b. Word check: re-sing unclear lines with the other engine when that reads better
+        try:
+            spots = _word_check_and_fix(job_dir, p, model_info, engine, converter_input, lead_out,
+                                        pitch_options, key, strength, guide_lead, progress)
+            if spots is not None:
+                analysis["word_check"] = spots
+        except Exception as e_wc:
+            logger.warning(f"Word check skipped: {e_wc}")
+        finally:
+            wordcheck.unload()
+
+        # 6c. Expression: the original's loud/soft shape, breaths and consonants
+        lowpass = None
+        if old_song and vintage.get("rolloff_hz") and vintage["rolloff_hz"] < 15000:
+            lowpass = float(vintage["rolloff_hz"]) + 1500.0
+        if p.expression or lowpass:
+            try:
+                progress(87, "Bringing back the original's soft parts, breaths and consonants...")
+                analysis["expression"] = expression.apply(
+                    converter_input, lead_out, lead_out,
+                    loudness=0.7 if p.expression else 0.0, consonants=0.6 if p.expression else 0.0,
+                    breaths=0.5 if p.expression else 0.0, lowpass_hz=lowpass)
+            except Exception as e_ex:
+                logger.warning(f"Expression transfer skipped: {e_ex}")
+    if vintage:
+        analysis["old_song"] = vintage
+    if not is_raw:
+        try:
+            rc = _range_check(f0, model_info)
+            if rc:
+                analysis["range"] = rc
+        except Exception as e_rc:
+            logger.warning(f"Range check skipped: {e_rc}")
 
     # autotune the converted vocal output
     autotuned = False
@@ -628,6 +815,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         "strength": strength,
         "separation_engine": sep["engine"],
         "autotune": autotuned,
+        "lowpass_hz": (float(vintage["rolloff_hz"]) + 1500.0) if old_song and vintage.get("rolloff_hz", 99999) < 15000 else None,
     }
     with open(os.path.join(job_dir, "pipeline_state.json"), "w") as f:
         json.dump(state, f, indent=2)
@@ -683,7 +871,7 @@ def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
 
     progress(30, f"Re-rendering {start:.1f}s - {end:.1f}s...")
     model_info = audio_processor.resolve_model_info(p.model_name)
-    engine = state.get("engine", "rvc")
+    engine = overrides.get("engine") if overrides.get("engine") in ("rvc", "seedvc") else state.get("engine", "rvc")
     r = _render(seg_path, "_section_out.wav", job_dir, p, model_info, "seedvc" if engine == "seedvc" else "rvc",
                 pitch_options, pitch_options.get("key") if pitch_options else None,
                 float(pitch_options.get("strength", 0.0)) if pitch_options else 0.0,
@@ -694,6 +882,13 @@ def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
     trimmed = out[int(lead_pad * osr): int((lead_pad + (end - start)) * osr)]
     trimmed_path = os.path.join(job_dir, "_section_trimmed.wav")
     sf.write(trimmed_path, trimmed, osr, subtype="PCM_24")
+    if p.expression:
+        try:
+            src_part = os.path.join(job_dir, "_section_src.wav")
+            sf.write(src_part, src[int(start * sr): int(end * sr)], sr, subtype="PCM_24")
+            expression.apply(src_part, trimmed_path, trimmed_path, lowpass_hz=state.get("lowpass_hz"))
+        except Exception as e_ex:
+            logger.warning(f"Expression on the re-rendered part skipped: {e_ex}")
     lead = os.path.join(job_dir, "converted_vocals.wav")
     untuned = os.path.join(job_dir, UNTUNED_LEAD)
     if os.path.exists(untuned):
@@ -716,7 +911,7 @@ def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
         apply_autotune=False,
     )
     export_stems(job_dir, {"lead_vocal_converted": lead})
-    for tmp in ("_section_in.wav", "_section_out.wav", "_section_trimmed.wav", "_section_guide.wav",
+    for tmp in ("_section_in.wav", "_section_out.wav", "_section_trimmed.wav", "_section_guide.wav", "_section_src.wav",
                 "_section_out_tuned_source.wav"):
         try:
             os.remove(os.path.join(job_dir, tmp))

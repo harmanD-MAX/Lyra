@@ -248,7 +248,16 @@ def clean_f0(f0: np.ndarray, fps: float = 100.0, smooth: float = 0.5) -> np.ndar
             spikes = np.abs(seg - med) > 1.0
             seg = np.where(spikes, med, seg)
         if smooth > 0 and len(seg) > jitter_win:
-            seg = savgol_filter(seg, jitter_win, 3, mode="interp")
+            # smooth each stretch between sudden leaps on its own, so a jump to a high note
+            # (or a fast murki) stays sharp instead of being rounded off
+            cuts = np.nonzero(np.abs(np.diff(seg)) > 1.5)[0] + 1
+            parts = []
+            for a, b in zip(np.r_[0, cuts], np.r_[cuts, len(seg)]):
+                piece = seg[a:b]
+                if len(piece) > jitter_win:
+                    piece = savgol_filter(piece, jitter_win, 3, mode="interp")
+                parts.append(piece)
+            seg = np.concatenate(parts)
         midi[s:e] = seg
 
     return midi_to_hz(midi, voiced)

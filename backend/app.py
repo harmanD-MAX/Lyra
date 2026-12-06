@@ -570,6 +570,9 @@ async def start_conversion(
     guide_file: Optional[UploadFile] = File(None),
     guide_url: Optional[str] = Form(None),
     align_timing: bool = Form(True),
+    vintage: str = Form("auto"),
+    word_check: str = Form("auto"),
+    expression: bool = Form(True),
 ):
     _require_user(request)
     url = spotify_url or youtube_url
@@ -620,6 +623,9 @@ async def start_conversion(
         guide_file_path=_save_upload(guide_file, f"{job_id}_guide") if guide_file else None,
         guide_url=None if guide_file else guide_url,
         align_timing=align_timing,
+        vintage=vintage if vintage in ("auto", "on", "off") else "auto",
+        word_check=word_check if word_check in ("auto", "on", "off") else "auto",
+        expression=bool(expression),
         vocal_gain_db=vocal_gain_db,
         inst_gain_db=inst_gain_db,
         reverb_amount=reverb_amount,
@@ -642,14 +648,16 @@ async def rerender_section(
     index_rate: Optional[float] = Form(None),
     protect: Optional[float] = Form(None),
     style_strength: Optional[float] = Form(None),
+    engine: Optional[str] = Form(None),
 ):
-    """Re-sing only one section of a finished job with new settings."""
+    """Re-sing only one section of a finished job with new settings (optionally with the other engine)."""
     job = job_manager.get_job(job_id)
     job_dir = os.path.join(OUTPUTS_DIR, job_id)
     if not job or job.get("status") != "completed" or not os.path.exists(os.path.join(job_dir, "pipeline_state.json")):
         raise HTTPException(status_code=400, detail="Job must be a completed job from this version of Lyra.")
     overrides = {"pitch_shift": pitch_shift, "correction_strength": correction_strength,
-                 "index_rate": index_rate, "protect": protect, "style_strength": style_strength}
+                 "index_rate": index_rate, "protect": protect, "style_strength": style_strength,
+                 "engine": engine if engine in ("rvc", "seedvc") else None}
 
     def _work():
         try:

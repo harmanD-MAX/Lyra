@@ -176,6 +176,32 @@ def gate_bleed_between_phrases(audio_cf: np.ndarray, sr: int, range_db: float = 
     return (audio_cf * per_sample[None, :]).astype(audio_cf.dtype)
 
 
+# Second vocal model for old recordings: a different architecture makes different mistakes,
+# so keeping the quieter estimate of the two per time-frequency bin removes most bleed.
+ENSEMBLE_MODEL = os.environ.get("LYRA_ENSEMBLE_MODEL", resources.SEPARATION_MODELS["lite"]["vocals"])
+
+
+def _ensemble_vocals(mix: np.ndarray, vocals: np.ndarray, progress_cb=None) -> tuple:
+    """Combine `vocals` with a second model's vocals (minimum magnitude, first model's phase)."""
+    import librosa
+    if ENSEMBLE_MODEL == VOCAL_MODEL:
+        raise RuntimeError("no different second model")
+    res = _run_model(ENSEMBLE_MODEL, mix, progress_cb, "Old song: second vocal model for a cleaner vocal...",
+                     pct_start=36, pct_end=46)
+    v2 = _pick(res, "vocals", "vocal")
+    if v2 is None:
+        raise RuntimeError("second model gave no vocal")
+    n = min(vocals.shape[1], v2.shape[1])
+    out = []
+    for ch in range(vocals.shape[0]):
+        a = librosa.stft(vocals[ch, :n], n_fft=2048, hop_length=512)
+        b = librosa.stft(v2[min(ch, v2.shape[0] - 1), :n], n_fft=2048, hop_length=512)
+        mag = np.minimum(np.abs(a), np.abs(b))
+        out.append(librosa.istft(mag * np.exp(1j * np.angle(a)), hop_length=512, length=n))
+    v = np.stack(out).astype(np.float32)
+    return v, (mix[:, :n] - v)
+
+
 def separate_pro(
     audio_path: str,
     output_dir: str,
@@ -184,6 +210,7 @@ def separate_pro(
     dereverb: bool = True,
     gate_bleed: bool = False,
     progress_cb=None,
+    ensemble: bool = False,
 ) -> dict:
     """
     Returns paths:
@@ -227,6 +254,12 @@ def separate_pro(
             if vocals is not None and inst is None:
                 inst = mix[:, : vocals.shape[1]] - vocals
             out["engine"] = f"roformer:{VOCAL_MODEL}"
+            if ensemble and vocals is not None:
+                try:
+                    vocals, inst = _ensemble_vocals(mix, vocals, progress_cb)
+                    out["engine"] += f"+{ENSEMBLE_MODEL}"
+                except Exception as e_ens:
+                    logger.warning(f"Second vocal model skipped: {e_ens}")
         except Exception as e:
             logger.warning(f"RoFormer vocal separation unavailable ({e}); falling back to Demucs")
             vocals = None

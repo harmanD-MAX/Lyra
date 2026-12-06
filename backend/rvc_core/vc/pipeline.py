@@ -42,6 +42,39 @@ def change_rms(data1, sr1, data2, sr2, rate):  # 1是输入音频，2是输出�
     return data2
 
 
+
+def _rate_slice(rate, a, b):
+    """The index weights for one chunk (a plain number is used as is)."""
+    if np.ndim(rate) == 0:
+        return rate
+    return rate[a:b]
+
+
+def adaptive_index_rate(audio16k, pitchf, index_rate, hop, fps):
+    """
+    Per-frame index rate. The index swaps the singer's sound in from short training
+    snippets; that works on normal, medium-loud singing but makes soft, breathy lines
+    hoarse and long held vowels watery (the snippet changes from frame to frame).
+    So the index is leaned on less where the singing is quiet and inside long, steady notes.
+    """
+    import melody
+    from scipy.ndimage import gaussian_filter1d
+    n = len(pitchf)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(audio16k, (0, hop * 4)), hop * 4)[::hop][:n]
+    rms = np.sqrt(np.mean(frames.astype(np.float64) ** 2, axis=1) + 1e-12)
+    db = 20 * np.log10(rms + 1e-9)
+    voiced = pitchf > 0
+    loud = np.percentile(db[voiced], 90) if voiced.sum() > 20 else np.percentile(db, 95)
+    # 0 dB below the loud parts -> full rate, 24 dB below -> 40 %
+    quiet = 0.4 + 0.6 * np.clip(1.0 - (loud - db) / 24.0, 0.0, 1.0)
+    held = np.ones(n)
+    for s, e, _ in melody.segment_notes(pitchf, fps=fps):
+        if (e - s) / fps > 0.6:
+            edge = int(0.15 * fps)
+            held[s + edge: max(s + edge, e - edge)] = 0.55
+    w = gaussian_filter1d(np.minimum(quiet, held), sigma=max(1.0, 0.04 * fps))
+    return (index_rate * w).astype(np.float32)
+
 class Pipeline(object):
     def __init__(self, tgt_sr, config):
         self.x_pad, self.x_query, self.x_center, self.x_max, self.is_half = (
@@ -227,10 +260,11 @@ class Pipeline(object):
             )
         if protect < 0.5 and pitch is not None and pitchf is not None:
             feats0 = feats.clone()
+        rate_arr = np.asarray(index_rate, dtype=np.float32)
         if (
             not isinstance(index, type(None))
             and not isinstance(index_vectors, type(None))
-            and index_rate != 0
+            and np.any(rate_arr != 0)
         ):
             npy = feats[0].cpu().numpy()
             if self.is_half:
@@ -243,9 +277,17 @@ class Pipeline(object):
 
             if self.is_half:
                 npy = npy.astype("float16")
+            if rate_arr.ndim == 0:
+                rate = float(rate_arr)
+            else:
+                # per-frame weights come at the pitch frame rate (100/s); features run at 50/s
+                w = rate_arr[::2][: feats.shape[1]]
+                if len(w) < feats.shape[1]:
+                    w = np.pad(w, (0, feats.shape[1] - len(w)), mode="edge")
+                rate = torch.from_numpy(w.astype(np.float32)).to(self.device).view(1, -1, 1).to(feats.dtype)
             feats = (
-                torch.from_numpy(npy).unsqueeze(0).to(self.device) * index_rate
-                + (1 - index_rate) * feats
+                torch.from_numpy(npy).unsqueeze(0).to(self.device) * rate
+                + (1 - rate) * feats
             )
 
         feats = F.interpolate(feats.permute(0, 2, 1), scale_factor=2).permute(0, 2, 1)
@@ -381,6 +423,15 @@ class Pipeline(object):
             pitchf = pitchf[:p_len]
             from infer.vc.stylizer import coarse_f0_from_pitchf
 
+            # Repair pitch-tracker mistakes (octave flips, spikes) before anything uses the curve;
+            # glides, murkis and vibrato are kept as sung.
+            try:
+                import melody
+                pitchf = melody.clean_f0(pitchf, fps=self.sr / self.window, smooth=0.3).astype(np.float64)
+                pitch = coarse_f0_from_pitchf(pitchf)
+            except Exception as e_clean:
+                logger.warning(f"Pitch cleanup skipped: {e_clean}")
+
             # Melody engine: all pitch correction happens here on the F0 curve,
             # so the voice is synthesized exactly once (no PSOLA passes).
             if pitch_options:
@@ -412,6 +463,12 @@ class Pipeline(object):
             pad_frames = self.t_pad // self.window
             self.last_f0 = np.asarray(pitchf[pad_frames: len(pitchf) - pad_frames], dtype=np.float32)
             pitchf = pitchf.astype(np.float32)
+            if index is not None and float(index_rate) > 0 and (pitch_options or {}).get("adaptive_index", True):
+                try:
+                    index_rate = adaptive_index_rate(audio_pad, pitchf, float(index_rate), self.window,
+                                                     self.sr / self.window)
+                except Exception as e_ad:
+                    logger.warning(f"Adaptive index rate skipped: {e_ad}")
             pitch = torch.tensor(pitch, device=self.device).unsqueeze(0).long()
             pitchf = torch.tensor(pitchf, device=self.device).unsqueeze(0).float()
         t2 = ttime()
@@ -430,7 +487,7 @@ class Pipeline(object):
                         times,
                         index,
                         index_vectors,
-                        index_rate,
+                        _rate_slice(index_rate, s // self.window, (t + self.t_pad2) // self.window),
                         version,
                         protect,
                     )[self.t_pad_tgt : -self.t_pad_tgt]
@@ -465,7 +522,7 @@ class Pipeline(object):
                     times,
                     index,
                     index_vectors,
-                    index_rate,
+                    _rate_slice(index_rate, s // self.window, None),
                     version,
                     protect,
                 )[self.t_pad_tgt : -self.t_pad_tgt]

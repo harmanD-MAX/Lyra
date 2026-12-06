@@ -9,7 +9,7 @@ import {
   Sliders, CheckCircle2, AlertCircle,
   ChevronDown, ChevronUp, Disc, Loader2, X, RefreshCw,
   PlusCircle, Trash2, Check, Cloud, Headphones,
-  Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard
+  Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard, Wand2, AlertTriangle
 } from 'lucide-react';
 import ProcessingStatus from './ProcessingStatus';
 import ComposerTools from './ComposerTools';
@@ -217,6 +217,10 @@ export default function StudioView({
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
   // Auto-tune & Fix Pitch toggle checkbox for recorded/uploaded audio
   const [fixPitch, setFixPitch] = useState(true);
+  // Quality helpers (see backend restore.py, wordcheck.py, expression.py)
+  const [oldSong, setOldSong] = useState('auto');          // auto | on | off
+  const [wordCheck, setWordCheck] = useState(true);        // Whisper word check + re-sing unclear lines
+  const [keepExpression, setKeepExpression] = useState(true);
 
   // Active playing audio track: 'master' | 'vocal_arijit' | 'instrumental' | 'vocal_original'
   const [activeTrack, setActiveTrack] = useState('master');
@@ -725,6 +729,40 @@ export default function StudioView({
     setCurrentTime(target);
   };
 
+  const seekTo = (target) => {
+    const activeEl = stemAudiosRef.current[activeTrack] || audioRef.current;
+    if (activeEl) {
+      try { activeEl.currentTime = target; } catch (err) { }
+    }
+    setCurrentTime(target);
+  };
+
+  // "Fix this part": re-sing a few seconds of the lead (optionally with the other engine)
+  const [fixingPart, setFixingPart] = useState(null);   // {start, end} while busy
+  const [fixMsg, setFixMsg] = useState('');
+  const [showQuality, setShowQuality] = useState(false);
+  const fixPart = async (start, end, engine) => {
+    if (!currentJob?.id || fixingPart) return;
+    const a = Math.max(0, start);
+    const b = Math.max(a + 0.5, end);
+    setFixingPart({ start: a, end: b });
+    setFixMsg('');
+    try {
+      const fd = new FormData();
+      fd.append('start_sec', a.toFixed(2));
+      fd.append('end_sec', b.toFixed(2));
+      if (engine) fd.append('engine', engine);
+      const res = await fetch(`/api/jobs/${currentJob.id}/rerender`, { method: 'POST', body: fd });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Re-singing failed');
+      setCacheBuster(String(Date.now()));
+      setFixMsg(`Re-sang ${formatTime(a)}–${formatTime(b)}${engine ? ` with ${engine === 'seedvc' ? 'Seed-VC' : 'RVC'}` : ''}.`);
+    } catch (e) {
+      setFixMsg(e.message || 'Re-singing failed');
+    } finally {
+      setFixingPart(null);
+    }
+  };
+
   const handleSeek = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -1033,7 +1071,7 @@ export default function StudioView({
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
 
-    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch });
+    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, vintage: oldSong, wordCheck: wordCheck ? 'auto' : 'off', expression: keepExpression });
   };
 
   // Check if current input method has a valid song selected
@@ -1045,6 +1083,10 @@ export default function StudioView({
   );
 
   const maxDuration = duration > 0 ? duration : (currentResults?.duration || 180);
+  const qa = currentResults?.analysis || {};
+  const weakLines = qa.word_check?.weak || [];
+  const otherEngine = (currentResults?.engine === 'seedvc') ? 'rvc' : 'seedvc';
+  const lineAtPlayhead = weakLines.find((l) => currentTime >= l.start && currentTime <= l.end);
   const playhead = isSeeking ? seekTime : currentTime;
   const playPct = maxDuration > 0 ? Math.min(1, Math.max(0, playhead / maxDuration)) : 0;
   const activeStem = availableStems.find((st) => st.id === activeTrack) || availableStems[0] || STEMS[0];
@@ -1490,6 +1532,13 @@ export default function StudioView({
                             style={{ left: `${playPct * 100}%` }}
                           />
                         )}
+                        {weakLines.map((l) => (
+                          <span
+                            key={`${l.start}-${l.end}`}
+                            className={`absolute top-0 bottom-0 rounded-md pointer-events-none z-10 border-t-2 ${l.fixed ? 'bg-[#00a99a]/10 border-[#00a99a]' : 'bg-[#f59e0b]/15 border-[#f59e0b]'}`}
+                            style={{ left: `${(l.start / maxDuration) * 100}%`, width: `${Math.max(0.4, ((l.end - l.start) / maxDuration) * 100)}%` }}
+                          />
+                        ))}
                         {hoverTime !== null && (
                           <div
                             className="absolute -top-1 px-2 py-0.5 rounded-md bg-[#f6f9fc] border border-white/15 text-[11px] font-mono text-[#635bff] pointer-events-none z-30 -translate-x-1/2 -translate-y-full shadow-xl"
@@ -1685,6 +1734,63 @@ export default function StudioView({
                       </div>
                     </div>
                   )}
+
+                  {/* Quality report + Fix this part */}
+                  <div className="flex-shrink-0 space-y-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {qa.word_check?.clarity != null && (
+                        <button type="button" onClick={() => setShowQuality(!showQuality)} className={`chip !h-8 !px-3 cursor-pointer ${weakLines.length ? 'chip-gold' : 'chip-green'}`} title="Whisper compared the words of every line with the original">
+                          {weakLines.length ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                          Words {Math.round(qa.word_check.clarity * 100)}% clear
+                          {weakLines.length > 0 && <> · {weakLines.length} unclear{qa.word_check.fixed ? `, ${qa.word_check.fixed} fixed` : ''}</>}
+                          {weakLines.length > 0 && (showQuality ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
+                        </button>
+                      )}
+                      {qa.old_song?.on && (
+                        <span className="chip chip-teal !h-8 !px-3" title={`Top end stopped at ${qa.old_song.rolloff_hz} Hz${qa.old_song.mono ? ', mono' : ''}`}>
+                          Old song restored{qa.old_song.speed_fixed ? ` · tape speed ${qa.old_song.tuning_cents > 0 ? '+' : ''}${qa.old_song.tuning_cents}¢ fixed` : ''}
+                        </span>
+                      )}
+                      {qa.range?.warning && (
+                        <span className="chip chip-rose !h-8 !px-3 max-w-full truncate" title={qa.range.warning}>
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!!fixingPart || isCloudOnly}
+                        onClick={() => (lineAtPlayhead
+                          ? fixPart(lineAtPlayhead.start, lineAtPlayhead.end, otherEngine)
+                          : fixPart(currentTime - 3, currentTime + 3, otherEngine))}
+                        className="btn btn-secondary btn-sm ml-auto"
+                        title={`Re-sing ${lineAtPlayhead ? 'the unclear line' : 'the 6 seconds'} around the playhead with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'}`}
+                      >
+                        {fixingPart ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Wand2 />}
+                        {fixingPart ? `Re-singing ${formatTime(fixingPart.start)}–${formatTime(fixingPart.end)}…` : 'Fix this part'}
+                      </button>
+                    </div>
+                    {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}
+                    {qa.range?.warning && <div className="text-[11px] text-rose-600/90">{qa.range.warning}</div>}
+                    {showQuality && weakLines.length > 0 && (
+                      <div className="panel-inset p-2 max-h-48 overflow-y-auto space-y-1 animate-scaleIn">
+                        {weakLines.map((l) => (
+                          <div key={`${l.start}-${l.end}`} className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-white/[0.04] text-[11px]">
+                            <button type="button" onClick={() => seekTo(l.start)} className="font-mono text-[#635bff] shrink-0 cursor-pointer hover:underline">{formatTime(l.start)}</button>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-white/75" title={l.source_text}>{l.source_text || '—'}</div>
+                              <div className="truncate text-white/40" title={l.converted_text}>sung: {l.converted_text || '—'}</div>
+                            </div>
+                            {l.fixed
+                              ? <span className="chip chip-green shrink-0"><Check className="w-3 h-3" /> fixed</span>
+                              : <span className="font-mono text-[#f59e0b] shrink-0">{Math.round(l.score * 100)}%</span>}
+                            <button type="button" disabled={!!fixingPart} onClick={() => fixPart(l.start, l.end, otherEngine)} className="btn btn-ghost btn-sm shrink-0" title={`Re-sing this line with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'}`}>
+                              <Wand2 /> Re-sing
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Export bar */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/[0.06] flex-shrink-0">
@@ -2158,6 +2264,34 @@ export default function StudioView({
                           </span>
                           <span className="switch" data-on={fixPitch} />
                         </button>
+
+                        <div className="mt-2 panel-inset p-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-white">Old song (80s/90s)</div>
+                              <div className="text-[11px] text-white/45">Removes hiss, fixes tape speed, cleaner vocal</div>
+                            </div>
+                            <div className="seg shrink-0">
+                              {[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => (
+                                <button key={v} type="button" className="seg-item !h-7 !px-2.5 !text-[11px]" data-active={oldSong === v} data-tone="gold" onClick={() => setOldSong(v)}>{l}</button>
+                              ))}
+                            </div>
+                          </div>
+                          <button type="button" onClick={() => setWordCheck(!wordCheck)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={wordCheck}>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold text-white">Check every word</span>
+                              <span className="block text-[11px] text-white/45">Re-sings unclear lines with the other engine</span>
+                            </span>
+                            <span className="switch" data-on={wordCheck} />
+                          </button>
+                          <button type="button" onClick={() => setKeepExpression(!keepExpression)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={keepExpression}>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold text-white">Keep soft parts &amp; breaths</span>
+                              <span className="block text-[11px] text-white/45">Original dynamics, breaths and consonants</span>
+                            </span>
+                            <span className="switch" data-on={keepExpression} />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="mt-auto hidden lg:block panel-inset p-4">
