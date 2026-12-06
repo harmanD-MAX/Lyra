@@ -43,12 +43,6 @@ def main():
         torch.cuda.set_device(local)
     device = f"cuda:{local}" if torch.cuda.is_available() else "cpu"
 
-    if rank != 0:
-        # only the first process talks and writes files
-        builtins.print = lambda *a, **k: None
-        torch.save = lambda *a, **k: None
-        os.remove = lambda *a, **k: None
-
     sys.path.insert(0, os.getcwd())
     import train as sv_train
 
@@ -58,6 +52,13 @@ def main():
         run_name=args.run_name, batch_size=args.batch_size, num_workers=args.num_workers,
         steps=args.max_steps, save_interval=args.save_every, max_epochs=args.max_epochs, device=device,
     )
+    if rank != 0:
+        # Only the first process talks and writes checkpoints. This is set up AFTER the models are
+        # loaded: loading (Hugging Face downloads, caches, lock files) needs normal file access.
+        trainer.save_interval = 10 ** 12                 # never reaches the "save checkpoint" branch
+        builtins.print = lambda *a, **k: None
+        torch.save = lambda *a, **k: None                # the final model is written by process 0
+
     old = trainer.train_dataloader
     sampler = torch.utils.data.distributed.DistributedSampler(old.dataset, num_replicas=world, rank=rank, shuffle=True)
     trainer.train_dataloader = torch.utils.data.DataLoader(
@@ -109,4 +110,9 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        from torch.distributed.elastic.multiprocessing.errors import record
+        main = record(main)                               # the real error of a failed GPU ends up in the log
+    except Exception:
+        pass
     main()

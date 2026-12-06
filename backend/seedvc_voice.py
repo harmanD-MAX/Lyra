@@ -105,7 +105,7 @@ def _log(model_id: str, line: str):
         f.write(line.rstrip() + "\n")
 
 
-def _log_tail(model_id: str, n: int = 14) -> List[str]:
+def _log_tail(model_id: str, n: int = 40) -> List[str]:
     p = os.path.join(voice_dir(model_id), "train.log")
     try:
         with open(p, encoding="utf-8", errors="replace") as f:
@@ -494,6 +494,11 @@ def _train(model_id: str, steps: int, both_gpus: bool = True):
     final = os.path.join(_run_dir(model_id), "ft_model.pth")
     if proc.returncode != 0 or not os.path.exists(final):
         _backup_quietly(model_id)
+        if world > 1 and _saved_step(model_id) <= done:
+            # two-GPU training could not start or failed before saving anything new: carry on with one GPU
+            _log(model_id, "Two-GPU training failed (see the lines above); continuing on one GPU from the same step.")
+            _set(model_id, message="Two-GPU training failed; continuing on one GPU from the same step...")
+            return _train(model_id, steps, both_gpus=False)
         raise RuntimeError("Seed-VC training stopped with an error. " + " | ".join(last_lines[-4:])[:500])
     _install(model_id, info)
 
