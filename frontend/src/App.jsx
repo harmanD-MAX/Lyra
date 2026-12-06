@@ -170,7 +170,7 @@ export default function App() {
 
     // Tunnels (loca.lt, trycloudflare) drop for a few seconds now and then and answer 404/5xx
     // while they reconnect. The job keeps running on the server, so keep polling through
-    // those gaps; give up only when Lyra itself says the job is gone or the server stays
+    // those gaps; give up only when ReCover itself says the job is gone or the server stays
     // unreachable for several minutes.
     let failingSince = 0;
     const stopWithError = (message) => {
@@ -339,7 +339,7 @@ export default function App() {
           const d = JSON.parse(body).detail;
           detail = typeof d === 'string' ? d : (d ? JSON.stringify(d) : '');
         } catch {
-          // Not JSON: the tunnel or a proxy answered, not Lyra. Show what it said.
+          // Not JSON: the tunnel or a proxy answered, not ReCover. Show what it said.
           detail = body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
         }
         throw new Error(`Failed to start conversion (server replied ${response.status})${detail ? `: ${detail}` : ''}`);
@@ -402,7 +402,7 @@ export default function App() {
           </main>
         </>
       ) : (
-        /* View 2: Lyra Studio Page (Exact Tablet Interface from Screenshot) */
+        /* View 2: ReCover Studio Page (Exact Tablet Interface from Screenshot) */
         <StudioView
           selectedModel={selectedModel}
           setSelectedModel={setSelectedModel}

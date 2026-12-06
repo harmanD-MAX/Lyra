@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import LyraLogo from './LyraLogo';
+import { BrandMark, BrandName } from './BrandLogo';
 import AccountMenu from './AccountMenu';
 
 export default function Header({ currentView = 'landing', onViewChange, auth, onLogin, onOpenSongs, onSection, onPage, sitePage = '' }) {
@@ -37,18 +37,13 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
     <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${currentView !== 'landing' ? 'header-scrolled' : scrolled ? 'header-gradient' : 'bg-transparent'}`}>
       <div className="max-w-7xl mx-auto px-6 h-16 sm:h-[4.5rem] flex items-center justify-between relative">
         
-        {/* Brand Logo - Exact 5-bar waveform logo */}
+        {/* Brand logo */}
         <div 
           onClick={() => handleNavigation('hero')}
           className="flex items-center gap-3 cursor-pointer select-none group"
         >
-          <LyraLogo />
-          <span 
-            className="text-lg font-bold uppercase tracking-[0.22em] text-white group-hover:text-[#635bff] transition-colors"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            Lyra
-          </span>
+          <BrandMark size={34} />
+          <BrandName className="text-[1.35rem]" />
         </div>
 
         {/* Center Nav Links */}

@@ -48,7 +48,7 @@ function Frame({ id, from, to, children }) {
   );
 }
 
-/** Loudness: one flat level in the voice model; the real soft → loud shape with Lyra. */
+/** Loudness: one flat level in the voice model; the real soft → loud shape with ReCover. */
 function SoftFigure() {
   const shape = (u) => 0.16 + 0.84 * Math.max(0, Math.sin(Math.PI * Math.max(0, u - 0.3) / 0.7)) ** 1.3;
   const xs = Array.from({ length: 53 }, (_, i) => 16 + i * 4);
@@ -100,7 +100,7 @@ function TapeFigure() {
   );
 }
 
-/** A held note: straight after plain cleanup; with its vibrato in Lyra. */
+/** A held note: straight after plain cleanup; with its vibrato in ReCover. */
 function VibratoFigure() {
   let d = 'M16 72 L52 72 ';
   for (let x = 52; x <= 224; x += 2) d += `L${x},${(72 + Math.sin((x - 52) / 6.5) * 13 * Math.min(1, (x - 52) / 46)).toFixed(1)} `;
@@ -115,7 +115,7 @@ function VibratoFigure() {
         <animateMotion dur="4.5s" repeatCount="indefinite" path={d} keyPoints="0;1;1;0" keyTimes="0;0.55;0.9;1" calcMode="linear" />
       </circle>
       <text x="16" y="24" fontSize="8" fill="rgba(10,37,64,0.45)" fontFamily="JetBrains Mono">- - cleaned only</text>
-      <text x="224" y="120" textAnchor="end" fontSize="8" fill={V} fontFamily="JetBrains Mono">Lyra · vibrato back</text>
+      <text x="224" y="120" textAnchor="end" fontSize="8" fill={V} fontFamily="JetBrains Mono">ReCover · vibrato back</text>
     </Frame>
   );
 }

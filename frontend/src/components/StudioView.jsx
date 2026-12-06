@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import LyraLogo from './LyraLogo';
+import { BrandMark, BrandName } from './BrandLogo';
 import AccountMenu from './AccountMenu';
 import GradientMesh from './landing/GradientMesh';
 import {
@@ -1229,8 +1229,8 @@ export default function StudioView({
             <Menu />
           </button>
           <button type="button" onClick={onBackToLanding} className="flex items-center gap-2 cursor-pointer min-w-0" title="Back to the home page">
-            <LyraLogo />
-            <span className="text-base font-bold uppercase tracking-[0.2em] text-white" style={{ fontFamily: 'var(--font-display)' }}>Lyra</span>
+            <BrandMark size={28} />
+            <BrandName className="text-lg" />
           </button>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1266,10 +1266,8 @@ export default function StudioView({
               className="flex items-center gap-2.5 px-2 pt-1 cursor-pointer select-none group"
               title="Back to the home page"
             >
-              <LyraLogo />
-              <span className="text-lg font-bold uppercase tracking-[0.22em] text-white group-hover:text-[#635bff] transition-colors" style={{ fontFamily: 'var(--font-display)' }}>
-                Lyra
-              </span>
+              <BrandMark size={32} />
+              <BrandName className="text-xl" />
             </button>
             <button type="button" onClick={() => setMobileNavOpen(false)} className="md:!hidden btn btn-ghost btn-sm btn-icon" title="Close menu" aria-label="Close menu">
               <X />
@@ -1878,14 +1876,14 @@ export default function StudioView({
                       )}
                       <a
                         href={currentResults.master_remastered_wav || `/api/audio/${currentJob.id}/master_wav`}
-                        download={`${currentResults.title || 'Lyra_Song'}_Master_3D.wav`}
+                        download={`${currentResults.title || 'ReCover_Song'}_Master_3D.wav`}
                         className="btn btn-secondary btn-sm"
                       >
                         <Download className="text-[#635bff]" /> Master WAV
                       </a>
                       <a
                         href={currentResults.master_remastered_mp3 || `/api/audio/${currentJob.id}/master_mp3`}
-                        download={`${currentResults.title || 'Lyra_Song'}_Master_3D.mp3`}
+                        download={`${currentResults.title || 'ReCover_Song'}_Master_3D.mp3`}
                         className="btn btn-secondary btn-sm"
                       >
                         <Download className="text-[#635bff]" /> Master MP3
@@ -1936,7 +1934,7 @@ export default function StudioView({
                           : <>AI <span className="font-accent text-[#00a99a]">song cover</span></>}
                       </h3>
                       <p className="text-xs text-white/50 mt-0.5">
-                        {creationCategory === 'sang_by_me' ? 'Record or upload yourself — Lyra tunes, cleans and masters it.' : 'Separate any song and re-sing the lead in another voice.'}
+                        {creationCategory === 'sang_by_me' ? 'Record or upload yourself — ReCover tunes, cleans and masters it.' : 'Separate any song and re-sing the lead in another voice.'}
                       </p>
                     </div>
                     <div className="seg self-start lg:self-auto">
@@ -2128,7 +2126,7 @@ export default function StudioView({
                               </span>
                               <div>
                                 <div className="text-sm font-semibold text-white">{ingestMethod === 'spotify' ? 'Spotify track link' : 'YouTube video link'}</div>
-                                <div className="text-[11px] text-white/45">Lyra fetches the audio and separates the vocal.</div>
+                                <div className="text-[11px] text-white/45">ReCover fetches the audio and separates the vocal.</div>
                               </div>
                             </div>
                             <div className="field">
@@ -2151,7 +2149,7 @@ export default function StudioView({
                             </div>
 
                             {helperStatus?.online ? (
-                              <span className="self-start chip chip-green" title="The Lyra download helper on your computer downloads these links">
+                              <span className="self-start chip chip-green" title="The ReCover download helper on your computer downloads these links">
                                 <CheckCircle2 className="w-3 h-3" /> Downloads through your computer ({helperStatus.helper?.name || 'helper'})
                               </span>
                             ) : (

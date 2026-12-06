@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 /**
- * Output qualities in plain words: Lyra against a basic voice converter, on a radar chart that grows
- * in when it scrolls into view. Scores are Lyra's own estimate (0-10), and the chart says so.
+ * Output qualities in plain words: ReCover against a basic voice converter, on a radar chart that grows
+ * in when it scrolls into view. Scores are ReCover's own estimate (0-10), and the chart says so.
  */
 const QUALITIES = [
   { label: 'Clear words', lyra: 8.5, basic: 6.5 },
@@ -50,7 +50,7 @@ export default function QualityRadar() {
   return (
     <div ref={ref} className="grid lg:grid-cols-[1.1fr_1fr] gap-6 items-center">
       <div className="panel !rounded-[2rem] p-4 sm:p-6">
-        <svg viewBox="-70 0 560 340" className="w-full h-auto" role="img" aria-label="Output qualities: Lyra compared with a basic voice converter">
+        <svg viewBox="-70 0 560 340" className="w-full h-auto" role="img" aria-label="Output qualities: ReCover compared with a basic voice converter">
           <defs>
             <linearGradient id="qr-fill" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#635bff" stopOpacity="0.45" />
@@ -101,7 +101,7 @@ export default function QualityRadar() {
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-white/50">
-          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#635bff] to-[#e5468f]" /> Lyra</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#635bff] to-[#e5468f]" /> ReCover</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full border border-dashed border-[#9aa3b2] bg-[#9aa3b2]/25" /> Basic voice converter (white mark on bars)</span>
           <span>Scores out of 10 · our estimate</span>
         </div>

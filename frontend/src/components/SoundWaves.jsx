@@ -5,7 +5,7 @@ import React, { useEffect, useRef } from 'react';
  * fading at the edges, like a voice on an oscilloscope. Pauses off-screen and for reduced motion.
  *
  * variant "simple" (login page): white lines.
- * variant "hero"   (landing page): more lines in Lyra's colours with a soft glow, glowing dots that
+ * variant "hero"   (landing page): more lines in ReCover's colours with a soft glow, glowing dots that
  *                   travel along the main wave, and lines that swell toward the cursor.
  */
 const SIMPLE = [

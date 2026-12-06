@@ -1132,3 +1132,8 @@ body {
   transition: transform 200ms, box-shadow 250ms, border-color 200ms;
 }
 .google-btn:hover:not(:disabled) { transform: translateY(-1px); border-color: #635bff; box-shadow: 0 12px 24px -10px rgba(99, 91, 255, 0.5); }
+
+/* ReCover logo: the "re" arrow turns once on hover */
+.brand-loop { transition: transform 700ms cubic-bezier(.2, .8, .2, 1); }
+.group:hover .brand-loop { transform: rotate(360deg); }
+@media (prefers-reduced-motion: reduce) { .brand-loop { transition: none; } }

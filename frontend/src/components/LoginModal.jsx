@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { X, Cloud, Music2, ShieldCheck, Check } from 'lucide-react';
-import LyraLogo from './LyraLogo';
+import { BrandMark, BrandName } from './BrandLogo';
 import GradientMesh from './landing/GradientMesh';
 import SoundWaves from './SoundWaves';
 
@@ -61,8 +61,8 @@ export default function LoginModal({ auth, open, onClose }) {
           </div>
           <div className="relative h-full flex flex-col justify-between p-6 sm:p-8">
             <div className="flex items-center gap-2.5">
-              <LyraLogo />
-              <span className="text-base font-bold uppercase tracking-[0.22em] text-[#0a2540]" style={{ fontFamily: 'var(--font-display)' }}>Lyra</span>
+              <BrandMark size={32} />
+              <BrandName className="text-xl" />
             </div>
             <div className="hidden md:block space-y-2">
               {['Tune your take', 'Sing it as a legend', 'Keep every song'].map((t, i) => (
@@ -80,7 +80,7 @@ export default function LoginModal({ auth, open, onClose }) {
           <div>
             <div className="eyebrow text-[#635bff]">Welcome</div>
             <h2 id="login-title" className="mt-2 text-3xl font-bold text-white tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
-              Log in to Lyra
+              Log in to ReCover
             </h2>
             <p className="mt-2 text-sm text-white/55">Sign in with your Google account to open the studio and keep your songs.</p>
           </div>

@@ -137,7 +137,7 @@ export default function CreativeControls({ open, onClose, creative, setCreative,
                   <input value={creative.guideUrl} onChange={(e) => set({ guideUrl: e.target.value, guideFile: null })} placeholder="or paste a YouTube / Spotify link" className="flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-white/30" />
                 </div>
               </div>
-              <p className="mt-2 text-[11px] text-white/45 flex items-center gap-1.5"><Music4 className="w-3.5 h-3.5 text-[#00a99a]" /> Lyra will follow its melody & timing and use its music.</p>
+              <p className="mt-2 text-[11px] text-white/45 flex items-center gap-1.5"><Music4 className="w-3.5 h-3.5 text-[#00a99a]" /> ReCover will follow its melody & timing and use its music.</p>
             </section>
           )}
 

@@ -128,7 +128,7 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
 
         {st.seedvc_installed === false && (
           <div className="rounded-2xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-800">
-            Seed-VC isn't installed yet. Start Lyra with Seed-VC switched on and wait for "Seed-VC is installed and ready".
+            Seed-VC isn't installed yet. Start ReCover with Seed-VC switched on and wait for "Seed-VC is installed and ready".
           </div>
         )}
 
@@ -201,7 +201,7 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
               </label>
               {uploadNote && <div className="text-[11px] text-white/55">{uploadNote}</div>}
               <button type="button" onClick={() => setWithMusic(!withMusic)} className="w-full flex items-center justify-between gap-3 text-left text-[11px] text-white/60 cursor-pointer" aria-pressed={withMusic}>
-                <span>These recordings have music behind the voice (Lyra removes it)</span>
+                <span>These recordings have music behind the voice (ReCover removes it)</span>
                 <span className="switch" data-on={withMusic} />
               </button>
               {st.songs > 0 && (

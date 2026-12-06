@@ -9,71 +9,71 @@ const UPDATED = '6 December 2026';
 
 const TERMS = [
   ['accept', 'Accepting these terms', [
-    'These Terms & Conditions ("Terms") govern your use of Lyra, the AI vocal studio available through this website and the Lyra studio app (together, the "Service"). By creating an account, signing in, or using the Service, you agree to these Terms. If you do not agree, do not use the Service.',
-    'You must be at least 13 years old to use Lyra. If you are under 18, you may use Lyra only with the permission of a parent or guardian who agrees to these Terms on your behalf.',
+    'These Terms & Conditions ("Terms") govern your use of ReCover, the AI vocal studio available through this website and the ReCover studio app (together, the "Service"). By creating an account, signing in, or using the Service, you agree to these Terms. If you do not agree, do not use the Service.',
+    'You must be at least 13 years old to use ReCover. If you are under 18, you may use ReCover only with the permission of a parent or guardian who agrees to these Terms on your behalf.',
   ]],
-  ['service', 'What Lyra does', [
-    'Lyra lets you upload, record or link to a song, separate the voice from the music, correct pitch, and re-sing the vocal in another voice using AI voice-conversion engines (RVC v2 and Seed-VC). Depending on your plan, you can also train a model of your own voice and place your songs on short videos in Reel Studio.',
+  ['service', 'What ReCover does', [
+    'ReCover lets you upload, record or link to a song, separate the voice from the music, correct pitch, and re-sing the vocal in another voice using AI voice-conversion engines (RVC v2 and Seed-VC). Depending on your plan, you can also train a model of your own voice and place your songs on short videos in Reel Studio.',
     'AI output is generated automatically and can contain mistakes, such as unclear words, wrong notes or artefacts. You are responsible for checking any output before you share it.',
     'We may add, change or remove features at any time. We will try to tell you in advance about changes that materially reduce what your paid plan includes.',
   ]],
   ['account', 'Your account', [
-    'You sign in with a Google account. You are responsible for keeping access to that account secure and for everything that happens under your Lyra account.',
+    'You sign in with a Google account. You are responsible for keeping access to that account secure and for everything that happens under your ReCover account.',
     'Give us accurate information and tell us promptly if you believe your account has been used without your permission.',
   ]],
   ['plans', 'Plans, payments and cancellation', [
-    'Lyra offers a Free plan and paid plans (Plus and Pro). The features and limits of each plan are shown on the Pricing page and form part of these Terms.',
+    'ReCover offers a Free plan and paid plans (Plus and Pro). The features and limits of each plan are shown on the Pricing page and form part of these Terms.',
     'Paid plans are billed in advance, monthly or yearly, and renew automatically at the end of each period until you cancel. Prices are shown in US dollars. Taxes may be added at checkout where the law requires.',
     'You can cancel at any time. Cancellation stops the next renewal; you keep paid features until the end of the period you have already paid for. Except where the law requires otherwise, payments are non-refundable and partly used periods are not refunded.',
     'If a payment fails, we may move your account to the Free plan. Songs you made stay in My Songs.',
     'We may change prices with at least 30 days\' notice. The new price applies from your next renewal after the notice period.',
   ]],
   ['content', 'Your content', [
-    '"Your Content" means the audio, links, videos, text and voice recordings you upload or submit, and the songs, stems, MIDI and reels Lyra creates from them.',
-    'You keep whatever rights you have in Your Content. You give Lyra a limited licence to store, process, convert and display Your Content only to provide the Service to you, for example to separate stems, convert a voice, train your personal voice model or render a reel.',
+    '"Your Content" means the audio, links, videos, text and voice recordings you upload or submit, and the songs, stems, MIDI and reels ReCover creates from them.',
+    'You keep whatever rights you have in Your Content. You give ReCover a limited licence to store, process, convert and display Your Content only to provide the Service to you, for example to separate stems, convert a voice, train your personal voice model or render a reel.',
     'You confirm that you have the rights or permissions needed for everything you upload or link to, including the music, the lyrics and any video.',
     'We do not use Your Content to train models for other users. A personal voice model you train is available only in your account.',
   ]],
   ['voices', 'Artist voices and your own voice', [
-    'Lyra includes voice models inspired by well-known singers (such as Arijit Singh, Sonu Nigam and KK). These models are provided for personal, non-commercial creative use only. Lyra is not affiliated with, endorsed by, or sponsored by these artists or their labels.',
+    'ReCover includes voice models inspired by well-known singers (such as Arijit Singh, Sonu Nigam and KK). These models are provided for personal, non-commercial creative use only. ReCover is not affiliated with, endorsed by, or sponsored by these artists or their labels.',
     'You must not sell, release on streaming services, monetise, or use in advertising any output made with an artist voice, and you must not present such output as a real recording by that artist.',
     'When you share a cover made with an artist voice, label it clearly as an AI cover.',
     'You may train a voice model only from recordings of your own voice, or of someone who has given you clear permission. You must not train a model of another person\'s voice without their consent.',
   ]],
   ['use', 'Acceptable use', [
-    'You must not use Lyra to: impersonate or deceive people, including making someone appear to say or sing something they did not; create content that is defamatory, harassing, hateful, sexually explicit involving real people, or that promotes violence or illegal activity; infringe anyone\'s copyright, trademark, privacy or personality rights; or commit fraud or scams using a cloned voice.',
+    'You must not use ReCover to: impersonate or deceive people, including making someone appear to say or sing something they did not; create content that is defamatory, harassing, hateful, sexually explicit involving real people, or that promotes violence or illegal activity; infringe anyone\'s copyright, trademark, privacy or personality rights; or commit fraud or scams using a cloned voice.',
     'You must not try to break, overload, reverse engineer or get around the limits or security of the Service, scrape it, or resell access to it.',
     'We may remove content and suspend or close accounts that break these rules, and we may report illegal activity to the relevant authorities.',
   ]],
   ['third', 'Links and third-party services', [
-    'Lyra can import audio or video from links such as YouTube, Spotify or Instagram. Those services have their own terms, and you are responsible for following them and for having the right to use what you import.',
-    'Sign-in is provided by Google. Lyra may run on third-party cloud or GPU providers. We are not responsible for services we do not control.',
+    'ReCover can import audio or video from links such as YouTube, Spotify or Instagram. Those services have their own terms, and you are responsible for following them and for having the right to use what you import.',
+    'Sign-in is provided by Google. ReCover may run on third-party cloud or GPU providers. We are not responsible for services we do not control.',
   ]],
-  ['ip', 'Lyra\'s rights', [
-    'Lyra\'s software, design, logos, the name "Lyra" and the trained models we provide belong to us or our licensors. These Terms do not give you any rights in them other than the right to use the Service as described here.',
+  ['ip', 'ReCover\'s rights', [
+    'ReCover\'s software, design, logos, the name "ReCover" and the trained models we provide belong to us or our licensors. These Terms do not give you any rights in them other than the right to use the Service as described here.',
     'If you send us feedback or ideas, we may use them without any obligation to you.',
   ]],
   ['availability', 'Availability and changes', [
-    'We aim to keep Lyra running smoothly but do not promise that the Service will always be available, error-free or that renders will finish within a particular time. We may pause the Service for maintenance or if a provider we depend on is unavailable.',
+    'We aim to keep ReCover running smoothly but do not promise that the Service will always be available, error-free or that renders will finish within a particular time. We may pause the Service for maintenance or if a provider we depend on is unavailable.',
     'Keep your own copies of songs you care about. We are not responsible for loss of content stored in the Service.',
   ]],
   ['disclaimer', 'Disclaimers', [
     'The Service is provided "as is" and "as available". To the fullest extent the law allows, we disclaim all warranties, whether express or implied, including warranties of merchantability, fitness for a particular purpose and non-infringement.',
   ]],
   ['liability', 'Limitation of liability', [
-    'To the fullest extent the law allows, Lyra will not be liable for any indirect, incidental, special or consequential losses, or for lost profits, revenue, data or goodwill.',
+    'To the fullest extent the law allows, ReCover will not be liable for any indirect, incidental, special or consequential losses, or for lost profits, revenue, data or goodwill.',
     'Our total liability for any claim relating to the Service is limited to the amount you paid us in the 12 months before the event giving rise to the claim, or US$10 if you have not paid us anything.',
     'Nothing in these Terms limits liability that cannot be limited by law.',
   ]],
   ['indemnity', 'Your responsibility to us', [
-    'If someone brings a claim against Lyra because of Your Content or because you broke these Terms, you agree to cover the reasonable costs and losses that result, to the extent the law allows.',
+    'If someone brings a claim against ReCover because of Your Content or because you broke these Terms, you agree to cover the reasonable costs and losses that result, to the extent the law allows.',
   ]],
   ['termination', 'Ending your use', [
-    'You can stop using Lyra and delete your account at any time. We may suspend or end your access if you break these Terms, if we are required to by law, or if we stop offering the Service. Where reasonable, we will tell you first.',
+    'You can stop using ReCover and delete your account at any time. We may suspend or end your access if you break these Terms, if we are required to by law, or if we stop offering the Service. Where reasonable, we will tell you first.',
     'When an account is closed, we delete Your Content within 30 days, except where we must keep it to meet legal obligations.',
   ]],
   ['changes', 'Changes to these terms', [
-    'We may update these Terms from time to time. If a change is significant, we will tell you on the website or in the app before it takes effect. Continuing to use Lyra after the change means you accept the updated Terms.',
+    'We may update these Terms from time to time. If a change is significant, we will tell you on the website or in the app before it takes effect. Continuing to use ReCover after the change means you accept the updated Terms.',
   ]],
   ['law', 'Governing law', [
     'These Terms are governed by the laws of India. Any dispute will be handled by the courts of India, unless the law of the country where you live gives you the right to bring a claim there.',
@@ -84,16 +84,16 @@ const PRIVACY = [
   ['collect', 'What we collect', [
     'Account details from Google sign-in: your name, email address and profile picture.',
     'Content you provide: audio you upload or record, links you paste, videos you add to Reel Studio, and recordings you use to train your voice.',
-    'What Lyra creates for you: converted songs, stems, MIDI, reels and personal voice models.',
+    'What ReCover creates for you: converted songs, stems, MIDI, reels and personal voice models.',
     'Basic technical data needed to run the Service, such as error logs and the browser\'s local storage for settings like your last tab.',
   ]],
   ['use', 'How we use it', [
     'To provide the Service: process and convert your audio, train your personal voice, save your songs in My Songs, and render reels.',
-    'To keep Lyra working and secure: fix errors, prevent abuse and enforce our Terms.',
+    'To keep ReCover working and secure: fix errors, prevent abuse and enforce our Terms.',
     'We do not sell your personal data and we do not use your audio or voice to train models for other users.',
   ]],
   ['share', 'Who we share it with', [
-    'Service providers that help run Lyra, such as Google (sign-in) and the cloud or GPU providers that process audio, only as needed to provide the Service.',
+    'Service providers that help run ReCover, such as Google (sign-in) and the cloud or GPU providers that process audio, only as needed to provide the Service.',
     'Authorities, if the law requires it, or to protect the rights and safety of users and others.',
   ]],
   ['keep', 'How long we keep it', [
@@ -102,13 +102,13 @@ const PRIVACY = [
   ]],
   ['rights', 'Your choices and rights', [
     'You can delete individual songs and personal voices in the studio, and you can ask us to give you a copy of, correct, or delete your personal data.',
-    'You can stop using Lyra at any time. Signing out does not delete your data; closing your account does.',
+    'You can stop using ReCover at any time. Signing out does not delete your data; closing your account does.',
   ]],
   ['security', 'Security', [
-    'We use reasonable measures to protect your data, but no online service can be completely secure. Keep your Google account secure, since it is how you sign in to Lyra.',
+    'We use reasonable measures to protect your data, but no online service can be completely secure. Keep your Google account secure, since it is how you sign in to ReCover.',
   ]],
   ['children', 'Children', [
-    'Lyra is not meant for children under 13. If you believe a child under 13 has given us personal data, let us know and we will delete it.',
+    'ReCover is not meant for children under 13. If you believe a child under 13 has given us personal data, let us know and we will delete it.',
   ]],
   ['changes', 'Changes to this policy', [
     'We may update this policy. If the change is significant, we will tell you on the website or in the app before it takes effect.',
@@ -142,8 +142,8 @@ export default function LegalPage({ kind = 'terms', anchor, onPage }) {
           <p className="mt-3 text-white/55">Last updated {UPDATED}</p>
           <p className="mt-5 max-w-2xl text-white/70 leading-relaxed">
             {isTerms
-              ? 'Please read these terms carefully. They explain what you can expect from Lyra and what we expect from you, especially when you use AI voices.'
-              : 'This policy explains what information Lyra collects, why, and the choices you have.'}
+              ? 'Please read these terms carefully. They explain what you can expect from ReCover and what we expect from you, especially when you use AI voices.'
+              : 'This policy explains what information ReCover collects, why, and the choices you have.'}
           </p>
         </div>
       </section>

@@ -49,7 +49,7 @@ export function useAuth() {
         body: JSON.stringify({ id_token: idToken }),
       });
       const data = await res.json().catch(() => ({}));
-      // Lyra's own cookie is the session from here on
+      // ReCover's own cookie is the session from here on
       await fbSignOut(fbAuth).catch(() => { });
       if (!res.ok) throw new Error(data.detail || 'Sign-in failed');
       setUser(data.user);

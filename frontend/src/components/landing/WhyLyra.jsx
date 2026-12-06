@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * "Why Lyra": what this product does that typical voice converters don't, as a bento of tiles with
+ * "Why ReCover": what this product does that typical voice converters don't, as a bento of tiles with
  * one small animated picture each.
  */
 const V = '#635bff';

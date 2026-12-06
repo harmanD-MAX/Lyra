@@ -182,14 +182,14 @@ export function BenchmarkChart({ metric }) {
   const H = 170, L = narrow ? 92 : 150, R = 16, top = 18, barH = 30, gap = 26;
   const x = (v) => L + (v / max) * (W - L - R);
   const rows = [
-    { key: 'lyra', label: metric.aLabel || 'Lyra', sub: metric.aSub || '', v: lyra, fill: GOLD },
+    { key: 'lyra', label: metric.aLabel || 'ReCover', sub: metric.aSub || '', v: lyra, fill: GOLD },
     { key: 'base', label: metric.bLabel || 'Typical', sub: metric.bSub || '', v: base, fill: '#9aa3b2' },
   ];
   const fmt = (v) => `${v.toLocaleString()}${unit === '%' || unit === '¢' ? unit : ` ${unit}`}`;
 
   return (
     <div className="relative" ref={wrapRef}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${metric.label}: ${metric.aLabel || 'Lyra'} ${fmt(lyra)}, ${metric.bLabel || 'typical'} ${fmt(base)}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${metric.label}: ${metric.aLabel || 'ReCover'} ${fmt(lyra)}, ${metric.bLabel || 'typical'} ${fmt(base)}`}>
         {ticks.filter((t, i) => !narrow || i % 2 === 0 || i === ticks.length - 1).map((t) => (
           <g key={t}>
             <line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 30} stroke="rgba(10,37,64,0.06)" />

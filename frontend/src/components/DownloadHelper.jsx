@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Download, Laptop, CheckCircle2, Loader2, RotateCcw } from 'lucide-react';
 
-/** Polls whether the Lyra download helper on the user's computer is connected. */
+/** Polls whether the ReCover download helper on the user's computer is connected. */
 export function useHelperStatus(active = true, everyMs = 15000) {
   const [status, setStatus] = useState(null);
   useEffect(() => {
@@ -21,7 +21,7 @@ export function useHelperStatus(active = true, everyMs = 15000) {
 /*
  * YouTube and Instagram block downloads from cloud servers (Colab, Kaggle), not
  * from home internet. The helper runs on the user's computer: links pasted into
- * Lyra download there and are sent to the server for conversion.
+ * ReCover download there and are sent to the server for conversion.
  */
 export default function DownloadHelper({ open, onClose }) {
   const status = useHelperStatus(open, 3000);
@@ -54,8 +54,8 @@ export default function DownloadHelper({ open, onClose }) {
             </h2>
             <p className="text-xs text-white/50 mt-1">
               YouTube and Instagram block downloads from cloud servers like Colab, but not from home internet.
-              With the Lyra helper running on your computer, Spotify, YouTube and Instagram links download there
-              and Lyra converts them here as usual.
+              With the ReCover helper running on your computer, Spotify, YouTube and Instagram links download there
+              and ReCover converts them here as usual.
             </p>
           </div>
           <button type="button" onClick={onClose} className="btn btn-ghost btn-sm btn-icon" title="Close"><X /></button>
@@ -77,7 +77,7 @@ export default function DownloadHelper({ open, onClose }) {
         <ol className="space-y-3.5">
           <Step n={1}>
             <a href="/api/helper/download" className="btn btn-primary btn-sm"><Download /> Download the helper</a>
-            <div className="text-[11px] text-white/45 mt-1.5">A small zip, already set up with your Lyra address and a private key.</div>
+            <div className="text-[11px] text-white/45 mt-1.5">A small zip, already set up with your ReCover address and a private key.</div>
           </Step>
           <Step n={2}>
             Install <a className="text-[#635bff] underline" href="https://www.python.org/downloads/" target="_blank" rel="noreferrer">Python 3</a> if
@@ -96,13 +96,13 @@ export default function DownloadHelper({ open, onClose }) {
               </div>
             </div>
           </Step>
-          <Step n={4}>Keep its window open while you use Lyra. The status above turns green.</Step>
+          <Step n={4}>Keep its window open while you use ReCover. The status above turns green.</Step>
         </ol>
 
         <div className="text-[11px] text-white/40 leading-relaxed space-y-1.5 border-t border-white/[0.06] pt-4">
           <p>New Colab session with a new address? Download the helper again, or start it with <code>--server NEW_ADDRESS</code>.</p>
           <p>
-            The helper's <code>config.json</code> holds a private key for your Lyra; don't share it. If you did, reset the key
+            The helper's <code>config.json</code> holds a private key for your ReCover; don't share it. If you did, reset the key
             (helpers downloaded before stop working):{' '}
             <button type="button" onClick={reset} disabled={resetting} className="inline-flex items-center gap-1 text-white/70 hover:text-white underline">
               <RotateCcw className="w-3 h-3" /> {resetDone ? 'Key reset. Download the helper again.' : 'Reset key'}

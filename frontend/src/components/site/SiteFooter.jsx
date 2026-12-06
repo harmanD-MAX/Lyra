@@ -1,5 +1,5 @@
 import React from 'react';
-import LyraLogo from '../LyraLogo';
+import { BrandMark, BrandName } from '../BrandLogo';
 
 /**
  * Site-wide footer for the landing, pricing and legal pages. Every link goes somewhere real:
@@ -48,8 +48,8 @@ export default function SiteFooter({ onSection, onPage, onStudio }) {
         <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <button type="button" onClick={() => onSection?.('hero')} className="flex items-center gap-3 cursor-pointer group">
-              <LyraLogo />
-              <span className="text-lg font-bold uppercase tracking-[0.22em] text-white group-hover:text-[#635bff] transition-colors" style={{ fontFamily: 'var(--font-display)' }}>Lyra</span>
+              <BrandMark size={36} />
+              <BrandName className="text-2xl" />
             </button>
             <p className="mt-4 max-w-xs text-sm text-white/60 leading-relaxed">
               The AI vocal studio for Hindi songs. Tune your take, sing it as a legend or in your own trained voice, and share it as a reel.
@@ -78,7 +78,7 @@ export default function SiteFooter({ onSection, onPage, onStudio }) {
         </div>
 
         <div className="mt-14 pt-6 border-t border-[#0a2540]/[0.08] flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-xs text-white/50">
-          <span>© {year} Lyra. All rights reserved.</span>
+          <span>© {year} ReCover. All rights reserved.</span>
           <span>Covers in real artists' voices are for personal, non-commercial use only.</span>
           <div className="flex gap-4">
             <button type="button" onClick={() => onPage?.('terms')} className="hover:text-[#635bff] cursor-pointer">Terms</button>

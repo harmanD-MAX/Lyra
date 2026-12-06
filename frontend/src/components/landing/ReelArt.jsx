@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Reel Studio picture: paste a reel link, the video lands in a phone, and your Lyra song drops onto
+ * Reel Studio picture: paste a reel link, the video lands in a phone, and your ReCover song drops onto
  * the timeline under it (video, song and text tracks, with a moving playhead).
  */
 const V = '#635bff';

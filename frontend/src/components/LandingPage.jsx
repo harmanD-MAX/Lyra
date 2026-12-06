@@ -4,7 +4,7 @@ import {
   Scissors, Sparkles, Wand2, Waves, SlidersHorizontal, Gauge, Compass,
   Zap, Cpu, CheckCircle2, BarChart3, Info, Check
 } from 'lucide-react';
-import LyraLogo from './LyraLogo';
+import { BrandMark } from './BrandLogo';
 import Glyph3D from './three/Glyph3D';
 import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
@@ -238,7 +238,7 @@ function GuideSection() {
     <section id="guide" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(99,91,255,0.07),transparent_60%)] pointer-events-none" />
       <div className="relative max-w-6xl mx-auto">
-        <SectionHead eyebrow="How to use Lyra" icon={Compass} title={<>From first take to <span className="font-accent text-[#635bff]">finished master.</span></>}>
+        <SectionHead eyebrow="How to use ReCover" icon={Compass} title={<>From first take to <span className="font-accent text-[#635bff]">finished master.</span></>}>
           Six steps, one screen.
         </SectionHead>
 
@@ -339,14 +339,14 @@ const PIPELINE = [
 ];
 
 const FAQ = [
-  ['I can\'t sing. Will this actually help?', 'Yes — that\'s what Vocal Take mode is for. Record or upload your take; Lyra moves your notes onto the scale, steadies wobble and keeps your vibrato and breaths. Then keep your own voice, in tune, or hand it to a singer.'],
-  ['Can Lyra sing songs in my own voice?', 'Yes. On the song page pick "Your voice", upload 15-30 minutes of your singing (or a YouTube playlist of it) and Lyra trains Seed-VC on it once. After that, convert any song into your voice.'],
-  ['Which engine should I pick?', 'RVC v2 for the tightest pitch and fastest renders. Seed-VC for the clearest Hindi words and the most natural soft lines. When a voice has both, Lyra can sing with both and keep the better version of every line.'],
+  ['I can\'t sing. Will this actually help?', 'Yes — that\'s what Vocal Take mode is for. Record or upload your take; ReCover moves your notes onto the scale, steadies wobble and keeps your vibrato and breaths. Then keep your own voice, in tune, or hand it to a singer.'],
+  ['Can ReCover sing songs in my own voice?', 'Yes. On the song page pick "Your voice", upload 15-30 minutes of your singing (or a YouTube playlist of it) and ReCover trains Seed-VC on it once. After that, convert any song into your voice.'],
+  ['Which engine should I pick?', 'RVC v2 for the tightest pitch and fastest renders. Seed-VC for the clearest Hindi words and the most natural soft lines. When a voice has both, ReCover can sing with both and keep the better version of every line.'],
   ['How long does training a voice take?', 'Seed-VC training on one singer takes about 4.5 hours on one Kaggle T4 GPU, or roughly 2.5 hours on both GPUs of a T4 x2. It is done once per voice, saves progress every 500 steps and continues after a restart.'],
-  ['Does it work on old Kishore Kumar or Rafi songs?', 'Old recordings are detected automatically. Lyra corrects the tape speed, removes hiss, uses a second separation model for a cleaner vocal and matches the new voice to the old sound.'],
+  ['Does it work on old Kishore Kumar or Rafi songs?', 'Old recordings are detected automatically. ReCover corrects the tape speed, removes hiss, uses a second separation model for a cleaner vocal and matches the new voice to the old sound.'],
   ['What do I get after a render?', 'A mastered song (WAV and MP3), the solo vocal, the instrumental, stems and MIDI. Rebalance in the Acoustic rack, re-sing a part with Fix this part, or put the song on a video in Reel Studio.'],
   ['Which hardware do I need?', 'An NVIDIA GPU (Kaggle or Colab work well; Kaggle T4 x2 is best for training) or an Apple Silicon Mac. It also runs on a CPU, just much slower.'],
-  ['Is it OK to use famous voices?', 'Lyra is a personal, for-fun project. Voice likeness is protected in many places, so keep celebrity-voice renders private and don\'t publish or monetise them. Your own voice is always yours to use.'],
+  ['Is it OK to use famous voices?', 'ReCover is a personal, for-fun project. Voice likeness is protected in many places, so keep celebrity-voice renders private and don\'t publish or monetise them. Your own voice is always yours to use.'],
 ];
 
 /* ---------------------------------------------------------------------------
@@ -378,7 +378,7 @@ export default function LandingPage({ onLaunchStudio }) {
 
             <Reveal delay={700}>
               <p className="mx-auto lg:mx-0 mt-6 max-w-xl text-base sm:text-lg text-[#0a2540]/80 leading-relaxed font-medium">
-                Lyra tunes your take, then sings it back in your own voice — or as Arijit Singh, Sonu Nigam or KK in studio-mastered audio.
+                ReCover tunes your take, then sings it back in your own voice — or as Arijit Singh, Sonu Nigam or KK in studio-mastered audio.
               </p>
             </Reveal>
 
@@ -437,7 +437,7 @@ export default function LandingPage({ onLaunchStudio }) {
       {/* ============================================================ WHY LYRA */}
       <section id="why" className="relative py-24 sm:py-28 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
-          <SectionHead eyebrow="Why Lyra" icon={Sparkles} title={<>What makes Lyra <span className="font-accent text-[#635bff]">different.</span></>} />
+          <SectionHead eyebrow="Why ReCover" icon={Sparkles} title={<>What makes ReCover <span className="font-accent text-[#635bff]">different.</span></>} />
           <div className="mt-10"><WhyLyra Reveal={Reveal} /></div>
         </div>
       </section>
@@ -484,7 +484,7 @@ export default function LandingPage({ onLaunchStudio }) {
         <div className="relative max-w-6xl mx-auto grid lg:grid-cols-[1fr_1.1fr] gap-14 items-center">
           <div>
             <SectionHead eyebrow="Reel Studio" icon={Sparkles} color="#e5468f" title={<>Your song, on any <span className="font-accent text-[#e5468f]">reel.</span></>} />
-            <p className="mt-5 text-white/60 text-lg max-w-md">Paste an Instagram reel link or upload a video, then drop the song you made in Lyra onto it.</p>
+            <p className="mt-5 text-white/60 text-lg max-w-md">Paste an Instagram reel link or upload a video, then drop the song you made in ReCover onto it.</p>
             <div className="mt-8 grid grid-cols-2 gap-3 max-w-md">
               {[
                 ['Paste or upload', 'Instagram reel link or your own video'],
@@ -646,7 +646,7 @@ export default function LandingPage({ onLaunchStudio }) {
           <GradientMesh />
         </div>
         <Reveal className="relative max-w-3xl mx-auto text-center panel !rounded-[2rem] px-6 py-14 sm:px-12">
-          <div className="flex justify-center"><LyraLogo /></div>
+          <div className="flex justify-center"><BrandMark size={52} /></div>
           <h2 className="mt-6 text-3xl sm:text-5xl font-bold tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
             Your song is <span className="font-accent text-[#635bff]">waiting.</span>
           </h2>

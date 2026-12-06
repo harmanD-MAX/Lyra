@@ -1,8 +1,8 @@
 import React from 'react';
 
 /**
- * Small animated diagrams for the landing page's pipeline cards, one per stage of how Lyra works
- * today. Plain SVG with SMIL/CSS animation (no WebGL), in Lyra's colours.
+ * Small animated diagrams for the landing page's pipeline cards, one per stage of how ReCover works
+ * today. Plain SVG with SMIL/CSS animation (no WebGL), in ReCover's colours.
  */
 const V = '#635bff';
 const P = '#e5468f';

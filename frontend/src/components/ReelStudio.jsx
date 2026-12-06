@@ -290,7 +290,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
   useEffect(() => {
     if (!open || !jobId) return undefined;
     let alive = true;
-    setCaption(`${songTitle} 🎶 sung with Lyra\n\n#cover #singing #aicover #reels`);
+    setCaption(`${songTitle} 🎶 sung with ReCover\n\n#cover #singing #aicover #reels`);
     // song tracks (waveforms + availability)
     TRACKS.forEach((t) => {
       fetch(`/api/reels/song/${jobId}/${t.id}`)
@@ -911,7 +911,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
     if (!renderState?.url) return;
     try {
       const blob = await (await fetch(renderState.url)).blob();
-      const file = new File([blob], `Lyra Reel - ${songTitle}.mp4`.replace(/[^\w .-]+/g, ''), { type: 'video/mp4' });
+      const file = new File([blob], `ReCover Reel - ${songTitle}.mp4`.replace(/[^\w .-]+/g, ''), { type: 'video/mp4' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], text: caption });
         return;
@@ -977,7 +977,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                 </div>
                 <p className="text-[11px] text-white/40">Public posts work best. YouTube Shorts and TikTok links work too.</p>
                 {helperOnline ? (
-                  <p className="text-[11px] text-emerald-300">Links download through your computer (Lyra helper connected).</p>
+                  <p className="text-[11px] text-emerald-300">Links download through your computer (ReCover helper connected).</p>
                 ) : onOpenHelper && (
                   <button type="button" onClick={onOpenHelper} className="text-[11px] text-white/45 hover:text-white underline underline-offset-2">
                     Instagram blocking downloads? Download through your computer

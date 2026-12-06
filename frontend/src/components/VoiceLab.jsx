@@ -490,7 +490,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
             Train a New Personal Voice Model
           </h3>
           <p className="text-xs sm:text-sm text-white/60 mt-1">
-            Lyra automatically generates both an <b>RVC v2</b> model and a <b>Seed-VC 44.1kHz</b> voice clone for your persona.
+            ReCover automatically generates both an <b>RVC v2</b> model and a <b>Seed-VC 44.1kHz</b> voice clone for your persona.
           </p>
         </div>
 
@@ -555,7 +555,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
             <Sparkles className="w-4 h-4" /> Smart Auto-Tuned Training (Zero Overheating)
           </div>
           <p className="text-white/60">
-            Lyra computes optimal training epochs based on your total audio duration, maximizing voice resemblance in minutes.
+            ReCover computes optimal training epochs based on your total audio duration, maximizing voice resemblance in minutes.
           </p>
           {minutes !== null && minutes > 0 ? (
             <div className="mt-3 p-3 rounded-xl bg-black/40 border border-white/10 text-white/90 text-xs flex items-center justify-between">
@@ -676,7 +676,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-white/50 pl-1">
-              Teach Lyra your vocal timbre and tone. Create personal models that sing in-key with studio fidelity.
+              Teach ReCover your vocal timbre and tone. Create personal models that sing in-key with studio fidelity.
             </p>
           </div>
 
@@ -700,7 +700,7 @@ export default function VoiceLab({ open = true, onClose, voices = [], onVoicesCh
         <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0e1013]/95 backdrop-blur">
           <div>
             <h2 className="font-display text-xl text-white">Voice Lab</h2>
-            <p className="text-xs text-white/50">Teach Lyra your voice, so it can sing as you — in tune.</p>
+            <p className="text-xs text-white/50">Teach ReCover your voice, so it can sing as you — in tune.</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-white/10 cursor-pointer" aria-label="Close">
             <X className="w-5 h-5 text-white/60" />
