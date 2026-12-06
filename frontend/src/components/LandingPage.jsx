@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import LyraLogo from './LyraLogo';
 import Glyph3D from './three/Glyph3D';
-import HeroFlow from './landing/HeroFlow';
+import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
 import { StepArt, TuneIllustration, BenchmarkChart, EngineScoreBar } from './landing/Illustrations';
 
@@ -616,7 +616,15 @@ export default function LandingPage({ onLaunchStudio }) {
           </div>
 
           <Reveal delay={300}>
-            <HeroFlow />
+            {/* flowing voice lines (the same family as the login page, richer here) */}
+            <div className="relative w-full max-w-[600px] mx-auto aspect-[6/5]">
+              <div className="absolute inset-[18%] rounded-full bg-[#ffffff]/30 blur-3xl pointer-events-none" />
+              <SoundWaves variant="hero" className="absolute inset-0" />
+              <span className="flow-chip absolute left-[8%] top-[22%]" style={{ animationDelay: '0s' }}>Your take</span>
+              <span className="flow-chip absolute right-[6%] top-[28%]" style={{ animationDelay: '1.6s' }}>C major · 92 BPM</span>
+              <span className="flow-chip absolute left-[16%] bottom-[22%]" style={{ animationDelay: '0.8s' }}>in tune · ±3¢</span>
+              <span className="flow-chip absolute right-[12%] bottom-[18%]" style={{ animationDelay: '2.4s' }}>Arijit Singh · Master</span>
+            </div>
           </Reveal>
         </div>
 
