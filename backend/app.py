@@ -662,22 +662,25 @@ async def rerender_section(
                  "engine": engine if engine in ("rvc", "seedvc") else None}
 
     def _work():
-        try:
-            job_manager.update_job(job_id, message=f"Re-rendering {start_sec:.1f}s-{end_sec:.1f}s...")
-            studio_pipeline.rerender_section(job_dir, start_sec, end_sec, overrides,
-                                             lambda p, m: job_manager.update_job(job_id, message=m))
-            job_manager.update_job(job_id, message=f"Section {start_sec:.1f}s-{end_sec:.1f}s re-rendered.")
-        except Exception as e:
-            job_manager.update_job(job_id, message=f"Section re-render failed: {e}")
+        job_manager.update_job(job_id, message=f"Re-rendering {start_sec:.1f}s-{end_sec:.1f}s...")
+        out = studio_pipeline.rerender_section(job_dir, start_sec, end_sec, overrides,
+                                               lambda p, m: job_manager.update_job(job_id, message=m))
+        job_manager.update_job(job_id, message=f"Section {start_sec:.1f}s-{end_sec:.1f}s re-rendered.")
+        return out
 
-    future = JOB_EXECUTOR.submit(_work)
-    await asyncio.wrap_future(future)
+    try:
+        out = await asyncio.wrap_future(JOB_EXECUTOR.submit(_work))
+    except Exception as e:
+        logger.error(f"Section re-render failed: {e}", exc_info=True)
+        job_manager.update_job(job_id, message=f"Section re-render failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Re-singing failed: {e}")
     now_ts = int(time.time() * 1000)
     return JSONResponse(content={
         "status": "success",
         "master_mp3": f"/api/audio/{job_id}/master_mp3?t={now_ts}",
         "master_clean_mp3": f"/api/audio/{job_id}/master_clean_mp3?t={now_ts}",
         "vocal_wav": f"/api/audio/{job_id}/vocal_converted?t={now_ts}",
+        "resung_with": (out or {}).get("resung_with"),
     })
 
 

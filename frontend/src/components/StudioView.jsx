@@ -742,6 +742,7 @@ export default function StudioView({
   const [fixingPart, setFixingPart] = useState(null);   // {start, end} while busy
   const [fixMsg, setFixMsg] = useState('');
   const [showQuality, setShowQuality] = useState(false);
+  const [resungLines, setResungLines] = useState({});   // lines re-sung in this session
   const fixPart = async (start, end, engine) => {
     if (!currentJob?.id || fixingPart) return;
     const a = Math.max(0, start);
@@ -754,9 +755,14 @@ export default function StudioView({
       fd.append('end_sec', b.toFixed(2));
       if (engine) fd.append('engine', engine);
       const res = await fetch(`/api/jobs/${currentJob.id}/rerender`, { method: 'POST', body: fd });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || 'Re-singing failed');
-      setCacheBuster(String(Date.now()));
-      setFixMsg(`Re-sang ${formatTime(a)}–${formatTime(b)}${engine ? ` with ${engine === 'seedvc' ? 'Seed-VC' : 'RVC'}` : ''}.`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Re-singing failed');
+      // the player keeps the songs in memory: fetch the new master and solo vocal again
+      reloadStems(['master', 'master_clean', 'vocal_arijit'].filter((k) => availableStems.some((st) => st.id === k)));
+      setResungLines((prev) => ({ ...prev, [`${a.toFixed(2)}`]: true }));
+      const how = data.resung_with === 'seedvc' ? 'Seed-VC' : data.resung_with === 'rvc' ? 'RVC' : (data.resung_with || 'new settings');
+      setFixMsg(`Re-sang ${formatTime(a)}–${formatTime(b)} with ${how}. Press play to hear it.`);
+      seekTo(Math.max(0, a - 1));
     } catch (e) {
       setFixMsg(e.message || 'Re-singing failed');
     } finally {
@@ -1734,7 +1740,7 @@ export default function StudioView({
                       {qa.word_check?.clarity != null && (
                         <button type="button" onClick={() => setShowQuality(!showQuality)} className={`chip !h-8 !px-3 cursor-pointer ${weakLines.length ? 'chip-gold' : 'chip-green'}`} title="Whisper compared the words of every line with the original">
                           {weakLines.length ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                          Words {Math.round(qa.word_check.clarity * 100)}% clear
+                          Words {Math.round(qa.word_check.clarity * 100)}% clear{qa.word_check.judged ? ` (${qa.word_check.judged} lines checked)` : ''}
                           {weakLines.length > 0 && <> · {weakLines.length} unclear{qa.word_check.fixed ? `, ${qa.word_check.fixed} fixed` : ''}</>}
                           {weakLines.length > 0 && (showQuality ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
                         </button>
@@ -1783,11 +1789,13 @@ export default function StudioView({
                               <div className="truncate text-white/75" title={l.source_text}>{l.source_text || '—'}</div>
                               <div className="truncate text-white/40" title={l.converted_text}>sung: {l.converted_text || '—'}</div>
                             </div>
-                            {l.fixed
-                              ? <span className="chip chip-green shrink-0"><Check className="w-3 h-3" /> fixed</span>
-                              : <span className="font-mono text-[#f59e0b] shrink-0">{Math.round(l.score * 100)}%</span>}
-                            <button type="button" disabled={!!fixingPart} onClick={() => fixPart(l.start, l.end, otherEngine)} className="btn btn-ghost btn-sm shrink-0" title={`Re-sing this line with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'}`}>
-                              <Wand2 /> Re-sing
+                            {resungLines[`${Math.max(0, l.start).toFixed(2)}`]
+                              ? <span className="chip chip-teal shrink-0"><Check className="w-3 h-3" /> re-sung</span>
+                              : l.fixed
+                                ? <span className="chip chip-green shrink-0"><Check className="w-3 h-3" /> fixed</span>
+                                : <span className="font-mono text-[#f59e0b] shrink-0">{Math.round(l.score * 100)}%</span>}
+                            <button type="button" disabled={!!fixingPart} onClick={() => fixPart(l.start, l.end, otherEngine)} className="btn btn-ghost btn-sm shrink-0" title={`Re-sing this line with ${otherEngine === 'seedvc' ? 'Seed-VC' : 'RVC'} (or clearer settings if it is not set up)`}>
+                              {fixingPart && Math.abs(fixingPart.start - Math.max(0, l.start)) < 0.01 ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Wand2 />} Re-sing
                             </button>
                           </div>
                         ))}
@@ -2433,7 +2441,7 @@ export default function StudioView({
         open={showComposerTools}
         onClose={() => setShowComposerTools(false)}
         job={currentJob}
-        onRerendered={() => setCacheBuster(String(Date.now()))}
+        onRerendered={() => reloadStems(['master', 'master_clean', 'vocal_arijit'].filter((k) => availableStems.some((st) => st.id === k)))}
       />
     </div>
   );

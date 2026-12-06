@@ -610,16 +610,21 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
 
     progress(81, "Comparing both engines line by line (words, pitch, cracks)...")
     src16 = wordcheck.load16(converter_input)
-    spans = wordcheck.phrases(src16)
+    use_words = wordcheck.available() and p.word_check != "off" and (wordcheck.has_gpu() or p.word_check == "on")
+    texts, src_texts = None, None
+    if use_words:
+        # lines and their original words come from Whisper's own timestamps on the original vocal
+        found = wordcheck.source_lines(src16, "hi")
+        spans = [(l["start"], l["end"]) for l in found]
+        src_texts = [l["text"] for l in found]
+        if spans:
+            m16, a16 = wordcheck.load16(lead_out), wordcheck.load16(alt_path)
+            cut = lambda y, a, b: y[int(a * 16000): int(b * 16000)]
+            texts = wordcheck.transcribe([cut(m16, a, b) for a, b in spans] + [cut(a16, a, b) for a, b in spans], "hi")
+    else:
+        spans = wordcheck.phrases(src16)
     if not spans:
         return None
-    use_words = wordcheck.available() and p.word_check != "off" and (wordcheck.has_gpu() or p.word_check == "on")
-    texts = None
-    if use_words:
-        m16, a16 = wordcheck.load16(lead_out), wordcheck.load16(alt_path)
-        cut = lambda y, a, b: y[int(a * 16000): int(b * 16000)]
-        texts = wordcheck.transcribe([cut(src16, a, b) for a, b in spans] + [cut(m16, a, b) for a, b in spans]
-                                     + [cut(a16, a, b) for a, b in spans], "hi")
     main_p, mfps = _pitch_track(lead_out)
     alt_p, afps = _pitch_track(alt_path)
 
@@ -631,13 +636,17 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
     for i, (a, b) in enumerate(spans):
         pm, vm = _line_pitch(main_f0, fps, main_p, mfps, a, b)
         pa, va = _line_pitch(r_alt.get("f0"), r_alt.get("fps", fps), alt_p, afps, a, b)
+        ts = tm = ta = ""
+        wm = wa = None
+        judged = False
         if texts:
-            ts, tm, ta = texts[i], texts[n + i], texts[2 * n + i]
-            wm, wa = wordcheck.similarity(ts, tm), wordcheck.similarity(ts, ta)
+            ts, tm, ta = src_texts[i], texts[i], texts[n + i]
+            wm, jm = wordcheck.judge(ts, tm, b - a)
+            wa, ja = wordcheck.judge(ts, ta, b - a)
+            judged = jm and ja
+        if judged:
             sm, sa = 0.5 * wm + 0.3 * pm + 0.2 * vm, 0.5 * wa + 0.3 * pa + 0.2 * va
-        else:
-            ts = tm = ta = ""
-            wm = wa = None
+        else:  # Whisper could not read this line reliably: judge by pitch and cracks only
             sm, sa = 0.6 * pm + 0.4 * vm, 0.6 * pa + 0.4 * va
         use_alt = sa > sm + SWITCH_MARGIN
         if use_alt:
@@ -656,9 +665,8 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
         lines.append({"start": round(float(a), 2), "end": round(float(b), 2),
                       "engine": alt if use_alt else engine,
                       "score": round(float(word), 2) if word is not None else None,
-                      "source_text": ts, "converted_text": ta if use_alt else tm,
-                      "weak": bool(word is not None and len(wordcheck._norm(ts)) >= wordcheck.MIN_CHARS
-                                   and word < wordcheck.WEAK_BELOW),
+                      "source_text": ts, "converted_text": ta if use_alt else tm, "judged": judged,
+                      "weak": bool(judged and word < wordcheck.WEAK_BELOW),
                       "fixed": bool(use_alt), "fixed_with": alt if use_alt else None})
     for tmp in ("_best_patch.wav", "converted_vocals_alt.wav"):
         try:
@@ -688,12 +696,15 @@ def _word_check_and_fix(job_dir: str, p: "JobParams", model_info: dict, engine: 
     weak = sorted([l for l in lines if l["weak"]], key=lambda l: l["score"])[:MAX_WORD_FIXES]
     alt = "seedvc" if engine == "rvc" else "rvc"
     can_alt = bool(engines.engine_options(model_info).get(alt))
+    # without the other engine, RVC re-sings the line with clearer settings instead
+    fix_engine = alt if can_alt else engine
+    fix_p = p if can_alt else _clarity_params(p, model_info)
     fixed = 0
-    if weak and can_alt:
+    if weak and (can_alt or engine == "rvc"):
         src, sr = sf.read(converter_input, always_2d=True)
-        src16 = wordcheck.load16(converter_input)
+        how = engines.ENGINE_LABELS.get(alt, alt) if can_alt else "clearer settings"
         for i, line in enumerate(weak):
-            progress(86, f"Re-singing unclear line {i + 1}/{len(weak)} with {engines.ENGINE_LABELS.get(alt, alt)}...")
+            progress(86, f"Re-singing unclear line {i + 1}/{len(weak)} with {how}...")
             a, b, pad = line["start"], line["end"], 0.4
             s0, e0 = max(0, int((a - pad) * sr)), min(len(src), int((b + pad) * sr))
             seg = os.path.join(job_dir, "_wfix_in.wav")
@@ -706,38 +717,52 @@ def _word_check_and_fix(job_dir: str, p: "JobParams", model_info: dict, engine: 
                 sf.write(g_path, g[int(s0 * gsr / sr): int(e0 * gsr / sr)], gsr, subtype="PCM_24")
                 po["guide_audio_path"] = g_path
             try:
-                r = _render(seg, "_wfix_out.wav", job_dir, p, model_info, alt, po, key, strength, g_path)
+                r = _render(seg, "_wfix_out.wav", job_dir, fix_p, model_info, fix_engine, po, key, strength, g_path)
             except Exception as e_r:
                 logger.warning(f"Re-singing line {a:.1f}s failed: {e_r}")
                 continue
-            if r.get("engine") != alt:
+            if r.get("engine") != fix_engine:
                 continue  # the other engine fell back; nothing new to compare
             out, osr = sf.read(r["path"], always_2d=True)
             lead_pad = a - s0 / sr
             patch = out[int(lead_pad * osr): int((lead_pad + (b - a)) * osr)]
             patch_path = os.path.join(job_dir, "_wfix_patch.wav")
             sf.write(patch_path, patch, osr, subtype="PCM_24")
-            new_score, _, new_text = wordcheck.score_clip(src16[int(a * 16000): int(b * 16000)],
-                                                          wordcheck.load16(patch_path))
+            new_score, ok, new_text = wordcheck.score_clip(line["source_text"], wordcheck.load16(patch_path), b - a)
             line["score_alt"] = round(new_score, 2)
-            if new_score >= line["score"] + 0.08:
+            if ok and new_score >= line["score"] + 0.08:
                 _splice(lead_out, patch_path, a, b, lead_out)
-                line.update(fixed=True, fixed_with=alt, converted_text=new_text)
+                line.update(fixed=True, fixed_with=fix_engine if can_alt else "clearer settings",
+                            converted_text=new_text, score=round(new_score, 2),
+                            weak=new_score < wordcheck.WEAK_BELOW)
                 fixed += 1
         for tmp in ("_wfix_in.wav", "_wfix_out.wav", "_wfix_patch.wav", "_wfix_guide.wav"):
             try:
                 os.remove(os.path.join(job_dir, tmp))
             except Exception:
                 pass
-    weak_all = [l for l in lines if l["weak"]]
+    shown = [l for l in lines if l["weak"] or l.get("fixed")]
+    judged = [l["score"] for l in lines if l.get("judged")]
     return {
         "lines": len(lines),
+        "judged": len(judged),
         "weak": [{k: l.get(k) for k in ("start", "end", "score", "score_alt", "source_text", "converted_text", "fixed", "fixed_with")}
-                 for l in weak_all],
+                 for l in shown],
         "fixed": fixed,
         "other_engine": alt if can_alt else None,
-        "clarity": round(float(np.mean([l["score"] for l in lines])), 2) if lines else None,
+        "clarity": round(float(np.mean(judged)), 2) if judged else None,
     }
+
+
+def _clarity_params(p: "JobParams", model_info: dict) -> "JobParams":
+    """
+    RVC settings that favour clear words over likeness: protect keeps more of the original
+    consonant features, and a lower index rate leans less on the voice's stored snippets.
+    Used to re-sing a line when the other engine is not available.
+    """
+    from dataclasses import replace
+    base = p.index_rate if p.index_rate is not None else model_info.get("default_index_rate", 0.28)
+    return replace(p, protect=0.5, index_rate=max(0.05, float(base) * 0.4))
 
 
 # ---------------------------------------------------------------------------
@@ -894,12 +919,13 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         try:
             if best and best.get("word_lines"):
                 wl = best["word_lines"]
-                scored = [l["score"] for l in wl if l["score"] is not None]
+                scored = [l["score"] for l in wl if l["score"] is not None and l.get("judged")]
                 analysis["word_check"] = {
                     "lines": len(wl), "fixed": best["from_alt"],
                     "other_engine": best["alt_engine"],
                     "clarity": round(float(np.mean(scored)), 2) if scored else None,
-                    "weak": [l for l in wl if l["weak"]],
+                    "judged": len(scored),
+                    "weak": [l for l in wl if l["weak"] or (l["fixed"] and l.get("judged"))],
                 }
             else:
                 spots = _word_check_and_fix(job_dir, p, model_info, engine, converter_input, lead_out,
@@ -1091,8 +1117,18 @@ def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
 
     progress(30, f"Re-rendering {start:.1f}s - {end:.1f}s...")
     model_info = audio_processor.resolve_model_info(p.model_name)
-    engine = overrides.get("engine") if overrides.get("engine") in ("rvc", "seedvc") else state.get("engine", "rvc")
-    r = _render(seg_path, "_section_out.wav", job_dir, p, model_info, "seedvc" if engine == "seedvc" else "rvc",
+    engine = state.get("engine", "rvc")
+    engine = "seedvc" if engine == "seedvc" else "rvc"
+    used = engine
+    asked = overrides.get("engine")
+    if asked in ("rvc", "seedvc") and asked != engine:
+        if engines.engine_options(model_info).get(asked):
+            engine = used = asked
+        elif engine == "rvc":
+            # the other engine is not set up: re-sing with RVC settings that favour clear words
+            p = _clarity_params(p, model_info)
+            used = "clearer settings"
+    r = _render(seg_path, "_section_out.wav", job_dir, p, model_info, engine,
                 pitch_options, pitch_options.get("key") if pitch_options else None,
                 float(pitch_options.get("strength", 0.0)) if pitch_options else 0.0,
                 pitch_options.get("guide_audio_path") if pitch_options else None)
@@ -1131,6 +1167,7 @@ def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
         apply_autotune=False,
     )
     export_stems(job_dir, {"lead_vocal_converted": lead})
+    master["resung_with"] = used if r.get("engine") == engine else f"{r.get('engine')} (fallback)"
     for tmp in ("_section_in.wav", "_section_out.wav", "_section_trimmed.wav", "_section_guide.wav", "_section_src.wav",
                 "_section_out_tuned_source.wav"):
         try:
