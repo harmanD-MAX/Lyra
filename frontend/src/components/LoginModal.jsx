@@ -1,9 +1,8 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { X, Cloud, Music2, ShieldCheck, Check } from 'lucide-react';
 import LyraLogo from './LyraLogo';
 import GradientMesh from './landing/GradientMesh';
-
-const VoiceOrb = lazy(() => import('./three/VoiceOrb'));
+import SoundWaves from './SoundWaves';
 
 function GoogleLogo() {
   return (
@@ -56,12 +55,9 @@ export default function LoginModal({ auth, open, onClose }) {
         <div className="relative h-48 md:h-auto md:min-h-[460px] overflow-hidden">
           <div className="absolute inset-0"><GradientMesh /></div>
           <div className="absolute inset-0 bg-gradient-to-t from-[#0a2540]/35 via-transparent to-transparent" />
-          {/* the living voice orb floats over the gradient */}
-          <div className="absolute inset-x-0 top-6 bottom-6 md:bottom-28 pointer-events-none">
-            <div className="absolute inset-[12%] rounded-full bg-[#ffffff]/25 blur-3xl" />
-            <Suspense fallback={null}>
-              <VoiceOrb className="absolute inset-0" scale={0.8} active colorA="#ffffff" colorB="#635bff" interactive={false} />
-            </Suspense>
+          {/* flowing sound-wave lines over the gradient */}
+          <div className="absolute inset-x-0 top-[18%] h-[42%] md:top-[22%] md:h-[38%] pointer-events-none">
+            <SoundWaves />
           </div>
           <div className="relative h-full flex flex-col justify-between p-6 sm:p-8">
             <div className="flex items-center gap-2.5">

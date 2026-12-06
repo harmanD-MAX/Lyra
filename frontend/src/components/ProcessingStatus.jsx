@@ -1,6 +1,41 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { CheckCircle2, AlertTriangle, Cpu, Music, Mic2, Sparkles, Disc3, X } from 'lucide-react';
-const VoiceOrb = lazy(() => import('./three/VoiceOrb'));
+
+/** Progress ring: a gradient arc that fills with the job, a slowly turning dashed halo and the percentage. */
+function ProgressRing({ progress, active, error }) {
+  const R = 78;
+  const C = 2 * Math.PI * R;
+  const a = error ? '#fb7185' : '#635bff';
+  const b = error ? '#fda4af' : '#e5468f';
+  const angle = (progress / 100) * 2 * Math.PI - Math.PI / 2;
+  return (
+    <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={a} />
+          <stop offset="1" stopColor={b} />
+        </linearGradient>
+        <filter id="ring-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3" />
+        </filter>
+      </defs>
+      <circle cx="100" cy="100" r="94" fill="none" stroke={a} strokeOpacity="0.25" strokeWidth="1" strokeDasharray="2 7"
+        className={active ? 'svg-spin' : ''} />
+      <circle cx="100" cy="100" r="64" fill="#ffffff" fillOpacity="0.7" />
+      <circle cx="100" cy="100" r={R} fill="none" stroke="rgba(99,91,255,0.12)" strokeWidth="9" />
+      <circle cx="100" cy="100" r={R} fill="none" stroke="url(#ring-grad)" strokeWidth="9" strokeLinecap="round"
+        strokeDasharray={C} strokeDashoffset={C * (1 - progress / 100)} transform="rotate(-90 100 100)"
+        style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(.2,.7,.2,1)' }} />
+      {progress > 0 && progress < 100 && (
+        <g>
+          <circle cx={100 + R * Math.cos(angle)} cy={100 + R * Math.sin(angle)} r="9" fill={b} opacity="0.5" filter="url(#ring-glow)"
+            className={active ? 'svg-pulse' : ''} />
+          <circle cx={100 + R * Math.cos(angle)} cy={100 + R * Math.sin(angle)} r="4.5" fill="#ffffff" stroke={b} strokeWidth="2" />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 export default function ProcessingStatus({ job, selectedModel, onReset }) {
   if (!job) return null;
@@ -41,20 +76,14 @@ export default function ProcessingStatus({ job, selectedModel, onReset }) {
       <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl pointer-events-none bg-[#635bff]/10" />
 
       <div className="relative grid md:grid-cols-[200px_1fr] gap-6 items-center">
-        {/* 3D voice orb pulses while the pipeline runs */}
+        {/* progress ring fills as the pipeline runs */}
         <div className="relative mx-auto w-44 h-44 md:w-[200px] md:h-[200px]">
-          <Suspense fallback={<div className="absolute inset-6 rounded-full bg-[radial-gradient(circle,rgba(99,91,255,0.35),transparent_70%)] animate-pulse" />}>
-          <VoiceOrb
-            className="absolute inset-0"
-            active={isProcessing}
-            colorA={isError ? '#fb7185' : '#635bff'}
-            colorB={isError ? '#fda4af' : '#e5468f'}
-            interactive={false}
-            scale={0.62}
-          />
-          </Suspense>
+          <ProgressRing progress={progress} active={isProcessing} error={isError} />
           <div className="absolute inset-0 grid place-items-center pointer-events-none">
-            <span className="px-3 py-1 rounded-full bg-[#ffffff]/85 backdrop-blur shadow-[0_6px_16px_-6px_rgba(50,50,93,0.4)] text-xl font-bold font-mono text-white tabular-nums">{progress}%</span>
+            <div className="text-center">
+              <div className="text-3xl font-bold text-white tabular-nums" style={{ fontFamily: 'var(--font-display)' }}>{progress}%</div>
+              {isProcessing && <span className="mt-1 eq-loader text-[#635bff] !h-3"><span /><span /><span /><span /></span>}
+            </div>
           </div>
         </div>
 
