@@ -80,7 +80,7 @@ const PLANS = [
   {
     id: 'free', name: 'Free', blurb: 'Arijit Singh on RVC, free forever.', monthly: 0, yearly: 0, Art: FreeArt,
     cta: 'Start free', lead: 'Includes',
-    points: ['Arijit Singh voice', 'RVC v2 engine', 'Unlimited songs', 'Upload, record, YouTube or Spotify link', 'Voice and music separation', 'Key, BPM and snap to key', 'Voice and music mixer', 'MP3 download'],
+    points: ['Arijit Singh voice', 'RVC v2 engine', 'Unlimited songs', 'Upload, record, YouTube or Spotify link', 'Voice and music separation', 'Key, BPM and snap to key', 'Autotune', 'MP3 download'],
   },
   {
     id: 'plus', name: 'Plus', blurb: 'Every voice, both engines, full studio.', monthly: 7.99, yearly: 79.9, Art: PlusArt, popular: true,
@@ -130,7 +130,7 @@ const TABLE = [
     ['Harmony in key (third or fifth)', N, Y, Y],
   ]],
   ['Mix and sound', [
-    ['Voice and music mixer', Y, Y, Y],
+    ['Autotune', Y, Y, Y],
     ['Acoustic rack: reverb and depth', N, Y, Y],
     ['Mastering and style presets', N, Y, Y],
   ]],
