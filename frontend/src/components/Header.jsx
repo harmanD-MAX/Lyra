@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import LyraLogo from './LyraLogo';
 import AccountMenu from './AccountMenu';
 
-export default function Header({ currentView = 'landing', onViewChange, auth, onLogin, onOpenSongs }) {
+export default function Header({ currentView = 'landing', onViewChange, auth, onLogin, onOpenSongs, onSection, onPage, sitePage = '' }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -11,6 +11,8 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   const handleNavigation = (sectionId) => {
+    if (sectionId === 'pricing' && onPage) { onPage('pricing'); return; }
+    if (onSection) { onSection(sectionId); return; }
     if (currentView !== 'landing') {
       if (onViewChange) onViewChange('landing');
       setTimeout(() => {
@@ -57,14 +59,14 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
             ['myvoice', 'Vocal Take'],
             ['reels', 'Reels'],
             ['models', 'Voices'],
-            ['composers', 'Composers'],
             ['faq', 'FAQ'],
+            ['pricing', 'Pricing'],
           ].map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => handleNavigation(id)}
-              className="nav-link cursor-pointer"
+              className={`nav-link cursor-pointer ${id === 'pricing' && sitePage === 'pricing' ? '!text-[#635bff]' : ''}`}
             >
               {label}
             </button>

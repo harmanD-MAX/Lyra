@@ -657,12 +657,6 @@ export default function LandingPage({ onLaunchStudio }) {
         </Reveal>
       </section>
 
-      <footer className="border-t border-white/10 py-8 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/35">
-          <div className="flex items-center gap-2.5"><LyraLogo /><span className="font-semibold tracking-[0.2em] text-white/60" style={{ fontFamily: 'var(--font-display)' }}>LYRA</span></div>
-          <span>Neural vocal studio. Keep renders of real artists' voices private.</span>
-        </div>
-      </footer>
     </main>
   );
 }

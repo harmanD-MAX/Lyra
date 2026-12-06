@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import SiteFooter from './components/site/SiteFooter';
+import PricingPage from './components/site/PricingPage';
+import LegalPage from './components/site/LegalPage';
 import Header from './components/Header';
 import LandingPage from './components/LandingPage';
 import StudioView from './components/StudioView';
@@ -16,6 +19,11 @@ export default function App() {
 
   // Navigation view: 'landing' | 'studio'
   const [currentView, setCurrentView] = useState('landing');
+  // pages inside the public site: '' (landing), 'pricing', 'terms', 'privacy'
+  const SITE_PAGES = ['pricing', 'terms', 'privacy'];
+  const pageFromHash = () => (SITE_PAGES.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : '');
+  const [sitePage, setSitePage] = useState(pageFromHash);
+  const [legalAnchor, setLegalAnchor] = useState('');
 
   // Input states: 'file' | 'record' | 'youtube' | 'spotify'
   const [mode, setMode] = useState('file');
@@ -56,18 +64,41 @@ export default function App() {
     if (isStudioUrl) {
       setCurrentView('studio');
       window.history.replaceState({ view: 'studio' }, '', '#studio');
-    } else {
+    } else if (!pageFromHash()) {
       window.history.replaceState({ view: 'landing' }, '', window.location.pathname + window.location.search);
     }
 
     const handlePopState = (event) => {
       const isStudio = window.location.hash === '#studio' || event.state?.view === 'studio';
       setCurrentView(isStudio ? 'studio' : 'landing');
+      setSitePage(isStudio ? '' : pageFromHash());
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  const openSitePage = (page, anchor = '') => {
+    setLegalAnchor(anchor);
+    if (page !== sitePage || currentView !== 'landing') {
+      window.history.pushState({ view: 'landing', page }, '', page ? `#${page}` : window.location.pathname + window.location.search);
+    }
+    setCurrentView('landing');
+    setSitePage(page);
+    if (!anchor) window.scrollTo({ top: 0 });
+  };
+
+  // scroll to a landing section from any page
+  const goToSection = (id) => {
+    const scroll = () => {
+      const el = id && id !== 'hero' ? document.getElementById(id) : null;
+      if (el) el.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    if (currentView !== 'landing' || sitePage) {
+      openSitePage('');
+      setTimeout(scroll, 120);
+    } else scroll();
+  };
 
   const navigateTo = (view, modelKey, opts = {}) => {
     if (modelKey) setSelectedModel(modelKey);
@@ -85,6 +116,7 @@ export default function App() {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
+      setSitePage('');
       if (currentView !== 'landing') {
         if (window.location.hash === '#studio' && window.history.state?.view === 'studio') {
           window.history.back();
@@ -333,14 +365,24 @@ export default function App() {
             auth={auth}
             onLogin={openLogin}
             onOpenSongs={() => navigateTo('studio', null, { tab: 'my-songs' })}
+            onSection={goToSection}
+            onPage={openSitePage}
+            sitePage={sitePage}
           />
-          <LandingPage
-            onLaunchStudio={(modelKey, opts) => navigateTo('studio', modelKey, opts)}
-          />
+          {sitePage === 'pricing' ? (
+            <PricingPage onStart={() => navigateTo('studio', 'arijit_singh', { mode: 'convert' })} />
+          ) : sitePage === 'terms' || sitePage === 'privacy' ? (
+            <LegalPage kind={sitePage} anchor={legalAnchor} onPage={openSitePage} />
+          ) : (
+            <LandingPage
+              onLaunchStudio={(modelKey, opts) => navigateTo('studio', modelKey, opts)}
+            />
+          )}
+          <SiteFooter onSection={goToSection} onPage={openSitePage} onStudio={() => navigateTo('studio')} />
         </>
       ) : needsSignIn || auth.loading ? (
         <>
-          <Header currentView="studio" onViewChange={navigateTo} auth={auth} onLogin={openLogin} />
+          <Header currentView="studio" onViewChange={navigateTo} auth={auth} onLogin={openLogin} onSection={goToSection} onPage={openSitePage} />
           <main className="flex-1 flex flex-col items-center justify-center gap-6 px-6 text-center">
             {auth.loading ? (
               <p className="text-white/60">Loading…</p>
