@@ -35,6 +35,8 @@ In a notebook with GPU T4 enabled:
 !bash /kaggle/working/Lyra/start-kaggle.sh
 ```
 
+**Train Seed-VC on a singer:** on the song page click **Seed-VC → Train**, paste a YouTube playlist of the singer's songs (a cappella "vocals only" playlists are best) and pick how many songs (25 recommended) and the quality (Best: 5,000 steps, about 2 hours on a T4). Lyra downloads the songs, cleans the vocals, cuts clips and fine-tunes Seed-VC on the second GPU, saving progress every 500 steps to `/kaggle/working` so it continues after a restart. When it finishes, the Seed-VC engine sings with the trained voice.
+
 **Seed-VC on Kaggle (optional second engine):** run `!touch /kaggle/working/.lyra_use_seedvc` once, then start Lyra as usual. Seed-VC installs itself in the background into `/tmp` in its own Python environment (5-8 minutes each session; progress in `/tmp/seedvc_install.log`), so Lyra's own packages are never changed.
 
 ## Features

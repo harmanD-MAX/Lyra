@@ -36,6 +36,7 @@ import engines
 import resources
 import separation
 import studio_pipeline
+import seedvc_voice
 import voices
 import reel_studio
 import helper_bridge
@@ -796,6 +797,43 @@ async def use_job_vocal_as_reference(job_id: str, model_id: str = Form(...)):
     if not path:
         raise HTTPException(status_code=400, detail="No clear solo singing found in this song")
     return JSONResponse(content={"status": "ok", "voice": info["name"], "engines": engines.engine_options(info)})
+
+# ---------------------------------------------------------------------------
+# Seed-VC voice training (fine-tune Seed-VC on a singer's songs; see seedvc_voice.py)
+# ---------------------------------------------------------------------------
+
+def _seedvc_voice_or_404(model_id: str) -> str:
+    try:
+        seedvc_voice._info(model_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+    return model_id
+
+
+@app.get("/api/seedvc_voices/{model_id}")
+async def seedvc_voice_status(model_id: str):
+    return seedvc_voice.status(_seedvc_voice_or_404(model_id))
+
+
+@app.post("/api/seedvc_voices/{model_id}/train")
+async def seedvc_voice_train(model_id: str, request: Request):
+    """Body: {playlist_url?, songs?, preset?: quick|standard|best, restart?}."""
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    url = (body.get("playlist_url") or "").strip() or None
+    if url and "list=" not in url:
+        raise HTTPException(status_code=400, detail="That doesn't look like a YouTube playlist link (it needs list=...).")
+    try:
+        return seedvc_voice.start(_seedvc_voice_or_404(model_id), url,
+                                  limit=max(5, min(60, int(body.get("songs") or seedvc_voice.DEFAULT_SONGS))),
+                                  preset=str(body.get("preset") or "best"), restart=bool(body.get("restart")))
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/seedvc_voices/{model_id}/stop")
+async def seedvc_voice_stop(model_id: str):
+    seedvc_voice.stop(_seedvc_voice_or_404(model_id))
+    return seedvc_voice.status(model_id)
 
 @app.get("/api/storage")
 async def storage_status():

@@ -16,6 +16,7 @@ import ComposerTools from './ComposerTools';
 import ReelStudio from './ReelStudio';
 import DownloadHelper, { useHelperStatus } from './DownloadHelper';
 import ClassicSpectrum from './ClassicSpectrum';
+import SeedVCTrainer, { useSeedvcVoice } from './SeedVCTrainer';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
 
 const GOLD = '#635bff';
@@ -228,7 +229,9 @@ export default function StudioView({
     load();
     return () => { alive = false; clearTimeout(timer); };
   }, []);
-  const seedvcVoiceReady = Boolean(engineInfo?.voices?.[selectedModel]?.available?.seedvc);
+  const [showSeedvcTrainer, setShowSeedvcTrainer] = useState(false);
+  const [seedvcTraining, , reloadSeedvcTraining] = useSeedvcVoice(selectedModel, Boolean(engineInfo?.seedvc_installed) && selectedModel !== 'raw', 10000);
+  const seedvcVoiceReady = Boolean(engineInfo?.voices?.[selectedModel]?.available?.seedvc) || Boolean(seedvcTraining?.trained);
   const seedvcState = !engineInfo ? 'unknown'
     : !engineInfo.seedvc_installed ? (engineInfo.seedvc_installing ? 'installing' : 'missing')
       : seedvcVoiceReady ? 'ready' : 'no_sample';
@@ -2267,22 +2270,25 @@ export default function StudioView({
                             { id: 'seedvc', name: 'Seed-VC', sub: 'Clear lyrics · 44.1 kHz', icon: Waves, color: TEAL },
                           ].map((en) => {
                             const blocked = en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown';
-                            const note = !blocked ? en.sub
-                              : seedvcState === 'installing' ? 'Installing… ready in a few minutes'
-                                : seedvcState === 'missing' ? 'Not installed'
-                                  : `No voice sample for ${(SINGERS.find((x) => x.id === selectedModel) || {}).name || 'this voice'}`;
+                            const trainable = blocked && seedvcState === 'no_sample';
+                            const training = en.id === 'seedvc' && seedvcTraining?.running;
+                            const note = training ? `Training… ${seedvcTraining.progress || 0}%`
+                              : !blocked ? en.sub
+                                : seedvcState === 'installing' ? 'Installing… ready in a few minutes'
+                                  : seedvcState === 'missing' ? 'Not installed'
+                                    : 'Not trained yet · Train →';
                             return (
-                            <button key={en.id} type="button" onClick={() => !blocked && setSelectedEngine(en.id)} disabled={blocked}
+                            <button key={en.id} type="button" onClick={() => (trainable || training ? setShowSeedvcTrainer(true) : !blocked && setSelectedEngine(en.id))} disabled={blocked && !trainable}
                               className={`option-card ${blocked ? 'opacity-60 !cursor-not-allowed' : ''}`} data-active={selectedEngine === en.id} style={{ '--accent': en.color }}
                               title={blocked ? (seedvcState === 'no_sample'
-                                ? 'Seed-VC needs a 10-30 s solo sample of this singer: convert a song they sang, then use "Use original vocal as … Seed-VC voice" in the player'
+                                ? 'Train Seed-VC on this singer\'s songs (a YouTube playlist) so it can sing as them'
                                 : 'Seed-VC is not installed on this server yet') : undefined}>
                               <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0" style={{ background: `${en.color}1a`, color: en.color, border: `1px solid ${en.color}55` }}>
                                 <en.icon className="w-4 h-4" />
                               </span>
                               <span className="min-w-0">
                                 <span className="block text-sm font-semibold">{en.name}</span>
-                                <span className={`block text-[11px] truncate ${blocked ? 'text-[#e11d48] font-medium' : 'text-white/45'}`}>
+                                <span className={`block text-[11px] truncate ${training ? 'text-[#00a99a] font-medium' : blocked ? 'text-[#e11d48] font-medium' : 'text-white/45'}`}>
                                   {blocked && seedvcState === 'installing' && <span className="ring-loader !w-2.5 !h-2.5 !border inline-block align-[-1px] mr-1" />}
                                   {note}
                                 </span>
@@ -2291,6 +2297,11 @@ export default function StudioView({
                             );
                           })}
                         </div>
+                        {engineInfo?.seedvc_installed && selectedModel !== 'raw' && seedvcState === 'ready' && !seedvcTraining?.running && (
+                          <button type="button" onClick={() => setShowSeedvcTrainer(true)} className="mt-1.5 text-[11px] text-white/45 hover:text-[#00a99a] underline">
+                            {seedvcTraining?.trained ? 'Seed-VC trained on his songs · train again' : 'Train Seed-VC on his songs for a closer likeness'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setFixPitch(!fixPitch)}
@@ -2334,6 +2345,13 @@ export default function StudioView({
           )}
         </div>
       </main>
+
+      <SeedVCTrainer
+        open={showSeedvcTrainer}
+        onClose={() => { setShowSeedvcTrainer(false); reloadSeedvcTraining(); fetch('/api/engines').then((r) => (r.ok ? r.json() : null)).then((d) => d && setEngineInfo(d)).catch(() => {}); }}
+        modelId={selectedModel}
+        singerName={(SINGERS.find((x) => x.id === selectedModel) || {}).name}
+      />
 
       {/* Save-to-cloud confirmation */}
       {showCloudModal && (
