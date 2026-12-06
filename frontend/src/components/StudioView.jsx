@@ -9,7 +9,7 @@ import {
   Sliders, CheckCircle2, AlertCircle,
   ChevronDown, ChevronUp, Disc, Loader2, X, RefreshCw,
   PlusCircle, Trash2, Check, Cloud, Headphones,
-  Cpu, HardDrive, Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard
+  Layers, FileAudio, Square, User, Zap, Waves, Menu, LogOut, Clapperboard
 } from 'lucide-react';
 import ProcessingStatus from './ProcessingStatus';
 import ComposerTools from './ComposerTools';
@@ -198,20 +198,6 @@ export default function StudioView({
   // Optional reference mastering: master to sound like a finished song the user picks
   const [referenceSong, setReferenceSong] = useState(null);
   const [clearReference, setClearReference] = useState(false);
-  const [storage, setStorage] = useState(null);
-  const [cleaning, setCleaning] = useState(false);
-  useEffect(() => {
-    fetch('/api/storage').then((r) => (r.ok ? r.json() : null)).then(setStorage).catch(() => {});
-  }, [recentJobs.length]);
-  const freeUpSpace = async () => {
-    setCleaning(true);
-    try {
-      const r = await fetch('/api/storage/cleanup', { method: 'POST' });
-      if (r.ok) setStorage(await r.json());
-    } finally {
-      setCleaning(false);
-    }
-  };
   // Navigation tabs in sidebar: 'studio' | 'my-songs' (Templates & Settings removed per request)
   const [activeTab, setActiveTab] = useState(initialTab);
 
@@ -1254,27 +1240,6 @@ export default function StudioView({
           )}
         </div>
 
-        {/* Storage (only shown when the server reports it) */}
-        {storage && (
-          <div className="panel-inset p-3 text-[11px] space-y-2">
-            <div className="flex items-center justify-between text-white/55">
-              <span className="flex items-center gap-1.5"><HardDrive className="w-3 h-3" /> Storage</span>
-              <span className={`font-mono text-[10px] ${storage.free_gb < 6 ? 'text-rose-500' : 'text-white/50'}`}>{storage.free_gb} GB free</span>
-            </div>
-            <div className="text-[10px] text-white/40 font-mono">
-              {storage.profile === 'lite' ? 'Lite mode' : 'Standard mode'} · songs {storage.songs_mb} MB
-            </div>
-            <button
-              type="button"
-              onClick={freeUpSpace}
-              disabled={cleaning}
-              className="btn btn-secondary btn-sm w-full"
-              title="Deletes temporary files from finished songs. Your masters, stems and MIDI are kept."
-            >
-              {cleaning ? <><span className="ring-loader !w-3 !h-3" /> Cleaning…</> : 'Free up space'}
-            </button>
-          </div>
-        )}
       </aside>
 
       {/* =========================================================================
@@ -1497,14 +1462,7 @@ export default function StudioView({
                       <div className={`relative grid place-items-center overflow-hidden transition-[height,max-height] duration-300 ${showAcousticPanel
                         ? 'h-44 sm:h-52 md:h-auto md:flex-1 md:min-h-[140px] md:max-h-[240px]'
                         : 'h-64 sm:h-80 md:h-auto md:flex-1 md:min-h-[150px]'}`}>
-                        <ClassicSpectrum className="h-full" color={ringColor} getBands={getRingBands}>
-                          <span className="chip !h-7 !px-3 !bg-[#ffffff]/80 backdrop-blur gap-2">
-                            <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-[#e5468f] animate-pulse' : 'bg-white/30'}`} />
-                            <span className="text-white/50 uppercase tracking-[0.16em] text-[10px]">{isPlaying ? 'Now playing' : 'Paused'}</span>
-                            <span className="font-semibold text-white">{singerName}</span>
-                            <span className="hidden sm:inline text-white/45">· {activeStem.label}</span>
-                          </span>
-                        </ClassicSpectrum>
+                        <ClassicSpectrum className="h-full" color={ringColor} getBands={getRingBands} />
                         {!decoded && (
                           <span className="absolute left-0 top-0 chip !h-6 animate-fadeIn">
                             <span className="eq-loader text-[#635bff] !h-3"><span /><span /><span /></span> Analysing audio…

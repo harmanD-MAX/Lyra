@@ -1,8 +1,7 @@
-import React, { Suspense, lazy, useEffect } from 'react';
-import { X, Cloud, Music2, ShieldCheck } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { X, Cloud, Music2, ShieldCheck, Check } from 'lucide-react';
 import LyraLogo from './LyraLogo';
-
-const VoiceOrb = lazy(() => import('./three/VoiceOrb'));
+import GradientMesh from './landing/GradientMesh';
 
 function GoogleLogo() {
   return (
@@ -32,56 +31,59 @@ export default function LoginModal({ auth, open, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#f1efff]/60 backdrop-blur-xl animate-fadeIn"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-title"
     >
       <div
-        className="relative w-full max-w-3xl overflow-hidden rounded-3xl border border-white/10 bg-[#0d0e11] shadow-2xl grid md:grid-cols-2"
+        className="login-card relative w-full max-w-3xl overflow-hidden rounded-[2rem] grid md:grid-cols-[1fr_1.1fr] animate-scaleIn"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-9 h-9 grid place-items-center rounded-full text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 btn btn-secondary btn-sm btn-icon"
           aria-label="Close"
         >
-          <X className="w-4 h-4" />
+          <X />
         </button>
 
-        {/* 3D voice orb */}
-        <div className="relative h-56 md:h-auto md:min-h-[440px] bg-gradient-to-br from-[#635bff]/10 via-transparent to-[#00a99a]/10 border-b md:border-b-0 md:border-r border-white/[0.06]">
-          <div className="hero-grid absolute inset-0 pointer-events-none opacity-60" />
-          <Suspense fallback={null}>
-            <VoiceOrb className="absolute inset-0" scale={0.85} active />
-          </Suspense>
-          <div className="absolute bottom-5 left-6 right-6 hidden md:block">
-            <p className="text-sm text-white/70">Your voice, your songs, saved to the cloud.</p>
+        {/* Flowing gradient side */}
+        <div className="relative h-48 md:h-auto md:min-h-[460px] overflow-hidden">
+          <div className="absolute inset-0"><GradientMesh /></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0a2540]/35 via-transparent to-transparent" />
+          <div className="relative h-full flex flex-col justify-between p-6 sm:p-8">
+            <div className="flex items-center gap-2.5">
+              <LyraLogo />
+              <span className="text-base font-bold uppercase tracking-[0.22em] text-[#0a2540]" style={{ fontFamily: 'var(--font-display)' }}>Lyra</span>
+            </div>
+            <div className="hidden md:block space-y-2">
+              {['Tune your take', 'Sing it as a legend', 'Keep every song'].map((t, i) => (
+                <div key={t} className="login-chip" style={{ animationDelay: `${250 + i * 140}ms` }}>
+                  <span className="w-5 h-5 rounded-full grid place-items-center bg-[#ffffff] text-[#635bff]"><Check className="w-3 h-3" strokeWidth={3} /></span>
+                  {t}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Sign-in */}
-        <div className="p-8 sm:p-10 flex flex-col justify-center gap-6">
-          <div className="flex items-center gap-3">
-            <LyraLogo />
-            <span className="text-lg font-bold uppercase tracking-[0.22em] text-white" style={{ fontFamily: 'var(--font-display)' }}>
-              Lyra
-            </span>
-          </div>
-
+        <div className="p-8 sm:p-10 flex flex-col justify-center gap-6 bg-[#ffffff]/85 backdrop-blur-xl">
           <div>
-            <h2 id="login-title" className="text-2xl font-bold text-white" style={{ fontFamily: 'var(--font-display)' }}>
+            <div className="eyebrow text-[#635bff]">Welcome</div>
+            <h2 id="login-title" className="mt-2 text-3xl font-bold text-white tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
               Log in to Lyra
             </h2>
             <p className="mt-2 text-sm text-white/55">Sign in with your Google account to open the studio and keep your songs.</p>
           </div>
 
           <ul className="space-y-2.5 text-sm text-white/70">
-            <li className="flex items-center gap-2.5"><Music2 className="w-4 h-4 text-[#635bff]" /> All your songs in My Songs</li>
-            <li className="flex items-center gap-2.5"><Cloud className="w-4 h-4 text-[#00a99a]" /> Stored in Cloudflare, on any device</li>
-            <li className="flex items-center gap-2.5"><ShieldCheck className="w-4 h-4 text-white/60" /> We only see your name, email and photo</li>
+            <li className="flex items-center gap-3"><span className="w-8 h-8 rounded-full grid place-items-center bg-[#635bff]/10"><Music2 className="w-4 h-4 text-[#635bff]" /></span> All your songs in My Songs</li>
+            <li className="flex items-center gap-3"><span className="w-8 h-8 rounded-full grid place-items-center bg-[#00a99a]/10"><Cloud className="w-4 h-4 text-[#00a99a]" /></span> Stored in Cloudflare, on any device</li>
+            <li className="flex items-center gap-3"><span className="w-8 h-8 rounded-full grid place-items-center bg-[#e5468f]/10"><ShieldCheck className="w-4 h-4 text-[#e5468f]" /></span> We only see your name, email and photo</li>
           </ul>
 
           {auth.enabled ? (
@@ -90,15 +92,15 @@ export default function LoginModal({ auth, open, onClose }) {
                 type="button"
                 onClick={auth.signIn}
                 disabled={auth.signingIn}
-                className="w-full h-12 rounded-full bg-white text-[#f1f4f9] font-medium text-sm flex items-center justify-center gap-3 hover:bg-white/90 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className="google-btn w-full h-12 rounded-full font-semibold text-sm flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
                 <GoogleLogo />
                 {auth.signingIn ? 'Signing in…' : 'Continue with Google'}
               </button>
-              {auth.error ? <p className="text-xs text-red-400 text-center">{auth.error}</p> : null}
+              {auth.error ? <p className="text-xs text-rose-600 text-center">{auth.error}</p> : null}
             </div>
           ) : (
-            <p className="text-sm text-amber-300/90 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3">
+            <p className="text-sm text-amber-700 rounded-2xl border border-amber-300/60 bg-amber-50 p-3">
               Google sign-in isn't set up on this server yet. Add the Firebase and Cloudflare D1 settings to backend/.env.
             </p>
           )}
