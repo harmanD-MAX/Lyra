@@ -1,0 +1,196 @@
+"""
+TITAN RVC: train a smoother RVC v2 model for a singer from the clips already prepared for
+Seed-VC training (seedvc_training/clips), starting from the TITAN pretrain.
+
+Why: the downloaded singer models are trained briefly on noisy audio, so high and soft notes
+crack. A 48 kHz model fine-tuned from TITAN on the same clean clips Seed-VC learned from is
+smoother and airier, and keeps the singer's likeness.
+
+The finished model goes to <voice dir>/rvc_titan/ (model.pth + model.index). From then on
+voices.resolve_model() hands it out instead of the original RVC model, and RVC becomes the
+voice's main engine. Training saves every SAVE_EVERY steps and continues after a restart.
+"""
+
+import glob
+import json
+import logging
+import os
+import threading
+import time
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+SAMPLE_RATE = 48000
+SAVE_EVERY = 500
+BATCH = 8                                   # T4 (16 GB) handles 8 windows of 0.36 s at 48 kHz
+PRESETS = {"standard": 60, "best": 100}     # passes over the clips (epochs); TITAN converges fast
+MIN_STEPS, MAX_STEPS = 3000, 20000
+
+_LOCK = threading.Lock()
+_JOB = {"voice": None, "stop": False}
+
+
+def _info(model_id: str) -> dict:
+    import audio_processor
+    info = audio_processor.resolve_model_info(model_id)
+    if info["id"] != model_id:
+        raise KeyError(model_id)
+    return info
+
+
+def titan_dir(info: dict) -> str:
+    return os.path.join(info["dir"], "rvc_titan")
+
+
+def installed(info: dict) -> bool:
+    d = titan_dir(info)
+    return os.path.exists(os.path.join(d, "model.pth")) and os.path.exists(os.path.join(d, "model.index"))
+
+
+def _status_path(info: dict) -> str:
+    os.makedirs(titan_dir(info), exist_ok=True)
+    return os.path.join(titan_dir(info), "status.json")
+
+
+def read_status(info: dict) -> dict:
+    try:
+        with open(_status_path(info)) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _set(info: dict, **changes) -> dict:
+    with _LOCK:
+        st = read_status(info)
+        st.update(changes)
+        st["updated_at"] = time.time()
+        tmp = _status_path(info) + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f, indent=2)
+        os.replace(tmp, _status_path(info))
+        return st
+
+
+def _clips(info: dict) -> list:
+    return sorted(glob.glob(os.path.join(info["dir"], "seedvc_training", "clips", "*.wav")))
+
+
+def _ckpt(info: dict) -> str:
+    return os.path.join(titan_dir(info), "_train_state.pth")
+
+
+def status(model_id: str) -> dict:
+    info = _info(model_id)
+    st = read_status(info)
+    running = _JOB["voice"] == model_id
+    if not running and st.get("state") in ("preparing", "training"):
+        st = _set(info, state="stopped",
+                  message="ReCover restarted while training. Press Continue: it resumes from the last saved step.")
+    clips = _clips(info)
+    saved = 0
+    if os.path.exists(_ckpt(info)):
+        saved = int(st.get("saved_step") or 0)
+    return {
+        **st,
+        "model_id": model_id,
+        "name": info["name"],
+        "running": running,
+        "installed": installed(info),
+        "clips": len(clips),
+        "saved_step": saved,
+    }
+
+
+def _fmt(seconds: float) -> str:
+    seconds = int(max(0, seconds))
+    h, m = seconds // 3600, (seconds % 3600) // 60
+    return f"{h} h {m} min" if h else f"{m} min"
+
+
+def _work(model_id: str, preset: str):
+    import voice_training
+    import audio_processor
+    info = _info(model_id)
+    try:
+        clips = _clips(info)
+        if not clips:
+            raise RuntimeError("No training clips yet. Add songs in Train Seed-VC first (they are prepared there).")
+        _set(info, state="preparing", message=f"Slicing {len(clips)} clips at 48 kHz...", progress=1)
+        slices = voice_training.preprocess(clips, sr=SAMPLE_RATE)
+        minutes = sum(len(c) for c in slices) / SAMPLE_RATE / 60
+        epochs = PRESETS.get(preset, PRESETS["standard"])
+        steps = int(min(MAX_STEPS, max(MIN_STEPS, epochs * len(slices) / BATCH)))
+        _set(info, message=f"Reading voice features of {len(slices)} slices ({minutes:.0f} min)...", progress=3,
+             total_steps=steps, minutes=round(minutes, 1), preset=preset)
+        items = voice_training.extract_features(
+            slices, sr=SAMPLE_RATE,
+            progress=lambda p: _set(info, progress=round(3 + 9 * p, 1)) if int(p * 100) % 5 == 0 else None)
+        del slices
+        audio_processor.clear_memory()
+
+        last = {"t": 0.0}
+
+        def on_progress(p, inf):
+            now = time.time()
+            if now - last["t"] < 5 and inf["step"] != steps:
+                return
+            last["t"] = now
+            done_now = max(1, inf.get("steps_this_run", 1))
+            per_step = inf["elapsed"] / done_now
+            left = (steps - inf["step"]) * per_step
+            _set(info, state="training", progress=round(12 + 85 * p, 1), step=inf["step"],
+                 saved_step=(inf["step"] // SAVE_EVERY) * SAVE_EVERY,
+                 message=f"Training step {inf['step']}/{steps} · about {_fmt(left)} left")
+
+        _set(info, state="training", message="Starting training (downloading TITAN the first time)...", progress=12)
+        net_g, cfg = voice_training.train(
+            items, steps=steps, batch_size=BATCH, sample_rate=SAMPLE_RATE, pretrain="titan",
+            ckpt_path=_ckpt(info), save_every=SAVE_EVERY, progress=on_progress,
+            should_stop=lambda: _JOB["stop"])
+        _set(info, message="Saving the model and building its index...", progress=98)
+        d = titan_dir(info)
+        voice_training.export_checkpoint(net_g, cfg, os.path.join(d, "model.pth"), f"{info['name']} (TITAN)")
+        voice_training.build_index(items, os.path.join(d, "model.index"))
+        pretrain = getattr(net_g, "pretrain", None)
+        del net_g, items
+        try:
+            os.remove(_ckpt(info))
+        except Exception:
+            pass
+        _set(info, state="done", progress=100, step=steps, saved_step=steps, pretrain=pretrain,
+             message=f"Done. {info['name']} now sings with the new {'TITAN ' if pretrain == 'titan' else ''}RVC model.")
+    except voice_training.TrainingStopped as e:
+        _set(info, state="stopped", saved_step=e.step, message=f"Stopped at step {e.step}. Press Continue to resume.")
+    except Exception as e:
+        logger.error(f"TITAN training failed: {e}", exc_info=True)
+        _set(info, state="error", message=str(e))
+    finally:
+        _JOB.update(voice=None, stop=False)
+        try:
+            audio_processor.clear_memory()
+        except Exception:
+            pass
+
+
+def start(model_id: str, preset: str = "standard", restart: bool = False) -> dict:
+    info = _info(model_id)
+    if _JOB["voice"]:
+        raise RuntimeError("A TITAN training is already running.")
+    if restart:
+        try:
+            os.remove(_ckpt(info))
+        except Exception:
+            pass
+    _JOB.update(voice=model_id, stop=False)
+    _set(info, state="preparing", message="Starting...", progress=0, error=None)
+    threading.Thread(target=_work, args=(model_id, preset if preset in PRESETS else "standard"), daemon=True).start()
+    return status(model_id)
+
+
+def stop(model_id: str) -> bool:
+    if _JOB["voice"] != model_id:
+        return False
+    _JOB["stop"] = True
+    return True

@@ -216,6 +216,19 @@ export default function StudioView({
   const [creationCategory, setCreationCategory] = useState(mode === 'record' || mode === 'my_voice' ? 'sang_by_me' : 'cover');
   // Chosen neural engine for conversion: 'rvc' | 'seedvc'
   const [selectedEngine, setSelectedEngine] = useState('rvc');
+  // a TITAN RVC model trained for this singer: RVC becomes the main engine
+  const [titanReady, setTitanReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setTitanReady(false);
+    if (!selectedModel || selectedModel === 'raw') return undefined;
+    fetch(`/api/titan/${selectedModel}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!alive || !d) return;
+      setTitanReady(!!d.installed);
+      if (d.installed) setSelectedEngine('rvc');
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [selectedModel]);
   // Is Seed-VC really ready for the chosen singer? Checked again every 20 s until it is
   // (it may still be installing in the background on Kaggle).
   const [engineInfo, setEngineInfo] = useState(null);
@@ -260,7 +273,10 @@ export default function StudioView({
   }, [selectedEngine, seedvcState, rvcReady]);
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
   // Auto-tune & Fix Pitch toggle checkbox for recorded/uploaded audio
-  const [fixPitch, setFixPitch] = useState(true);
+  // auto-tune: on for your own singing (Vocal Take), off for AI covers, where the original singer
+  // is already in tune and snapping the melody flattens slides and emotion
+  const [fixPitch, setFixPitch] = useState(creationCategory === 'sang_by_me');
+  useEffect(() => { setFixPitch(creationCategory === 'sang_by_me'); }, [creationCategory]);
 
   // Active playing audio track: 'master' | 'vocal_arijit' | 'instrumental' | 'vocal_original'
   const [activeTrack, setActiveTrack] = useState('master');
@@ -1810,6 +1826,11 @@ export default function StudioView({
                           {qa.long_notes.notes} long notes polished
                         </span>
                       )}
+                      {qa.source_warning && (
+                        <span className="chip chip-rose !h-auto !py-1.5 !px-3 max-w-full whitespace-normal" title={qa.source_warning}>
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {qa.source_warning}
+                        </span>
+                      )}
                       {qa.range?.warning && (
                         <span className="chip chip-rose !h-8 !px-3 max-w-full truncate" title={qa.range.warning}>
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
@@ -2292,7 +2313,7 @@ export default function StudioView({
                         <span className="eyebrow text-white/45"><span className="text-[#635bff]">03</span> Engine & pitch</span>
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
                           {[
-                            { id: 'rvc', name: 'RVC v2', sub: 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
+                            { id: 'rvc', name: titanReady ? 'RVC · TITAN' : 'RVC v2', sub: titanReady ? 'Smooth, airy · 48 kHz' : 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
                             { id: 'seedvc', name: 'Seed-VC', sub: 'Clear lyrics · 44.1 kHz', icon: Waves, color: TEAL },
                           ].map((en) => {
                             const blocked = (en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown')

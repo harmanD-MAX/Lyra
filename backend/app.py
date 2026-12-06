@@ -37,6 +37,7 @@ import resources
 import separation
 import studio_pipeline
 import seedvc_voice
+import titan_rvc
 import voices
 import reel_studio
 import helper_bridge
@@ -861,6 +862,39 @@ async def seedvc_voice_upload(model_id: str, files: list[UploadFile] = File(...)
 async def seedvc_voice_stop(model_id: str):
     seedvc_voice.stop(_seedvc_voice_or_404(model_id))
     return seedvc_voice.status(model_id)
+
+
+# ---------------------------------------------------------------------------
+# TITAN RVC: a smoother RVC model trained on the singer's Seed-VC clips (see titan_rvc.py)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/titan/{model_id}")
+async def titan_status(model_id: str):
+    try:
+        return titan_rvc.status(model_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+
+
+@app.post("/api/titan/{model_id}/train")
+async def titan_train(model_id: str, request: Request):
+    """Body: {preset?: standard|best, restart?}."""
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    try:
+        return titan_rvc.start(model_id, preset=str(body.get("preset") or "standard"), restart=bool(body.get("restart")))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/titan/{model_id}/stop")
+async def titan_stop(model_id: str):
+    try:
+        titan_rvc.stop(model_id)
+        return titan_rvc.status(model_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown voice")
 
 @app.get("/api/storage")
 async def storage_status():
@@ -1738,6 +1772,7 @@ async def get_available_models():
             "has_index": os.path.exists(idx_path),
             "index_size_mb": round(os.path.getsize(idx_path)/(1024*1024), 2) if os.path.exists(idx_path) else 0,
             "kind": "singer",
+            "rvc_titan": bool(audio_processor.resolve_model_info(m["id"]).get("rvc_titan")),
         })
     for v in voices.list_custom_voices():
         models_list.append({

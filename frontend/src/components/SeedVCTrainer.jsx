@@ -25,6 +25,85 @@ const PRESETS = [
 ];
 const SONG_COUNTS = [15, 20, 25, 30, 40];
 
+const TITAN_PRESETS = [
+  { id: 'standard', label: 'Standard', time: '~1.5 h' },
+  { id: 'best', label: 'Best', time: '~2.5 h' },
+];
+
+/*
+ * TITAN RVC (backend/titan_rvc.py): a smoother 48 kHz RVC model trained on the same clean clips,
+ * starting from the TITAN pretrain. When done, RVC sings with it automatically.
+ */
+function TitanPanel({ modelId, name, clips }) {
+  const [t, setT] = useState(null);
+  const [preset, setPreset] = useState('standard');
+  const [err, setErr] = useState('');
+  const load = useCallback(() => fetch(`/api/titan/${modelId}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setT(d)).catch(() => {}), [modelId]);
+  useEffect(() => { load(); const id = setInterval(load, 5000); return () => clearInterval(id); }, [load]);
+  const call = async (path, body) => {
+    setErr('');
+    try {
+      const res = await fetch(`/api/titan/${modelId}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.detail || `Server replied ${res.status}`);
+      setT(d);
+    } catch (e) { setErr(e.message); }
+  };
+  const st = t || {};
+  const canContinue = !st.running && ['stopped', 'error'].includes(st.state) && st.saved_step > 0;
+  return (
+    <div className="rounded-2xl p-4 space-y-3 bg-gradient-to-br from-[#635bff]/10 to-[#e5468f]/8 border border-[#ffffff]/80">
+      <div>
+        <div className="text-sm font-bold text-white flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>
+          <span className="h-5 px-2 rounded-full grid place-items-center text-[10px] font-bold bg-gradient-to-r from-[#635bff] to-[#e5468f]" style={{ color: '#ffffff' }}>TITAN</span>
+          Smoother RVC for {name}
+        </div>
+        <p className="text-xs text-white/60 mt-1">
+          Trains a new 48 kHz RVC model on the same clean clips, starting from TITAN. Fewer cracks, more air, same likeness.
+          When it's done, RVC sings with it automatically. Uses one GPU; progress is saved every 500 steps.
+        </p>
+      </div>
+      {st.installed && !st.running && (
+        <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4" /> TITAN model is trained and in use. Pick <b>RVC v2</b> on the song page.
+        </div>
+      )}
+      {st.running ? (
+        <div className="space-y-2">
+          <div className="flex justify-between gap-3 text-xs">
+            <span className="text-white/75 flex items-center gap-2 min-w-0"><Loader2 className="w-3.5 h-3.5 animate-spin text-[#635bff] shrink-0" /> <span className="truncate">{st.message}</span></span>
+            <span className="font-mono text-[#635bff] shrink-0">{Math.round(st.progress || 0)}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-[#0a2540]/[0.06] overflow-hidden"><div className="h-full bg-gradient-to-r from-[#635bff] to-[#e5468f] transition-all" style={{ width: `${st.progress || 0}%` }} /></div>
+          <button type="button" onClick={() => call('stop')} className="btn btn-secondary btn-sm"><Square /> Stop (saves progress)</button>
+        </div>
+      ) : clips > 0 ? (
+        <div className="space-y-2.5">
+          {st.state && st.state !== 'done' && st.message && <p className="text-[11px] text-white/55">{st.message}</p>}
+          <div className="flex flex-wrap gap-2">
+            {TITAN_PRESETS.map((p) => (
+              <button key={p.id} type="button" onClick={() => setPreset(p.id)}
+                className={`h-9 px-3 rounded-full text-xs font-semibold border transition cursor-pointer ${preset === p.id ? 'bg-[#0a2540] border-[#0a2540]' : 'bg-[#ffffff] border-[#0a2540]/10 text-white/70'}`}
+                style={preset === p.id ? { color: '#ffffff' } : undefined}>
+                {p.label} · {p.time}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canContinue && <button type="button" onClick={() => call('train', { preset: st.preset || preset })} className="btn btn-primary btn-sm"><Play /> Continue from step {st.saved_step}</button>}
+            <button type="button" onClick={() => call('train', { preset, restart: true })} className={canContinue ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}>
+              {st.installed ? <><RotateCcw /> Train TITAN again</> : <><Play /> Train TITAN model</>}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="text-[11px] text-white/55">Add songs above first: TITAN trains on the same clean clips.</p>
+      )}
+      {err && <p className="text-xs text-rose-600">{err}</p>}
+    </div>
+  );
+}
+
 /*
  * Train Seed-VC on a singer's songs (backend/seedvc_voice.py): download a YouTube playlist,
  * clean the vocals, cut clips and fine-tune. Progress is saved every 500 steps and continues
@@ -136,6 +215,15 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
           <div className="rounded-2xl border border-emerald-300/60 bg-emerald-50 p-3 text-sm text-emerald-800 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4" /> {isPersonal ? 'Your' : `${name}'s`} Seed-VC voice is trained and in use. Pick it on the song page and convert any song.
           </div>
+        )}
+        {st.trained && st.model_file && (
+          <p className="text-[11px] text-white/55 -mt-2">
+            Seed-VC model file: {st.model_file.size_mb} MB, saved {new Date(st.model_file.saved_at * 1000).toLocaleString()}
+            {st.installed_steps ? ` · trained ${st.installed_steps} steps` : ''}
+            {st.installed_steps > 0 && st.installed_steps < 2000 && (
+              <span className="block text-amber-700 mt-0.5">Only {st.installed_steps} steps: too few for a close likeness. Train again with Best.</span>
+            )}
+          </p>
         )}
 
         {running && (
@@ -255,6 +343,7 @@ export default function SeedVCTrainer({ open, onClose, modelId, singerName, isPe
             )}
           </div>
         )}
+        {!isPersonal && <TitanPanel modelId={modelId} name={name} clips={st.clips || 0} />}
         {error && <p className="text-xs text-rose-600">{error}</p>}
         {isPersonal && !running && (
           <button type="button" onClick={deleteVoice} className="text-[11px] text-rose-600/80 hover:text-rose-600 underline inline-flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete this voice</button>

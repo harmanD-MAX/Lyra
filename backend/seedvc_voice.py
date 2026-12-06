@@ -196,6 +196,18 @@ def trained(model_id: str) -> bool:
     return engines.seedvc_checkpoint(_info(model_id)) is not None
 
 
+def _model_file(model_id: str) -> Optional[dict]:
+    """The installed Seed-VC model: size and date, so the studio can show it is really there."""
+    ck = engines.seedvc_checkpoint(_info(model_id))
+    if not ck:
+        return None
+    try:
+        st = os.stat(ck[0])
+        return {"size_mb": round(st.st_size / 1e6), "saved_at": st.st_mtime}
+    except Exception:
+        return None
+
+
 def status(model_id: str) -> dict:
     st = read_status(model_id)
     running = _JOB["voice"] == model_id
@@ -216,6 +228,7 @@ def status(model_id: str) -> dict:
         "clips": len(clips),
         "clip_minutes": minutes,
         "saved_step": _saved_step(model_id),
+        "model_file": _model_file(model_id),
         "gpu_count": _gpu_count(),
         "log_tail": _log_tail(model_id),
     }
@@ -565,6 +578,7 @@ def _install(model_id: str, info: dict):
     if _clips(model_id):
         # the cleanest phrases (dry, steady, least echo) across all clips make the sample Seed-VC listens to
         engines.best_reference_from_clips(info)
+    _set(model_id, installed_steps=_saved_step(model_id), installed_at=time.time())
     shutil.rmtree(_backup_dir(model_id), ignore_errors=True)
     shutil.rmtree(_run_dir(model_id), ignore_errors=True)
 

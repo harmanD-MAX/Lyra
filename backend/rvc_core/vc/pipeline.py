@@ -429,7 +429,8 @@ class Pipeline(object):
             clean_ref = None
             try:
                 import melody
-                pitchf = melody.clean_f0(pitchf, fps=self.sr / self.window, smooth=0.3).astype(np.float64)
+                # bridge up to 80 ms: soft and high notes otherwise break into voice cracks
+                pitchf = melody.clean_f0(pitchf, fps=self.sr / self.window, smooth=0.3, bridge_s=0.08).astype(np.float64)
                 pitch = coarse_f0_from_pitchf(pitchf)
                 clean_ref = pitchf.copy()
             except Exception as e_clean:

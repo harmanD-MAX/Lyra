@@ -190,7 +190,7 @@ def segment_notes(f0: np.ndarray, fps: float = 100.0, min_note_ms: float = 60.0,
 # Pitch-curve cleanup (tracker errors only, no tuning)
 # ---------------------------------------------------------------------------
 
-def clean_f0(f0: np.ndarray, fps: float = 100.0, smooth: float = 0.5) -> np.ndarray:
+def clean_f0(f0: np.ndarray, fps: float = 100.0, smooth: float = 0.5, bridge_s: float = 0.03) -> np.ndarray:
     """
     Remove pitch-tracker mistakes from a sung F0 curve without tuning it.
 
@@ -201,6 +201,7 @@ def clean_f0(f0: np.ndarray, fps: float = 100.0, smooth: float = 0.5) -> np.ndar
 
     smooth: 0..1, how much frame jitter is smoothed (vibrato up to ~8 Hz is
     always kept).
+    bridge_s: longest dropout inside one held note that is filled in (a voice crack).
     """
     from scipy.signal import savgol_filter
 
@@ -219,7 +220,7 @@ def clean_f0(f0: np.ndarray, fps: float = 100.0, smooth: float = 0.5) -> np.ndar
         return np.zeros_like(f0)
 
     # 2. Bridge dropouts of up to 30 ms inside one held note (both sides within a semitone)
-    max_gap = max(1, int(round(0.03 * fps)))
+    max_gap = max(1, int(round(bridge_s * fps)))
     runs = _voiced_runs(voiced)
     for (s0, e0), (s1, e1) in zip(runs[:-1], runs[1:]):
         gap = s1 - e0

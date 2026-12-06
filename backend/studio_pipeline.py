@@ -74,6 +74,7 @@ class JobParams:
     # mix
     vocal_gain_db: float = 0.0
     inst_gain_db: float = -4.0
+    seedvc_steps: int = 0          # 0 = engines.SEEDVC_STEPS; slow songs get 40
     reverb_amount: float = 0.0
     echo_amount: float = 0.0
     warmth: float = 0.55
@@ -413,6 +414,7 @@ def _render(source: str, out_name: str, job_dir: str, p: "JobParams", model_info
                 if pitch_options or harmony_degrees:
                     raise
             engines.convert_seedvc(source, model_info, out, semitones=p.pitch_shift,
+                                   diffusion_steps=p.seedvc_steps or engines.SEEDVC_STEPS,
                                    f0_curve=curve, f0_fps=fps, progress_cb=progress)
             f0 = curve * (2 ** (p.pitch_shift / 12.0)) if curve is not None else None
             return {"path": out, "f0": f0, "fps": fps, "engine": "seedvc"}
@@ -730,6 +732,24 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     planned_engine = None if is_raw else engines.choose_engine(model_info, p.engine)[0]
     full_clean = planned_engine == "seedvc"
 
+    # Slow, soft songs: the strong echo remover eats breathy consonants, and Seed-VC needs its
+    # full 40 steps for soft detail. Lofi / slowed edits are flagged: they convert badly.
+    slow_song, early_notes = False, {}
+    try:
+        import librosa
+        y_t, sr_t = librosa.load(src["audio_path"], sr=22050, mono=True, duration=120)
+        tempo = float(np.atleast_1d(librosa.beat.tempo(y=y_t, sr=sr_t))[0])
+        slow_song = 0 < tempo < 90
+        early_notes["tempo"] = round(tempo)
+        if slow_song:
+            p.seedvc_steps = 40
+    except Exception as e_tempo:
+        logger.warning(f"Tempo check skipped: {e_tempo}")
+    title_l = (meta.get("title") or "").lower()
+    if any(w in title_l for w in ("lofi", "lo-fi", "slowed", "reverb", "8d", "remix", "mashup")):
+        early_notes["source_warning"] = ("This looks like a lofi / slowed / remix version. AI covers sound much "
+                                      "clearer from the original studio version of the song.")
+
     # 1. Separation / cleanup of the main source
     if p.mode == "convert" or p.has_music:
         progress(25, "Separating vocals (RoFormer chain)...")
@@ -740,7 +760,8 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         has_music=p.has_music,
         split_backing=p.split_backing and p.has_music and (full_clean or old_song or not resources.LITE),
         dereverb=(p.dereverb or old_song) and (full_clean or old_song or not resources.LITE),
-        dereverb_model=separation.DEREVERB_STRONG_MODEL if (full_clean and not old_song and not resources.LITE) else None,
+        dereverb_model=(separation.DEREVERB_STRONG_MODEL
+                        if (full_clean and not old_song and not slow_song and not resources.LITE) else None),
         gate_bleed=(full_clean or old_song) and p.has_music,
         progress_cb=progress,
         ensemble=old_song and not resources.LITE,
@@ -773,6 +794,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
 
     # 3. Musical analysis (key, tempo) from the backing track when we have one
     key, analysis = _resolve_key(p, accompaniment or sep["instrumental_path"] or None)
+    analysis.update(early_notes)
 
     # 4. Timing alignment to the guide
     if guide_lead and p.align_timing:

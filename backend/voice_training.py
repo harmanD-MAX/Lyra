@@ -170,6 +170,44 @@ def _download_pretrained(name: str) -> Optional[str]:
         return None
 
 
+# TITAN: a stronger RVC v2 starting point (blaise-tk/TITAN on Hugging Face, used by Applio).
+# Same network shape as RVC v2, trained on far more singing, so fine-tunes come out smoother
+# with fewer cracks. File names are looked up in the repo at download time.
+TITAN_REPO = "blaise-tk/TITAN"
+
+
+def _download_titan(kind: str, sr_tag: str) -> Optional[str]:
+    """kind 'G' or 'D', sr_tag like '48k'. Returns a local path or None."""
+    import re
+    os.makedirs(PRETRAINED_DIR, exist_ok=True)
+    dest = os.path.join(PRETRAINED_DIR, f"TITAN-{kind}-{sr_tag}.pth")
+    if os.path.exists(dest) and os.path.getsize(dest) > 1_000_000:
+        return dest
+    names = []
+    try:
+        from huggingface_hub import list_repo_files
+        names = list_repo_files(TITAN_REPO)
+    except Exception as e:
+        logger.warning(f"Could not list {TITAN_REPO} ({e}); trying the usual file name")
+    if not names:
+        names = [f"models/medium/{sr_tag}/pretrained/{kind}-f0{sr_tag}-TITAN-Medium.pth"]
+
+    def ok(n):
+        b = os.path.basename(n)
+        return b.endswith(".pth") and re.match(rf"{kind}[-_]", b) and sr_tag in b and "titan" in n.lower()
+    cands = sorted([n for n in names if ok(n)], key=lambda n: (0 if "medium" in n.lower() else 1, len(n)))
+    for name in cands:
+        try:
+            url = f"https://huggingface.co/{TITAN_REPO}/resolve/main/{name}"
+            logger.info(f"Downloading TITAN {kind} {sr_tag}: {name}")
+            urllib.request.urlretrieve(url, dest + ".part")
+            os.replace(dest + ".part", dest)
+            return dest
+        except Exception as e:
+            logger.warning(f"TITAN download failed for {name}: {e}")
+    return None
+
+
 class _Mel:
     def __init__(self, cfg: dict, device):
         import librosa
@@ -224,7 +262,8 @@ def _kl_loss(z_p, logs_q, m_p, logs_p, z_mask):
     return (kl * z_mask).sum() / z_mask.sum()
 
 
-def build_models(cfg: dict, device, use_pretrained: bool = True):
+def build_models(cfg: dict, device, use_pretrained: bool = True, pretrain: str = "rvc"):
+    """pretrain: 'rvc' (original RVC v2) or 'titan'. Falls back to 'rvc' if TITAN does not fit."""
     sr_tag = f"{cfg['data']['sampling_rate'] // 1000}k"
     import torch
     from infer.module.models import MultiPeriodDiscriminatorV2, SynthesizerTrnMs768NSFsid
@@ -240,20 +279,55 @@ def build_models(cfg: dict, device, use_pretrained: bool = True):
         is_half=False,
     ).to(device)
     net_d = MultiPeriodDiscriminatorV2(m["use_spectral_norm"]).to(device)
+    net_g.pretrain = None
     if use_pretrained:
-        for net, name in ((net_g, f"f0G{sr_tag}.pth"), (net_d, f"f0D{sr_tag}.pth")):
-            path = _download_pretrained(name)
-            if path:
-                sd = torch.load(path, map_location="cpu")
-                sd = sd.get("model", sd)
-                missing, unexpected = net.load_state_dict(sd, strict=False)
-                logger.info(f"Loaded {name} (missing={len(missing)}, unexpected={len(unexpected)})")
+        def load(net, path):
+            sd = torch.load(path, map_location="cpu")
+            sd = sd.get("model", sd.get("weight", sd)) if isinstance(sd, dict) else sd
+            own = net.state_dict()
+            fits = {k: v for k, v in sd.items() if k in own and own[k].shape == v.shape}
+            if len(fits) < 0.9 * len(own):
+                raise ValueError(f"only {len(fits)}/{len(own)} weights fit")
+            net.load_state_dict(fits, strict=False)
+            return len(fits), len(own)
+
+        used = None
+        if pretrain == "titan":
+            g, d = _download_titan("G", sr_tag), _download_titan("D", sr_tag)
+            if g and d:
+                try:
+                    load(net_g, g)
+                    load(net_d, d)
+                    used = "titan"
+                except Exception as e:
+                    logger.warning(f"TITAN pretrain does not fit this model ({e}); using the RVC v2 pretrain")
+        if used is None:
+            for net, name in ((net_g, f"f0G{sr_tag}.pth"), (net_d, f"f0D{sr_tag}.pth")):
+                path = _download_pretrained(name)
+                if path:
+                    n_fit, n_all = load(net, path)
+                    logger.info(f"Loaded {name} ({n_fit}/{n_all} weights)")
+                    used = "rvc"
+        net_g.pretrain = used
     return net_g, net_d
+
+
+class TrainingStopped(Exception):
+    """Training was stopped on request; its state is saved."""
+    def __init__(self, step: int):
+        super().__init__(f"stopped at step {step}")
+        self.step = step
 
 
 def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None, use_pretrained: bool = True,
           progress: Callable[[float, dict], None] = lambda p, info: None, seed: int = 1234,
-          sample_rate: int = SR):
+          sample_rate: int = SR, pretrain: str = "rvc", ckpt_path: Optional[str] = None,
+          save_every: int = 0, should_stop: Optional[Callable[[], bool]] = None):
+    """
+    ckpt_path + save_every: save the full training state every `save_every` steps and continue
+    from it on the next call (a Kaggle session can end mid-training).
+    should_stop: return True to save and stop early (raises TrainingStopped).
+    """
     import gc
     import torch
     import resources
@@ -275,12 +349,38 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
     seg_frames = cfg["train"]["segment_size"] // hop
     tc = cfg["train"]
 
-    net_g, net_d = build_models(cfg, device, use_pretrained)
+    resume = None
+    if ckpt_path and os.path.exists(ckpt_path):
+        try:
+            resume = torch.load(ckpt_path, map_location="cpu")
+        except Exception as e:
+            logger.warning(f"Could not read the saved training state ({e}); starting over")
+    net_g, net_d = build_models(cfg, device, use_pretrained and resume is None, pretrain)
     mel = _Mel(cfg, device)
     optim_g = torch.optim.AdamW(net_g.parameters(), tc["learning_rate"], betas=tc["betas"], eps=tc["eps"])
     optim_d = torch.optim.AdamW(net_d.parameters(), tc["learning_rate"], betas=tc["betas"], eps=tc["eps"])
     sched_g = torch.optim.lr_scheduler.ExponentialLR(optim_g, gamma=tc["lr_decay"] ** (1 / 50))
     sched_d = torch.optim.lr_scheduler.ExponentialLR(optim_d, gamma=tc["lr_decay"] ** (1 / 50))
+    first_step = 1
+    if resume is not None:
+        net_g.load_state_dict(resume["g"])
+        net_d.load_state_dict(resume["d"])
+        optim_g.load_state_dict(resume["og"])
+        optim_d.load_state_dict(resume["od"])
+        sched_g.load_state_dict(resume["sg"])
+        sched_d.load_state_dict(resume["sd"])
+        net_g.pretrain = resume.get("pretrain")
+        first_step = int(resume["step"]) + 1
+        logger.info(f"Continuing training from step {first_step - 1}")
+
+    def save_state(step: int):
+        if not ckpt_path:
+            return
+        tmp = ckpt_path + ".tmp"
+        torch.save({"g": net_g.state_dict(), "d": net_d.state_dict(), "og": optim_g.state_dict(),
+                    "od": optim_d.state_dict(), "sg": sched_g.state_dict(), "sd": sched_d.state_dict(),
+                    "step": step, "pretrain": getattr(net_g, "pretrain", None)}, tmp)
+        os.replace(tmp, ckpt_path)
 
     # Use clips long enough for a training window; crop a random window per step
     win_frames = max(seg_frames * 3, 120)
@@ -304,7 +404,7 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
     net_d.train()
     sid = torch.zeros(batch_size, dtype=torch.long, device=device)
     started = time.time()
-    for step in range(1, steps + 1):
+    for step in range(first_step, steps + 1):
         phone, pitch, pitchf, wav, n = batch()
         bs = phone.shape[0]
         lengths = torch.full((bs,), n, dtype=torch.long, device=device)
@@ -345,9 +445,14 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
         if step % 2 == 0 or step == steps:
             info = {
                 "step": step, "loss_mel": float(loss_mel.detach()), "loss_g": float(loss_g.detach()), "loss_d": float(loss_d.detach()),
-                "elapsed": time.time() - started,
+                "elapsed": time.time() - started, "steps_this_run": step - first_step + 1,
             }
             progress(step / steps, info)
+        if save_every and step % save_every == 0 and step < steps:
+            save_state(step)
+        if should_stop and should_stop():
+            save_state(step)
+            raise TrainingStopped(step)
 
         # Periodic cleanup of intermediate MPS/CUDA buffers prevents memory growth
         if step % 10 == 0:
