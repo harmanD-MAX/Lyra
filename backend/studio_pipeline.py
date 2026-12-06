@@ -1094,6 +1094,10 @@ def _job_file(job_dir: str, recorded: Optional[str], fallbacks=()) -> Optional[s
     cands += [os.path.join(job_dir, f) for f in fallbacks]
     for c in cands:
         if c and os.path.exists(c) and os.path.getsize(c) > 1000:
+            try:
+                sf.info(c)          # skip files that exist but cannot be opened (half-copied, broken)
+            except Exception:
+                continue
             return c
     return None
 

@@ -217,11 +217,6 @@ export default function StudioView({
   // ACE · Arijit engine: ACE-Step sings a new version of the song in Arijit's trained voice
   // Auto-tune & Fix Pitch toggle checkbox for recorded/uploaded audio
   const [fixPitch, setFixPitch] = useState(true);
-  // Quality helpers (see backend restore.py, wordcheck.py, expression.py)
-  const [oldSong, setOldSong] = useState('auto');          // auto | on | off
-  const [wordCheck, setWordCheck] = useState(true);        // Whisper word check + re-sing unclear lines
-  const [keepExpression, setKeepExpression] = useState(true);
-  const [bothEngines, setBothEngines] = useState(true);    // sing with both engines, keep the best per line
 
   // Active playing audio track: 'master' | 'vocal_arijit' | 'instrumental' | 'vocal_original'
   const [activeTrack, setActiveTrack] = useState('master');
@@ -1078,7 +1073,8 @@ export default function StudioView({
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
 
-    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, vintage: oldSong, wordCheck: wordCheck ? 'auto' : 'off', expression: keepExpression, bothEngines: bothEngines ? 'auto' : 'off' });
+    onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, // quality helpers always run on their own: old-song restore, word check, best engine per line, expression
+      vintage: 'auto', wordCheck: 'auto', expression: true, bothEngines: 'auto' });
   };
 
   // Check if current input method has a valid song selected
@@ -1456,8 +1452,11 @@ export default function StudioView({
                     </div>
                   </div>
 
+                  <div className="md:flex-1 md:min-h-0 grid lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] gap-4">
+                    {/* LEFT: the player and its play controls */}
+                    <div className="flex flex-col gap-3 min-h-0 min-w-0">
                   {/* Stage: live aura + 3D orb, real waveform, scrubber */}
-                  <div className="md:flex-1 md:min-h-0 flex">
+                  <div className="flex-1 min-h-[320px] md:min-h-0 flex">
                     <div className={`panel-inset player-stage ${isPlaying ? 'is-live' : ''} p-3 sm:p-4 flex flex-col gap-3 min-h-0 flex-1 min-w-0`}>
                       <div className="stage-mesh" aria-hidden="true"><GradientMesh paused={!isPlaying} /></div>
                       <div className="flex items-center justify-between gap-3 flex-shrink-0">
@@ -1592,32 +1591,8 @@ export default function StudioView({
                     </div>
                   </div>
 
-                  {/* Transport + stems */}
-                  <div className="flex flex-col xl:flex-row items-center justify-between gap-3 flex-shrink-0">
-                    <div className="flex flex-wrap items-center justify-center gap-2 max-w-full">
-                      <div className="seg max-w-full flex-wrap justify-center">
-                        {availableStems.map((stem) => (
-                          <button
-                            key={stem.id}
-                            type="button"
-                            onClick={() => selectTrack(stem.id)}
-                            title={stem.hint}
-                            className="seg-item"
-                            data-active={activeTrack === stem.id}
-                            data-tone="gold"
-                          >
-                            {stem.id === 'vocal_arijit' ? `${singerName.split(' ')[0]} solo` : stem.label}
-                          </button>
-                        ))}
-                      </div>
-                      {isCloudSaved && (
-                        <span className="chip chip-gold !h-8 !text-[11px] gap-1.5 shrink-0" title="Master 3D is safely backed up to Cloudflare R2 cloud storage">
-                          <Cloud className="w-3.5 h-3.5 text-[#635bff]" /> Cloudflare R2 Master
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="dock">
+                      <div className="flex justify-center flex-shrink-0">
+                        <div className="dock">
                       <button type="button" onClick={() => skipTime(-10)} className="btn btn-ghost btn-icon" title="Back 10 seconds">
                         <RotateCcw />
                       </button>
@@ -1641,8 +1616,29 @@ export default function StudioView({
                         <RotateCw />
                       </button>
                     </div>
+                      </div>
+                    </div>
 
-                    <div className="flex items-center gap-1.5">
+                    {/* RIGHT: every control, always visible */}
+                    <div className="flex flex-col gap-3 min-h-0 min-w-0 lg:overflow-hidden">
+                      <div className="flex flex-col gap-2 flex-shrink-0">
+                        <span className="eyebrow !text-[10px] text-white/40">Listen to</span>
+                        <div className="seg w-fit max-w-full flex-wrap">
+                        {availableStems.map((stem) => (
+                          <button
+                            key={stem.id}
+                            type="button"
+                            onClick={() => selectTrack(stem.id)}
+                            title={stem.hint}
+                            className="seg-item"
+                            data-active={activeTrack === stem.id}
+                            data-tone="gold"
+                          >
+                            {stem.id === 'vocal_arijit' ? `${singerName.split(' ')[0]} solo` : stem.label}
+                          </button>
+                        ))}
+                      </div>
+                        <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={handleToggleAutotune}
@@ -1658,20 +1654,16 @@ export default function StudioView({
                         {isAutotuning ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Waves />}
                         Autotune {autotuneOn ? 'on' : 'off'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowAcousticPanel(!showAcousticPanel)}
-                        className={`btn btn-sm ${showAcousticPanel ? 'btn-outline-gold' : 'btn-secondary'}`}
-                      >
-                        <Sliders /> Acoustic rack {showAcousticPanel ? <ChevronUp /> : <ChevronDown />}
-                      </button>
-                    </div>
-                  </div>
+                          {isCloudSaved && (
+                        <span className="chip chip-gold !h-8 !text-[11px] gap-1.5 shrink-0" title="Master 3D is safely backed up to Cloudflare R2 cloud storage">
+                          <Cloud className="w-3.5 h-3.5 text-[#635bff]" /> Cloudflare R2 Master
+                        </span>
+                      )}
+                        </div>
+                      </div>
 
-                  {/* Acoustic rack */}
-                  {showAcousticPanel && (
-                    <div className="panel-inset p-3 sm:p-4 space-y-3 animate-scaleIn flex-shrink-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="panel-inset p-3 space-y-3 flex-shrink-0">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <Sliders className="w-4 h-4 text-[#635bff]" />
                           <h4 className="text-sm font-semibold text-white" style={{ fontFamily: 'var(--font-sans)', letterSpacing: 0 }}>Acoustic rack</h4>
@@ -1687,7 +1679,7 @@ export default function StudioView({
                             className="btn btn-outline-teal btn-sm"
                             title="Re-create the Clean Natural mix (no reverb or delay)"
                           >
-                            <Headphones /> Clean preset
+                            <Headphones /> Clean
                           </button>
                           <button
                             type="button"
@@ -1696,7 +1688,7 @@ export default function StudioView({
                             className="btn btn-outline-gold btn-sm"
                             title="Lush hall reverb and 3D spatial depth enveloping the vocal over the mix"
                           >
-                            <Sparkles /> 3D preset
+                            <Sparkles /> 3D
                           </button>
                           <button type="button" onClick={() => handleApplyRemix()} disabled={isRemixing} className="btn btn-primary btn-sm" title="Apply the slider values to the master">
                             {isRemixing ? <span className="ring-loader !w-3.5 !h-3.5" /> : <RefreshCw />} Apply
@@ -1704,23 +1696,25 @@ export default function StudioView({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                         {[
                           { label: 'Lead vocal', val: vocalGainDb, set: setVocalGainDb, min: 0, max: 6, step: 0.2, fmt: (v) => `+${v} dB` },
                           { label: 'Music level', val: instGainDb, set: setInstGainDb, min: -14, max: 0, step: 0.5, fmt: (v) => `${v} dB` },
                           { label: 'Hall reverb', val: hallReverb, set: setHallReverb, min: 0, max: 0.25, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
                           { label: 'Spatial depth', val: spatialDepth, set: setSpatialDepth, min: 0, max: 0.15, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
                         ].map((k) => (
-                          <label key={k.label} className="knob-card block">
-                            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/45">{k.label}</div>
-                            <div className="mt-1.5 mb-2.5 knob-value">{k.fmt(k.val)}</div>
+                          <label key={k.label} className="block">
+                            <div className="flex justify-between text-[11px] mb-1">
+                              <span className="text-white/60">{k.label}</span>
+                              <span className="font-mono font-semibold text-[#635bff]">{k.fmt(k.val)}</span>
+                            </div>
                             <FillRange value={k.val} min={k.min} max={k.max} step={k.step} onChange={(e) => k.set(parseFloat(e.target.value))} />
                           </label>
                         ))}
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-[11px]">
-                        <span className="text-white/55">Match a reference song <span className="text-white/35">(optional: master to sound like a finished song)</span></span>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-[11px]">
+                        <span className="text-white/55" title="Optional: master your mix to sound like a finished song">Match a song</span>
                         <div className="flex items-center gap-1.5">
                           <label className="btn btn-secondary btn-sm cursor-pointer max-w-[200px]" title="Pick a finished song; Apply masters your mix to its loudness and tone">
                             <Upload /> <span className="truncate">{referenceSong ? referenceSong.name : 'Choose song'}</span>
@@ -1732,10 +1726,9 @@ export default function StudioView({
                         </div>
                       </div>
                     </div>
-                  )}
 
-                  {/* Quality report + Fix this part */}
-                  <div className="flex-shrink-0 space-y-2">
+                  {/* Quality report + Fix this part (only this part scrolls when the word list is open) */}
+                  <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto space-y-2 pr-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {qa.word_check?.clarity != null && (
                         <button type="button" onClick={() => setShowQuality(!showQuality)} className={`chip !h-8 !px-3 cursor-pointer ${weakLines.length ? 'chip-gold' : 'chip-green'}`} title="Whisper compared the words of every line with the original">
@@ -1779,9 +1772,8 @@ export default function StudioView({
                       </button>
                     </div>
                     {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}
-                    {qa.range?.warning && <div className="text-[11px] text-rose-600/90">{qa.range.warning}</div>}
                     {showQuality && weakLines.length > 0 && (
-                      <div className="panel-inset p-2 max-h-48 overflow-y-auto space-y-1 animate-scaleIn">
+                      <div className="panel-inset p-2 max-h-48 lg:max-h-none overflow-y-auto space-y-1 animate-scaleIn">
                         {weakLines.map((l) => (
                           <div key={`${l.start}-${l.end}`} className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-white/[0.04] text-[11px]">
                             <button type="button" onClick={() => seekTo(l.start)} className="font-mono text-[#635bff] shrink-0 cursor-pointer hover:underline">{formatTime(l.start)}</button>
@@ -1804,10 +1796,10 @@ export default function StudioView({
                   </div>
 
                   {/* Export bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/[0.06] flex-shrink-0">
+                  <div className="grid grid-cols-2 gap-1.5 pt-3 mt-auto border-t border-white/[0.06] flex-shrink-0 [&>div]:contents [&_.btn]:w-full [&_.chip]:w-full [&_.chip]:justify-center">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button type="button" onClick={() => setShowComposerTools(true)} className="btn btn-outline-teal btn-sm" title="Stems, MIDI, key/BPM and section re-render">
-                        <Layers /> Stems · MIDI · Re-render
+                        <Layers /> Stems · MIDI
                       </button>
                       <button
                         type="button"
@@ -1855,6 +1847,8 @@ export default function StudioView({
                       </a>
                     </div>
                   </div>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1887,7 +1881,7 @@ export default function StudioView({
               {(!currentResults && !activeJobId) && (
                 <div className="panel rim-glow p-3 sm:p-5 lg:p-6 md:flex-1 md:min-h-0 flex flex-col gap-4 md:overflow-y-auto animate-fadeIn">
 
-                  {/* Title + mode switch */}
+                  {/* Title + mode switch (the whole form fits one screen; Convert is always visible) */}
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 flex-shrink-0">
                     <div>
                       <div className="eyebrow text-white/40">New song</div>
@@ -1932,7 +1926,7 @@ export default function StudioView({
                     </div>
                   </div>
 
-                  <div className="grid lg:grid-cols-[1.15fr_1fr] gap-4">
+                  <div className="grid lg:grid-cols-[1.15fr_1fr] gap-4 md:flex-1 md:min-h-0">
                     {/* LEFT: source */}
                     <div className="flex flex-col gap-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2276,50 +2270,8 @@ export default function StudioView({
                           <span className="switch" data-on={fixPitch} />
                         </button>
 
-                        <div className="mt-2 panel-inset p-3 space-y-2.5">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold text-white">Old song (80s/90s)</div>
-                              <div className="text-[11px] text-white/45">Removes hiss, fixes tape speed, cleaner vocal</div>
-                            </div>
-                            <div className="seg shrink-0">
-                              {[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => (
-                                <button key={v} type="button" className="seg-item !h-7 !px-2.5 !text-[11px]" data-active={oldSong === v} data-tone="gold" onClick={() => setOldSong(v)}>{l}</button>
-                              ))}
-                            </div>
-                          </div>
-                          <button type="button" onClick={() => setWordCheck(!wordCheck)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={wordCheck}>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold text-white">Check every word</span>
-                              <span className="block text-[11px] text-white/45">Re-sings unclear lines with the other engine</span>
-                            </span>
-                            <span className="switch" data-on={wordCheck} />
-                          </button>
-                          <button type="button" onClick={() => setBothEngines(!bothEngines)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={bothEngines}>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold text-white">Best engine for every line</span>
-                              <span className="block text-[11px] text-white/45">Sings with RVC and Seed-VC, keeps the better line (slower)</span>
-                            </span>
-                            <span className="switch" data-on={bothEngines} />
-                          </button>
-                          <button type="button" onClick={() => setKeepExpression(!keepExpression)} className="w-full flex items-center justify-between gap-3 text-left cursor-pointer" aria-pressed={keepExpression}>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold text-white">Keep soft parts &amp; breaths</span>
-                              <span className="block text-[11px] text-white/45">Original dynamics, breaths and consonants</span>
-                            </span>
-                            <span className="switch" data-on={keepExpression} />
-                          </button>
-                        </div>
                       </div>
 
-                      <div className="mt-auto hidden lg:block panel-inset p-4">
-                        <div className="eyebrow !text-[10px] text-white/40">Every render includes</div>
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {['Master 3D', 'Clean Natural', 'Solo vocal', 'Instrumental', 'MIDI', 'Key & BPM'].map((t, i) => (
-                            <span key={t} className={`chip ${i < 2 ? 'chip-gold' : i > 3 ? 'chip-teal' : ''}`}>{t}</span>
-                          ))}
-                        </div>
-                      </div>
                     </div>
                   </div>
 
@@ -2328,7 +2280,7 @@ export default function StudioView({
                     type="button"
                     onClick={handleConvertTrigger}
                     disabled={isSubmitting || !hasValidInput}
-                    className={`btn btn-lg w-full mt-4 flex-shrink-0 ${isSubmitting || !hasValidInput ? 'btn-secondary' : 'btn-primary shine-btn'}`}
+                    className={`btn btn-lg w-full flex-shrink-0 ${isSubmitting || !hasValidInput ? 'btn-secondary' : 'btn-primary shine-btn'}`}
                   >
                     {isSubmitting ? (
                       <><span className="eq-loader"><span /><span /><span /><span /></span> Converting…</>
