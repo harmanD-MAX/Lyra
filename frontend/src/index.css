@@ -812,6 +812,14 @@ html {
   box-shadow: 0 1px 0 rgba(10, 37, 64, 0.06), 0 8px 24px -16px rgba(50, 50, 93, 0.25);
 }
 
+/* On the landing page the header keeps the hero's gradient colours while scrolling */
+.header-gradient {
+  background: linear-gradient(100deg, rgba(167, 139, 250, 0.95), rgba(244, 114, 182, 0.93) 40%, rgba(255, 138, 76, 0.9) 70%, rgba(125, 211, 252, 0.95)) !important;
+  backdrop-filter: saturate(1.5) blur(16px);
+  -webkit-backdrop-filter: saturate(1.5) blur(16px);
+  box-shadow: 0 8px 24px -16px rgba(50, 50, 93, 0.35);
+}
+
 /* Player motion */
 .play-burst { position: relative; }
 .play-burst::after {

@@ -9,7 +9,9 @@ import Glyph3D from './three/Glyph3D';
 import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
 import { StepArt, TuneIllustration } from './landing/Illustrations';
-import StatFigures from './landing/StatFigures';
+import QualityRadar from './landing/QualityRadar';
+import WhyLyra from './landing/WhyLyra';
+import EngineArt from './landing/EngineArt';
 import StageArt from './landing/StageArt';
 
 const GOLD = '#635bff';
@@ -183,7 +185,7 @@ function PitchDemo() {
 
   return (
     <div className="grid lg:grid-cols-[1fr_280px] gap-6">
-      <div className="relative rounded-3xl border border-white/10 bg-black/40 backdrop-blur p-4 sm:p-6 overflow-hidden">
+      <div className="relative rounded-3xl border border-[#ffffff]/80 bg-gradient-to-br from-[#ffffff]/75 to-[#f1efff]/60 backdrop-blur p-4 sm:p-6 overflow-hidden shadow-[0_30px_60px_-30px_rgba(50,50,93,0.35)]">
         <div className="flex items-center justify-between mb-3 text-xs font-mono">
           <span className="text-white/50">PITCH CURVE • C MAJOR</span>
           <div className="flex gap-4">
@@ -196,7 +198,7 @@ function PitchDemo() {
             const inScale = [0, 2, 4, 5, 7, 9, 11].includes(m % 12);
             return (
               <g key={m}>
-                <rect x="0" y={y(m + 0.5)} width={W} height={H / (hi - lo)} fill={inScale ? 'rgba(10,37,64,0.025)' : 'rgba(0,0,0,0.25)'} />
+                <rect x="0" y={y(m + 0.5)} width={W} height={H / (hi - lo)} fill={inScale ? 'rgba(99,91,255,0.05)' : 'transparent'} />
                 <line x1="0" x2={W} y1={y(m)} y2={y(m)} stroke="rgba(10,37,64,0.06)" strokeDasharray={inScale ? '' : '3 5'} />
                 <text x="6" y={y(m) - 3} fill="rgba(10,37,64,0.3)" fontSize="10" fontFamily="JetBrains Mono, monospace">{names[m % 12]}{Math.floor(m / 12) - 1}</text>
               </g>
@@ -207,7 +209,7 @@ function PitchDemo() {
         </svg>
         <p className="mt-3 text-xs text-white/40">Illustration of Lyra's melody engine: notes move onto the scale, wobble is steadied, and long notes can bloom vibrato — glides between notes are kept.</p>
       </div>
-      <div className="flex flex-col gap-5 rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+      <div className="flex flex-col gap-5 rounded-3xl border border-[#ffffff]/80 bg-gradient-to-br from-[#635bff]/10 to-[#e5468f]/8 backdrop-blur p-6">
         {[
           ['Correction', strength, setStrength, 'How firmly notes land on the scale'],
           ['Steadiness', steadiness, setSteadiness, 'Removes shaky drift, keeps vibrato'],
@@ -292,9 +294,8 @@ function BenchmarkSection() {
   return (
     <section id="benchmarks" className="relative py-24 sm:py-28 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto">
-        <SectionHead eyebrow="What it changes" icon={BarChart3} color={TEAL} title={<>Hear the <span className="font-accent text-[#00a99a]">difference.</span></>} />
-        <div className="mt-10"><StatFigures /></div>
-        <p className="mt-4 text-[11px] text-white/40">Measured on test audio in Lyra's own tests; the estimate is marked.</p>
+        <SectionHead eyebrow="Output quality" icon={BarChart3} color={TEAL} title={<>How your song <span className="font-accent text-[#00a99a]">comes out.</span></>} />
+        <div className="mt-10"><QualityRadar /></div>
       </div>
     </section>
   );
@@ -350,7 +351,7 @@ function GuideSection() {
             return (
               <Reveal key={g.title} delay={i * 80}>
                 <div className="group panel !rounded-3xl p-5 h-full flex flex-col hover:border-white/20 transition-colors">
-                  <div className="transition-transform duration-500 group-hover:-translate-y-1"><StepArt kind={g.art} /></div>
+                  <div className={`rounded-2xl p-2 bg-gradient-to-br ${['from-[#635bff]/12 to-[#e5468f]/8', 'from-[#e5468f]/12 to-[#ff8a4c]/8', 'from-[#00a99a]/12 to-[#635bff]/8'][i % 3]} transition-transform duration-500 group-hover:-translate-y-1`}><StepArt kind={g.art} /></div>
                   <div className="mt-5 flex items-center gap-3">
                     <span className="font-mono text-xs text-[#635bff]">0{i + 1}</span>
                     <h3 className="text-lg font-semibold text-white">{g.title}</h3>
@@ -396,6 +397,9 @@ function EnginesSection() {
             <Reveal key={e.name} delay={i * 120}>
               <div className="panel !rounded-3xl p-7 h-full relative overflow-hidden">
                 <div className="absolute -top-20 -right-20 w-56 h-56 rounded-full blur-3xl opacity-25" style={{ background: e.color }} />
+                <div className="relative -mx-2 mb-4 rounded-2xl p-3 bg-gradient-to-br from-[#ffffff]/70 to-[#ffffff]/30 border border-[#ffffff]/80">
+                  <EngineArt engine={e.name} />
+                </div>
                 <div className="relative flex items-center justify-between">
                   <h3 className="text-2xl font-bold text-white">{e.name}</h3>
                   <span className={`chip ${e.color === TEAL ? 'chip-teal' : 'chip-gold'}`}>{e.tag}</span>
@@ -515,10 +519,6 @@ export default function LandingPage({ onLaunchStudio }) {
             <div className="relative w-full max-w-[600px] mx-auto aspect-[6/5]">
               <div className="absolute inset-[18%] rounded-full bg-[#ffffff]/30 blur-3xl pointer-events-none" />
               <SoundWaves variant="hero" className="absolute inset-0" />
-              <span className="flow-chip absolute left-[8%] top-[22%]" style={{ animationDelay: '0s' }}>Your take</span>
-              <span className="flow-chip absolute right-[6%] top-[28%]" style={{ animationDelay: '1.6s' }}>C major · 92 BPM</span>
-              <span className="flow-chip absolute left-[16%] bottom-[22%]" style={{ animationDelay: '0.8s' }}>in tune · ±3¢</span>
-              <span className="flow-chip absolute right-[12%] bottom-[18%]" style={{ animationDelay: '2.4s' }}>Arijit Singh · Master</span>
             </div>
           </Reveal>
         </div>
@@ -534,6 +534,14 @@ export default function LandingPage({ onLaunchStudio }) {
       </section>
 
       <FeatureRibbon />
+
+      {/* ============================================================ WHY LYRA */}
+      <section id="why" className="relative py-24 sm:py-28 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto">
+          <SectionHead eyebrow="Why Lyra" icon={Sparkles} title={<>What makes Lyra <span className="font-accent text-[#635bff]">different.</span></>} />
+          <div className="mt-10"><WhyLyra Reveal={Reveal} /></div>
+        </div>
+      </section>
 
       <GuideSection />
 
@@ -575,7 +583,7 @@ export default function LandingPage({ onLaunchStudio }) {
           </div>
 
           <Reveal delay={200}>
-            <div className="panel rim-glow p-5 sm:p-7">
+            <div className="panel rim-glow p-5 sm:p-7 !bg-gradient-to-br !from-[#ffffff]/80 !to-[#f3e8ff]/60">
               <div className="flex items-center justify-between mb-4">
                 <span className="eyebrow text-white/50">Pitch curve</span>
                 <div className="flex gap-2">
@@ -685,8 +693,10 @@ export default function LandingPage({ onLaunchStudio }) {
               [Sparkles, 'Reel Studio', 'Put the song on a video.'],
             ].map(([Icon, t, b], i) => (
               <Reveal key={t} delay={i * 80}>
-                <div className="h-full rounded-2xl border border-white/10 bg-black/40 backdrop-blur p-6 hover:border-[#00a99a]/40 hover:bg-black/60 transition group">
-                  <Icon className="w-6 h-6 transition-transform group-hover:scale-110 group-hover:-rotate-6" style={{ color: TEAL }} />
+                <div className="h-full rounded-2xl border border-[#ffffff]/80 bg-[#ffffff]/55 backdrop-blur p-6 hover:-translate-y-1 hover:shadow-[0_20px_40px_-20px_rgba(50,50,93,0.35)] transition group">
+                  <span className={`w-11 h-11 rounded-2xl grid place-items-center bg-gradient-to-br ${['from-[#635bff] to-[#8f88ff]', 'from-[#e5468f] to-[#ff8a4c]', 'from-[#00a99a] to-[#635bff]'][i % 3]} shadow-[0_10px_20px_-10px_rgba(99,91,255,0.7)] transition-transform group-hover:scale-110 group-hover:-rotate-6`}>
+                    <Icon className="w-5 h-5 text-[#ffffff]" />
+                  </span>
                   <h3 className="mt-4 text-lg font-semibold">{t}</h3>
                   <p className="mt-2 text-sm text-white/60 leading-relaxed">{b}</p>
                 </div>

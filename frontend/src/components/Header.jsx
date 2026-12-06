@@ -32,7 +32,7 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
   };
 
   return (
-    <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled || currentView !== 'landing' ? 'header-scrolled' : 'bg-transparent'}`}>
+    <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${currentView !== 'landing' ? 'header-scrolled' : scrolled ? 'header-gradient' : 'bg-transparent'}`}>
       <div className="max-w-7xl mx-auto px-6 h-16 sm:h-[4.5rem] flex items-center justify-between relative">
         
         {/* Brand Logo - Exact 5-bar waveform logo */}
