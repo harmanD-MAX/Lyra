@@ -63,6 +63,25 @@ export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
 export RVC_CUDA_GRAPH="0"
 
 # start backend server
+# Seed-VC (optional second voice engine). Switch it on once with
+#   touch /kaggle/working/.lyra_use_seedvc     (or LYRA_SEEDVC=1)
+# It lives in /tmp (plenty of space, cleared when the session ends) and installs itself in the
+# background each session (about 5-8 minutes); Lyra starts right away and uses it once it is ready.
+export LYRA_SEEDVC_DIR="${LYRA_SEEDVC_DIR:-/tmp/lyra-seedvc/seed-vc}"
+if [ "${LYRA_SEEDVC:-}" = "1" ]; then
+  touch "$ROOT_DIR/../.lyra_use_seedvc" 2>/dev/null || true
+fi
+if [ -f "$ROOT_DIR/../.lyra_use_seedvc" ]; then
+  if [ -f "$LYRA_SEEDVC_DIR/.lyra_ready" ]; then
+    echo "🎙️  Seed-VC is ready."
+  elif pgrep -f "setup_seedvc.sh" >/dev/null 2>&1; then
+    echo "🎙️  Seed-VC is still installing (progress: tail /tmp/seedvc_install.log)."
+  else
+    echo "🎙️  Installing Seed-VC in the background (5-8 min). Progress: tail /tmp/seedvc_install.log"
+    nohup bash "$ROOT_DIR/backend/tools/setup_seedvc.sh" > /tmp/seedvc_install.log 2>&1 &
+  fi
+fi
+
 pkill -9 -f "uvicorn app:app" 2>/dev/null || true
 pkill -9 -f "cloudflared tunnel" 2>/dev/null || true
 pkill -9 -f "lt --port" 2>/dev/null || true

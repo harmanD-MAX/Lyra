@@ -54,7 +54,11 @@ ENGINE_LABELS = {
 # ---------------------------------------------------------------------------
 
 def seedvc_available() -> bool:
-    return os.path.exists(os.path.join(SEEDVC_DIR, "inference.py"))
+    """Installed and ready: an install still running in the background does not count yet."""
+    if not os.path.exists(os.path.join(SEEDVC_DIR, "inference.py")):
+        return False
+    # setups made by setup_seedvc.sh leave a marker; older in-place installs have none
+    return os.path.exists(os.path.join(SEEDVC_DIR, ".lyra_ready")) or not os.path.exists(os.path.join(SEEDVC_DIR, ".venv"))
 
 
 def reference_path(model_info: dict) -> str:
@@ -224,7 +228,11 @@ def save_reference_upload(src_path: str, model_info: dict) -> str:
 # ---------------------------------------------------------------------------
 
 def _python() -> str:
-    return os.environ.get("LYRA_SEEDVC_PYTHON", sys.executable)
+    """Seed-VC's own Python (its private environment), or Lyra's when it was installed in place."""
+    if os.environ.get("LYRA_SEEDVC_PYTHON"):
+        return os.environ["LYRA_SEEDVC_PYTHON"]
+    venv = os.path.join(SEEDVC_DIR, ".venv", "bin", "python")
+    return venv if os.path.exists(venv) else sys.executable
 
 
 GUIDED_SCRIPT = os.path.join(BASE_DIR, "tools", "seedvc_guided.py")

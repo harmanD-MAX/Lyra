@@ -35,6 +35,8 @@ In a notebook with GPU T4 enabled:
 !bash /kaggle/working/Lyra/start-kaggle.sh
 ```
 
+**Seed-VC on Kaggle (optional second engine):** run `!touch /kaggle/working/.lyra_use_seedvc` once, then start Lyra as usual. Seed-VC installs itself in the background into `/tmp` in its own Python environment (5-8 minutes each session; progress in `/tmp/seedvc_install.log`), so Lyra's own packages are never changed.
+
 ## Features
 
 - **Voice Transformation**: Sing or upload audio and hear it transformed with neural voice models.
