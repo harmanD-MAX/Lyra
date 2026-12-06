@@ -15,7 +15,7 @@ import ProcessingStatus from './ProcessingStatus';
 import ComposerTools from './ComposerTools';
 import ReelStudio from './ReelStudio';
 import DownloadHelper, { useHelperStatus } from './DownloadHelper';
-import LiquidOrb from './LiquidOrb';
+import ClassicSpectrum from './ClassicSpectrum';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
 
 const GOLD = '#635bff';
@@ -1439,10 +1439,6 @@ export default function StudioView({
                         </div>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0">
-                      <span className="chip chip-green"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Pitch lock</span>
-                      <span className="chip">40 kHz · 32-bit float</span>
-                    </div>
                   </div>
 
                   {/* Stage: live aura + 3D orb, real waveform, scrubber */}
@@ -1501,17 +1497,14 @@ export default function StudioView({
                       <div className={`relative grid place-items-center overflow-hidden transition-[height,max-height] duration-300 ${showAcousticPanel
                         ? 'h-44 sm:h-52 md:h-auto md:flex-1 md:min-h-[140px] md:max-h-[240px]'
                         : 'h-64 sm:h-80 md:h-auto md:flex-1 md:min-h-[150px]'}`}>
-                        <LiquidOrb className="h-full max-w-full" color={ringColor} getBands={getRingBands}>
-                          {/* Text scales with the centre disc; extra lines drop out when it gets small */}
-                          <div className="w-full px-[8cqw] min-w-0">
-                            <div className="hidden @min-[6.5rem]:block whitespace-nowrap font-mono uppercase text-white/40 text-[clamp(7px,7cqw,10px)] tracking-[0.18em]">{isPlaying ? 'Now playing' : 'Paused'}</div>
-                            <div className="@min-[6.5rem]:mt-1 font-bold leading-none text-[clamp(14px,24cqw,30px)]" style={{ fontFamily: 'var(--font-display)', color: `rgb(${ringColor.join(',')})` }}>
-                              {ringInitials}
-                            </div>
-                            <div className="hidden @min-[8.5rem]:block mt-1.5 font-semibold text-white truncate text-[clamp(10px,9cqw,14px)]">{singerName}</div>
-                            <div className="hidden @min-[9rem]:block text-white/45 truncate text-[clamp(9px,7cqw,11px)]">{activeStem.label}</div>
-                          </div>
-                        </LiquidOrb>
+                        <ClassicSpectrum className="h-full" color={ringColor} getBands={getRingBands}>
+                          <span className="chip !h-7 !px-3 !bg-[#ffffff]/80 backdrop-blur gap-2">
+                            <span className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-[#e5468f] animate-pulse' : 'bg-white/30'}`} />
+                            <span className="text-white/50 uppercase tracking-[0.16em] text-[10px]">{isPlaying ? 'Now playing' : 'Paused'}</span>
+                            <span className="font-semibold text-white">{singerName}</span>
+                            <span className="hidden sm:inline text-white/45">· {activeStem.label}</span>
+                          </span>
+                        </ClassicSpectrum>
                         {!decoded && (
                           <span className="absolute left-0 top-0 chip !h-6 animate-fadeIn">
                             <span className="eq-loader text-[#635bff] !h-3"><span /><span /><span /></span> Analysing audio…

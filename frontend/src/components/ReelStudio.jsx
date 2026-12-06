@@ -1041,7 +1041,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
   const tickStep = [0.5, 1, 2, 5, 10, 15, 30, 60].find((s) => s * pps >= 60) || 120;
 
   return (
-    <div className="fixed inset-0 z-[90] bg-[#0b0c0f] text-white flex flex-col animate-fadeIn select-none">
+    <div className="reel-shell fixed inset-0 z-[90] text-white flex flex-col animate-fadeIn select-none">
       {/* header */}
       <div className="flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-white/[0.07] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -1065,7 +1065,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
         {/* preview */}
         <div className="flex-1 min-h-0 min-w-0 flex flex-col">
           <div ref={previewBoxRef} className="flex-1 min-h-[220px] flex items-center justify-center p-1 overflow-hidden" onPointerDown={() => setSelected(null)}>
-            <div className="relative overflow-hidden rounded-lg shadow-2xl bg-black" style={{ width: frameBox.w, height: frameBox.h }}>
+            <div className="relative overflow-hidden rounded-xl shadow-[0_30px_60px_-20px_rgba(50,50,93,0.45)] bg-[#0a2540]" style={{ width: frameBox.w, height: frameBox.h }}>
               {canvas.fit === 'blur' && (
                 <video
                   ref={bgVideoRef} src={reel.preview_url} muted playsInline preload="auto"
@@ -1098,7 +1098,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                   </div>
                 );
               })}
-              {fadeOpacity > 0 && <div className="absolute inset-0 bg-black pointer-events-none" style={{ opacity: fadeOpacity }} />}
+              {fadeOpacity > 0 && <div className="absolute inset-0 bg-[#000000] pointer-events-none" style={{ opacity: fadeOpacity }} />}
             </div>
           </div>
 
@@ -1122,7 +1122,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
           </div>
 
           {/* timeline */}
-          <div ref={timelineRef} className="shrink-0 overflow-x-auto overflow-y-hidden border-t border-white/[0.07] bg-[#0e1014]" style={{ touchAction: 'pan-x' }}>
+          <div ref={timelineRef} className="shrink-0 overflow-x-auto overflow-y-hidden border-t border-[#ffffff]/80 bg-[#ffffff]/55 backdrop-blur-xl" style={{ touchAction: 'pan-x' }}>
             <div className="relative" style={{ width: contentW, paddingLeft: 12, paddingRight: 12 }}>
               {/* ruler */}
               <div className="relative h-6 cursor-pointer" onPointerDown={seekFromTimeline}>
@@ -1146,7 +1146,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
                       style={{
                         left: starts[i] * pps, width: Math.max(4, w - 2),
                         backgroundImage: reel.filmstrip_url ? `url(${reel.filmstrip_url})` : undefined,
-                        backgroundSize: `${duration * pps}px 100%`, backgroundPosition: `${-c.in * pps}px 0`, backgroundColor: '#1f2937',
+                        backgroundSize: `${duration * pps}px 100%`, backgroundPosition: `${-c.in * pps}px 0`, backgroundColor: '#e6e4fb',
                       }}
                     >
                       <div className="absolute inset-x-0 bottom-0 px-1 text-[10px] bg-black/50 text-white/80 truncate"><Film className="inline w-3 h-3 mr-0.5" />{fmt(c.out - c.in)}</div>
@@ -1459,7 +1459,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
 
             {renderState?.status === 'done' && (
               <div className="space-y-3">
-                <video src={renderState.url} controls playsInline className="w-full max-h-[40vh] rounded-lg bg-black" />
+                <video src={renderState.url} controls playsInline className="w-full max-h-[40vh] rounded-lg bg-[#0a2540]" />
                 <div className="grid grid-cols-2 gap-2">
                   <a href={renderState.download_url} className="btn btn-primary btn-sm"><Download /> Download</a>
                   <button type="button" className="btn btn-outline-teal btn-sm" onClick={shareReel}><Share2 /> Share</button>

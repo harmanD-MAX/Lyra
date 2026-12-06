@@ -1072,3 +1072,12 @@ body {
   overflow: hidden;
 }
 .vinyl > .vinyl-label { inset: 0; border-radius: inherit; }
+
+/* Reel editor: same tinted background as the rest of the app */
+.reel-shell {
+  background-color: #f1efff;
+  background-image:
+    radial-gradient(900px 600px at 0% 0%, rgba(167, 139, 250, 0.28), transparent 60%),
+    radial-gradient(800px 600px at 100% 10%, rgba(255, 184, 150, 0.30), transparent 60%),
+    radial-gradient(900px 700px at 80% 100%, rgba(120, 220, 210, 0.22), transparent 60%);
+}
