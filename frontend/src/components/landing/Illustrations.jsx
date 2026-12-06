@@ -192,14 +192,14 @@ export function BenchmarkChart({ metric }) {
   const H = 170, L = narrow ? 92 : 150, R = 16, top = 18, barH = 30, gap = 26;
   const x = (v) => L + (v / max) * (W - L - R);
   const rows = [
-    { key: 'lyra', label: 'Lyra', sub: 'Metal / MPS pipeline', v: lyra, fill: GOLD },
-    { key: 'base', label: 'Typical RVC WebUI', sub: 'PyTorch / cloud', v: base, fill: '#6b7280' },
+    { key: 'lyra', label: metric.aLabel || 'Lyra', sub: metric.aSub || '', v: lyra, fill: GOLD },
+    { key: 'base', label: metric.bLabel || 'Typical', sub: metric.bSub || '', v: base, fill: '#9aa3b2' },
   ];
-  const fmt = (v) => `${v.toLocaleString()}${unit === '%' ? '%' : ` ${unit}`}`;
+  const fmt = (v) => `${v.toLocaleString()}${unit === '%' || unit === '¢' ? unit : ` ${unit}`}`;
 
   return (
     <div className="relative" ref={wrapRef}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${metric.label}: Lyra ${fmt(lyra)}, typical ${fmt(base)}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${metric.label}: ${metric.aLabel || 'Lyra'} ${fmt(lyra)}, ${metric.bLabel || 'typical'} ${fmt(base)}`}>
         {ticks.filter((t, i) => !narrow || i % 2 === 0 || i === ticks.length - 1).map((t) => (
           <g key={t}>
             <line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 30} stroke="rgba(10,37,64,0.06)" />
@@ -213,7 +213,7 @@ export function BenchmarkChart({ metric }) {
           return (
             <g key={r.key} onMouseEnter={() => setHover(r.key)} onMouseLeave={() => setHover(null)} style={{ cursor: 'default' }}>
               <rect x="0" y={y - 8} width={W} height={barH + 16} fill="transparent" />
-              <text x={L - 12} y={y + 13} textAnchor="end" fontSize="12.5" fontWeight="600" fill="rgba(10,37,64,0.9)" fontFamily="Inter, sans-serif">{narrow && r.key === 'base' ? 'Typical' : r.label}</text>
+              <text x={L - 12} y={y + 13} textAnchor="end" fontSize="12.5" fontWeight="600" fill="rgba(10,37,64,0.9)" fontFamily="Inter, sans-serif">{narrow && r.key === 'base' ? (metric.bShort || 'Typical') : r.label}</text>
               {!narrow && <text x={L - 12} y={y + 27} textAnchor="end" fontSize="9.5" fill="rgba(10,37,64,0.4)" fontFamily="JetBrains Mono">{r.sub}</text>}
               <rect
                 key={`${metric.id}-${r.key}`}
@@ -250,19 +250,18 @@ export function BenchmarkChart({ metric }) {
   );
 }
 
-/** The weights benchmark.py uses to pick a voice's "auto" engine. */
+/** How "best engine for every line" scores each line (studio_pipeline._best_engine_per_line). */
 export function EngineScoreBar() {
   const parts = [
-    { label: 'Voice likeness', sub: 'ECAPA speaker similarity', pct: 50, fill: GOLD },
-    { label: 'Pitch accuracy', sub: 'frames within 50¢', pct: 25, fill: TEAL },
-    { label: 'Lyric clarity', sub: 'Whisper word error rate', pct: 25, fill: '#a78bfa' },
+    { label: 'Pitch accuracy', sub: 'distance from the intended melody', pct: 60, fill: GOLD },
+    { label: 'No dropouts or cracks', sub: 'sung where the melody is', pct: 40, fill: TEAL },
   ];
   return (
     <div>
       <div className="flex h-3 rounded-full overflow-hidden gap-[2px]">
         {parts.map((p) => <div key={p.label} style={{ width: `${p.pct}%`, background: p.fill }} className="first:rounded-l-full last:rounded-r-full" />)}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3">
         {parts.map((p) => (
           <div key={p.label}>
             <div className="flex items-center gap-2">

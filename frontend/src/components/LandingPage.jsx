@@ -9,6 +9,7 @@ import Glyph3D from './three/Glyph3D';
 import SoundWaves from './SoundWaves';
 import GradientMesh from './landing/GradientMesh';
 import { StepArt, TuneIllustration, BenchmarkChart, EngineScoreBar } from './landing/Illustrations';
+import StageArt from './landing/StageArt';
 
 const GOLD = '#635bff';
 
@@ -252,15 +253,17 @@ function SectionHead({ eyebrow, icon: Icon, color = GOLD, title, children, cente
  * ------------------------------------------------------------------------- */
 const RIBBON = [
   [Scissors, 'RoFormer separation', GOLD],
-  [Layers, 'Lead / backing split', TEAL],
-  [Waves, 'De-reverb', GOLD],
-  [Music4, 'Note-level tuning', TEAL],
-  [AudioWaveform, 'Guide melody & timing', GOLD],
-  [Mic2, 'Seed-VC & RVC v2', TEAL],
+  [Waves, 'Old-song restore', TEAL],
+  [Mic2, 'Seed-VC & RVC v2', GOLD],
+  [Sparkles, 'Best engine per line', TEAL],
+  [AudioWaveform, 'Breaths & consonants kept', GOLD],
+  [Music4, 'Vibrato & sharp leaps', TEAL],
+  [Cpu, 'Train Seed-VC on any voice', GOLD],
+  [Mic2, 'Your own voice', TEAL],
   [Wand2, 'Harmony in key', GOLD],
   [SlidersHorizontal, 'Acoustic rack', TEAL],
-  [Download, 'HD Master export', GOLD],
-  [Layers, 'Vocal & music stems', TEAL],
+  [Layers, 'Vocal & music stems', GOLD],
+  [Download, 'Reel Studio', TEAL],
 ];
 
 function FeatureRibbon() {
@@ -286,40 +289,51 @@ function FeatureRibbon() {
  * ------------------------------------------------------------------------- */
 const BENCHMARKS = [
   {
-    id: 'memory', label: 'Memory footprint', icon: Cpu, unit: 'MB', lyra: 219, base: 5400, max: 6000,
-    ticks: [0, 1500, 3000, 4500, 6000], better: 'lower', axis: 'Active RAM / VRAM while rendering (MB)',
-    headline: '24× lighter',
-    body: 'Zero-cache Metal cleanup and MPS watermark recycling keep memory flat, so Lyra runs on a base M-series Mac without swapping.',
+    id: 'soft', label: 'Soft lines stay soft', icon: Waves, unit: 'dB', lyra: 13, base: 0, max: 16,
+    ticks: [0, 4, 8, 12, 16], better: 'higher', axis: 'How much quieter a soft line stays than the chorus (dB)',
+    headline: '13 dB of feeling kept', source: 'Measured on a test vocal',
+    aLabel: 'Lyra', aSub: 'expression transfer', bLabel: 'Voice model alone', bSub: 'one level for every line', bShort: 'model alone',
+    body: 'Voice models sing every line at about the same loudness. Lyra copies the original singer\'s loud and soft shape back onto the new voice, along with real breaths and consonants.',
   },
   {
-    id: 'sdr', label: 'Vocal separation', icon: Scissors, unit: 'dB', lyra: 14.8, base: 10.2, max: 16,
-    ticks: [0, 4, 8, 12, 16], better: 'higher', axis: 'Signal-to-distortion ratio of the extracted vocal (dB)',
-    headline: '+4.6 dB cleaner',
-    body: 'Mel-Band RoFormer pulls the vocal with far less instrument bleed before it ever reaches the voice model.',
+    id: 'tape', label: 'Old songs in tune', icon: Gauge, unit: '¢', lyra: 3, base: 30, max: 40,
+    ticks: [0, 10, 20, 30, 40], better: 'lower', axis: 'Distance from standard tuning (cents)',
+    headline: '30¢ off → 3¢', source: 'Measured on a test recording',
+    aLabel: 'Lyra', aSub: 'tape-speed fix', bLabel: 'Old recording', bSub: 'as it was transferred', bShort: 'as is',
+    body: 'Old tapes were often copied a little fast or slow, so the song sits between keys. Lyra finds the offset and plays the song back at true speed before tuning anything.',
   },
   {
-    id: 'lyrics', label: 'Lyric clarity', icon: AudioWaveform, unit: '%', lyra: 98.4, base: 84.1, max: 100,
-    ticks: [0, 25, 50, 75, 100], better: 'higher', axis: 'Phonetic accuracy on fast Hindi / Urdu / English lyrics (%)',
-    headline: '+14 points',
-    body: 'Seed-VC at 44.1 kHz with Whisper features keeps consonants and breaths that 24 kHz conversions slur.',
+    id: 'vibrato', label: 'Vibrato kept', icon: Music4, unit: '%', lyra: 100, base: 0, max: 100,
+    ticks: [0, 25, 50, 75, 100], better: 'higher', axis: 'Vibrato depth on held notes, compared with the original (%)',
+    headline: 'every held note', source: 'Measured on a test held note',
+    aLabel: 'Lyra', aSub: 'vibrato restore', bLabel: 'Pitch cleanup only', bSub: 'smoothing removes it', bShort: 'cleanup only',
+    body: 'Cleaning and tuning a pitch curve tends to iron out vibrato. Lyra measures the original singer\'s vibrato on every held note and puts the same speed and depth back.',
   },
   {
-    id: 'latency', label: 'Render time', icon: Zap, unit: 's', lyra: 1.8, base: 28.5, max: 30,
-    ticks: [0, 10, 20, 30], better: 'lower', axis: 'Seconds to render 10 s of audio, on-device',
-    headline: '15× faster',
-    body: 'No upload, no cloud queue. Everything renders locally on Apple Silicon unified memory.',
+    id: 'words', label: 'Hindi word clarity', icon: AudioWaveform, unit: '%', lyra: 88, base: 75, max: 100,
+    ticks: [0, 25, 50, 75, 100], better: 'higher', axis: 'Words clearly understood on Hindi songs (%)',
+    headline: '+10-15 points', source: 'Estimate',
+    aLabel: 'Seed-VC', aSub: 'trained on the singer', bLabel: 'RVC v2', bSub: 'same singer', bShort: 'RVC',
+    body: 'Seed-VC understands speech sounds better, so ठ, थ and ह and fast words come out clearer. This is an estimate, not a measurement: convert one song with both engines to hear the difference.',
+  },
+  {
+    id: 'train', label: 'Voice training time', icon: Cpu, unit: 'h', lyra: 2.6, base: 4.5, max: 5,
+    ticks: [0, 1, 2, 3, 4, 5], better: 'lower', axis: 'Hours to train Seed-VC on one singer ("Best", Kaggle T4)',
+    headline: 'about 1.7× faster', source: '1 GPU measured · 2 GPUs estimated',
+    aLabel: 'Two GPUs', aSub: 'Kaggle T4 x2', bLabel: 'One GPU', bSub: 'Kaggle T4', bShort: 'one GPU',
+    body: 'Train Seed-VC on any singer, or on your own voice, from a playlist or your recordings. Progress is saved every 500 steps and continues after a restart.',
   },
 ];
 
 function BenchmarkSection() {
-  const [activeId, setActiveId] = useState('memory');
+  const [activeId, setActiveId] = useState('soft');
   const m = BENCHMARKS.find((b) => b.id === activeId) || BENCHMARKS[0];
 
   return (
     <section id="benchmarks" className="relative py-24 sm:py-32 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto">
-        <SectionHead eyebrow="Benchmarks" icon={BarChart3} color={TEAL} title={<>Measured, <span className="font-accent text-[#00a99a]">not guessed.</span></>}>
-          Lyra's pipeline against a typical PyTorch RVC WebUI setup, on the same Apple Silicon machine.
+        <SectionHead eyebrow="What it changes" icon={BarChart3} color={TEAL} title={<>Numbers, <span className="font-accent text-[#00a99a]">honestly labelled.</span></>}>
+          What each part of Lyra does to your song. Measured numbers come from Lyra's own tests on test audio; estimates are marked as estimates.
         </SectionHead>
 
         <Reveal delay={120} className="mt-12">
@@ -357,7 +371,10 @@ function BenchmarkSection() {
                   <h3 className="text-xl sm:text-2xl font-bold text-white">{m.label}</h3>
                   <p className="mt-1 text-sm text-white/55 max-w-lg leading-relaxed">{m.body}</p>
                 </div>
-                <span className="chip chip-teal"><CheckCircle2 className="w-3 h-3" /> {m.headline}</span>
+                <div className="flex flex-col items-end gap-1.5">
+                  <span className="chip chip-teal"><CheckCircle2 className="w-3 h-3" /> {m.headline}</span>
+                  <span className={`chip !h-5 !text-[10px] ${m.source === 'Estimate' ? 'chip-rose' : ''}`}>{m.source}</span>
+                </div>
               </div>
               <BenchmarkChart key={m.id} metric={m} />
             </div>
@@ -365,7 +382,7 @@ function BenchmarkSection() {
         </Reveal>
 
         {/* small multiples: every metric at a glance */}
-        <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="mt-6 grid grid-cols-2 lg:grid-cols-5 gap-3">
           {BENCHMARKS.map((b, i) => {
             const lyraPct = (b.lyra / b.max) * 100;
             const basePct = (b.base / b.max) * 100;
@@ -382,7 +399,7 @@ function BenchmarkSection() {
                     <div className="h-1.5 rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-[#6b7280]" style={{ width: `${Math.max(2, basePct)}%` }} /></div>
                   </div>
                   <div className="mt-2 flex justify-between text-[10px] font-mono text-white/40">
-                    <span>Lyra</span><span>typical {b.base.toLocaleString()}</span>
+                    <span>{b.aLabel}</span><span>{b.bShort} {b.base.toLocaleString()}</span>
                   </div>
                 </button>
               </Reveal>
@@ -394,9 +411,9 @@ function BenchmarkSection() {
           <div className="panel !rounded-2xl p-5 sm:p-6 grid md:grid-cols-[1fr_1.4fr] gap-6 items-center">
             <div>
               <div className="eyebrow text-white/50"><Gauge className="w-3.5 h-3.5" /> Choosing an engine</div>
-              <h3 className="mt-2 text-lg sm:text-xl font-semibold text-white">How a voice's best engine is scored</h3>
+              <h3 className="mt-2 text-lg sm:text-xl font-semibold text-white">Best engine for every line</h3>
               <p className="mt-2 text-sm text-white/55 leading-relaxed">
-                <code className="font-mono text-[12px] text-white/75">backend/tools/benchmark.py</code> renders your clips with both engines and saves the winner for that voice.
+                When a voice has both engines, Lyra sings the song with RVC and Seed-VC and keeps, line by line, the version that scores higher.
               </p>
             </div>
             <EngineScoreBar />
@@ -423,13 +440,13 @@ const GUIDE = [
   },
   {
     art: 'voice', title: 'Pick voice & engine',
-    body: 'Arijit Singh, Sonu Nigam or KK — or "Keep my voice" in Vocal Take. Then RVC v2 (tight pitch) or Seed-VC (clear lyrics).',
-    where: 'Studio → singer & engine',
+    body: 'Arijit Singh, Sonu Nigam, KK or your own trained voice. Then RVC v2 (tight pitch) or Seed-VC (clearest words). Old songs are restored automatically.',
+    where: 'Studio → voice & engine',
   },
   {
     art: 'tune', title: 'Fix pitch',
-    body: 'Lyra auto-tunes your take the moment it lands. Compare Fixed Notes against Raw before you render.',
-    where: 'Fix Pitch switch · preview',
+    body: 'Pitch is locked to the key while vibrato, sharp leaps, soft lines and breaths are kept. Hear a part you don\'t like? Fix this part re-sings it.',
+    where: 'Fix Pitch switch · Fix this part',
   },
   {
     art: 'mix', title: 'Listen & mix',
@@ -438,8 +455,8 @@ const GUIDE = [
   },
   {
     art: 'export', title: 'Export & keep',
-    body: 'Listen in the studio player, download your high-definition MP3 master, or grab isolated vocal and backing tracks. Stored directly in My Songs.',
-    where: 'Player → export bar',
+    body: 'Download the master (WAV or MP3), stems and MIDI, put the song on a video in Reel Studio, and find everything again in My Songs.',
+    where: 'Player → export · Create reel',
   },
 ];
 
@@ -481,13 +498,13 @@ function GuideSection() {
 const ENGINES = [
   {
     name: 'Seed-VC', tag: 'Diffusion · 44.1 kHz', color: TEAL,
-    body: 'A DiT diffusion model with Whisper features and a BigVGAN vocoder. Sings as a voice from a 10–30 s sample.',
-    points: ['Clearest lyrics and breaths', 'Closest likeness on soft, emotive songs', 'Optional install (a few GB)'],
+    body: 'A diffusion voice model that understands speech sounds. Lyra trains it on a singer\'s songs, or on your own singing, from a YouTube playlist or your recordings.',
+    points: ['Clearest Hindi words, breaths and soft lines', 'Train it on any voice, even yours', 'Long held notes sung again with extra care'],
   },
   {
     name: 'RVC v2', tag: 'Retrieval · 40 / 48 kHz', color: GOLD,
-    body: 'Retrieval-based conversion with RMVPE pitch tracking. Small, fast, and the tightest on pitch.',
-    points: ['Rock-solid pitch on belts and runs', 'Cleanest audio, fastest renders', 'Powers the Arijit, Sonu and KK models'],
+    body: 'Retrieval-based conversion with RMVPE pitch tracking. Fast and the tightest on pitch.',
+    points: ['Rock-solid pitch, octave slips repaired', 'Eases off on soft lines and long notes', 'Powers the Arijit, Sonu and KK models'],
   },
 ];
 
@@ -496,7 +513,7 @@ function EnginesSection() {
     <section id="engines" className="relative py-24 sm:py-32 px-4 sm:px-6 border-t border-white/[0.05]">
       <div className="max-w-6xl mx-auto">
         <SectionHead eyebrow="Two engines" icon={Cpu} color={TEAL} title="Pick the engine for the song.">
-          Every singer works with both. Switch per render in the studio.
+          Pick one per song, or let Lyra use both and keep the better version of every line.
         </SectionHead>
         <div className="mt-12 grid md:grid-cols-2 gap-5">
           {ENGINES.map((e, i) => (
@@ -537,20 +554,22 @@ const VOICES = [
 ];
 
 const PIPELINE = [
-  { icon: Scissors, title: 'Separate', body: 'Mel-Band RoFormer pulls the vocal out, then splits lead from backing harmonies.', glyph: 'separate' },
-  { icon: Waves, title: 'Clean', body: 'De-reverb strips room tails so the voice model hears only the voice.', glyph: 'clean' },
-  { icon: Music4, title: 'Melody engine', body: 'Key detection, note-level tuning, guide-melody & timing alignment — on the pitch curve.', glyph: 'melody' },
-  { icon: Mic2, title: 'Render', body: 'Seed-VC singing diffusion or RVC v2 48 kHz — whichever scores best for that voice.', glyph: 'render' },
-  { icon: Layers, title: 'Master & export', body: 'Studio-mastered 320 kbps MP3, isolated AI lead vocals, and clean backing music.', glyph: 'export' },
+  { icon: Scissors, title: 'Separate', body: 'Mel-Band RoFormer pulls the vocal out and splits the lead from backing harmonies and echo.', art: 'separate' },
+  { icon: Waves, title: 'Restore', body: 'Old songs are found automatically: tape speed fixed, hiss removed, a second model cleans the vocal.', art: 'restore' },
+  { icon: Music4, title: 'Melody engine', body: 'Octave slips repaired, notes tuned to the key, sharp leaps kept sharp, vibrato put back.', art: 'melody' },
+  { icon: Mic2, title: 'Sing', body: 'RVC v2 or Seed-VC, or both: every line keeps the version with truer pitch and no cracks.', art: 'sing' },
+  { icon: AudioWaveform, title: 'Expression', body: 'The original\'s soft and loud shape, its breaths and its consonants go back onto the new voice.', art: 'expression' },
+  { icon: Layers, title: 'Master & share', body: 'Mastered WAV and MP3, stems and MIDI, and Reel Studio to put the song on a video.', art: 'master' },
 ];
 
 const FAQ = [
-  ['I can\'t sing. Will this actually help?', 'Yes — that\'s what Vocal Take mode is for. Record or upload your take; Lyra moves your notes onto the scale, steadies wobble and lets you compare the fixed version against your raw take before rendering. Then keep your own voice, in tune, or hand it to a singer model.'],
-  ['How do I turn pitch correction off?', 'Use the Fix Pitch switch next to the engine picker. On, your melody is locked to the detected key; off, your microtonal phrasing is kept as sung. In Vocal Take you can also flip between Fixed Notes and Raw while previewing.'],
-  ['Which engine should I pick?', 'RVC v2 for the tightest pitch, belting and fast renders. Seed-VC for the clearest lyrics and the closest likeness on soft, emotional songs. Both work with every singer, so try the same song with each.'],
-  ['What do I get after a render?', 'A studio-mastered cover, the solo AI converted vocals, and the instrumental backing track. You can balance vocals and music in the player and download the complete cover or stems.'],
-  ['Where are my songs kept?', 'Every created song appears in My Songs in the sidebar, and can be synced directly to your Google Drive so your creations are saved permanently.'],
-  ['Which hardware do I need?', 'Apple Silicon Macs run natively on Metal; NVIDIA GPUs run with CUDA. Everything also runs on CPU, just slower. Lite mode kicks in automatically on smaller machines.'],
+  ['I can\'t sing. Will this actually help?', 'Yes — that\'s what Vocal Take mode is for. Record or upload your take; Lyra moves your notes onto the scale, steadies wobble and keeps your vibrato and breaths. Then keep your own voice, in tune, or hand it to a singer.'],
+  ['Can Lyra sing songs in my own voice?', 'Yes. On the song page pick "Your voice", upload 15-30 minutes of your singing (or a YouTube playlist of it) and Lyra trains Seed-VC on it once. After that, convert any song into your voice.'],
+  ['Which engine should I pick?', 'RVC v2 for the tightest pitch and fastest renders. Seed-VC for the clearest Hindi words and the most natural soft lines. When a voice has both, Lyra can sing with both and keep the better version of every line.'],
+  ['How long does training a voice take?', 'Seed-VC training on one singer takes about 4.5 hours on one Kaggle T4 GPU, or roughly 2.5 hours on both GPUs of a T4 x2. It is done once per voice, saves progress every 500 steps and continues after a restart.'],
+  ['Does it work on old Kishore Kumar or Rafi songs?', 'Old recordings are detected automatically. Lyra corrects the tape speed, removes hiss, uses a second separation model for a cleaner vocal and matches the new voice to the old sound.'],
+  ['What do I get after a render?', 'A mastered song (WAV and MP3), the solo vocal, the instrumental, stems and MIDI. Rebalance in the Acoustic rack, re-sing a part with Fix this part, or put the song on a video in Reel Studio.'],
+  ['Which hardware do I need?', 'An NVIDIA GPU (Kaggle or Colab work well; Kaggle T4 x2 is best for training) or an Apple Silicon Mac. It also runs on a CPU, just much slower.'],
   ['Is it OK to use famous voices?', 'Lyra is a personal, for-fun project. Voice likeness is protected in many places, so keep celebrity-voice renders private and don\'t publish or monetise them. Your own voice is always yours to use.'],
 ];
 
@@ -699,23 +718,22 @@ export default function LandingPage({ onLaunchStudio }) {
       {/* ============================================================ PIPELINE */}
       <section id="features" className="relative py-24 sm:py-32 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto">
-          <SectionHead eyebrow="Under the hood" icon={Layers} color={TEAL} title="Five stages. One render. No robotic autotune passes." />
+          <SectionHead eyebrow="Under the hood" icon={Layers} color={TEAL} title="Six stages. One render. Every feeling kept." />
 
-          <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {PIPELINE.map((s, i) => (
               <Reveal key={s.title} delay={i * 100}>
-                <TiltCard className="h-full min-h-[360px]" glow={i % 2 ? TEAL : GOLD}>
-                  <Glyph3D kind={s.glyph} colorA={i % 2 ? TEAL : GOLD} colorB={i % 2 ? GOLD : TEAL} className="absolute inset-x-0 top-10 h-36 opacity-80 group-hover:opacity-100 transition-opacity" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent pointer-events-none" />
-                  <div className="relative h-full flex flex-col p-5">
-                    <div className="flex items-center justify-between">
-                      <span className="w-10 h-10 rounded-2xl grid place-items-center bg-white/10 border border-white/15">
-                        <s.icon className="w-5 h-5" style={{ color: i % 2 ? TEAL : GOLD }} />
+                <TiltCard className="h-full" glow={i % 2 ? TEAL : GOLD}>
+                  <div className="relative h-full flex flex-col p-5 gap-4">
+                    <div className="transition-transform duration-500 group-hover:-translate-y-1"><StageArt kind={s.art} /></div>
+                    <div className="flex items-center gap-3">
+                      <span className="w-9 h-9 rounded-xl grid place-items-center bg-[#ffffff]/80 border border-white/10">
+                        <s.icon className="w-4 h-4" style={{ color: i % 2 ? TEAL : GOLD }} />
                       </span>
-                      <span className="font-mono text-xs text-white/40">0{i + 1}</span>
+                      <h3 className="text-lg font-semibold text-white">{s.title}</h3>
+                      <span className="ml-auto font-mono text-xs text-white/40">0{i + 1}</span>
                     </div>
-                    <h3 className="mt-auto text-xl font-semibold">{s.title}</h3>
-                    <p className="mt-2 text-sm text-white/60 leading-relaxed min-h-[6.5rem]">{s.body}</p>
+                    <p className="text-sm text-white/60 leading-relaxed">{s.body}</p>
                   </div>
                 </TiltCard>
               </Reveal>
@@ -746,23 +764,22 @@ export default function LandingPage({ onLaunchStudio }) {
               </Reveal>
             ))}
             <Reveal delay={300}>
-              <TiltCard className="h-[420px] border border-cyan-500/30" glow={TEAL} onClick={() => launch(undefined, { mode: 'convert' })}>
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_25%,rgba(0,169,154,0.12),transparent_60%)]" />
+              <TiltCard className="h-[420px]" glow="#a78bfa" onClick={() => launch(undefined, { mode: 'convert' })}>
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_25%,rgba(167,139,250,0.18),transparent_60%)]" />
                 <div className="relative h-full p-6 flex flex-col">
-                  {/* graphic gets its own space above the text */}
                   <div className="relative h-48 shrink-0 -mx-6">
-                    <Glyph3D kind="render" zoom={1.1} className="absolute inset-0 opacity-90" />
+                    <SoundWaves variant="hero" className="absolute inset-0" />
                     <div className="absolute inset-0 grid place-items-center">
-                      <div className="pulse-ring w-12 h-12 rounded-full grid place-items-center border border-cyan-400/50 bg-black/60 backdrop-blur">
-                        <Cpu className="w-5 h-5" style={{ color: TEAL }} />
+                      <div className="pulse-ring w-12 h-12 rounded-full grid place-items-center border border-[#a78bfa]/50 bg-[#ffffff]/80 backdrop-blur">
+                        <Mic2 className="w-5 h-5 text-[#7c5ce0]" />
                       </div>
                     </div>
                   </div>
                   <div className="mt-auto pt-6">
-                    <h3 className="text-2xl font-bold" style={{ fontFamily: "var(--font-display)" }}>Dual AI Engines</h3>
-                    <p className="text-sm mt-1" style={{ color: TEAL }}>RVC v2 · Seed-VC</p>
-                    <p className="text-sm text-white/55 mt-3">Choose RVC or Seed-VC for any singer, with built-in pitch fixing.</p>
-                    <span className="mt-5 inline-flex items-center gap-1.5 text-sm text-white/80 group-hover:gap-3 transition-all">Launch Studio Converter <ArrowRight className="w-4 h-4" /></span>
+                    <h3 className="text-2xl font-bold" style={{ fontFamily: "var(--font-display)" }}>Your voice</h3>
+                    <p className="text-sm mt-1 text-[#7c5ce0]">Seed-VC trained on your singing</p>
+                    <p className="text-sm text-white/55 mt-3">Upload your singing or a playlist once, then convert any song into your own voice.</p>
+                    <span className="mt-5 inline-flex items-center gap-1.5 text-sm text-white/80 group-hover:gap-3 transition-all">Train your voice <ArrowRight className="w-4 h-4" /></span>
                   </div>
                 </div>
               </TiltCard>
@@ -789,7 +806,7 @@ export default function LandingPage({ onLaunchStudio }) {
               [Gauge, 'Key & BPM', 'Detected from the backing track and used to tune notes in key.'],
               [Wand2, 'Harmony in key', 'A diatonic third or fifth sung by the same voice, mixed beside the lead.'],
               [SlidersHorizontal, 'Real-time stem mixer', 'Balance lead vocals and backing track directly in the player.'],
-              [Sparkles, 'Measured, not guessed', 'A benchmark scores both engines on likeness, pitch and lyric clarity, and picks the winner per voice.'],
+              [Sparkles, 'Reel Studio', 'Put the finished song on a video: trim, frame, add text and export a reel.'],
             ].map(([Icon, t, b], i) => (
               <Reveal key={t} delay={i * 80}>
                 <div className="h-full rounded-2xl border border-white/10 bg-black/40 backdrop-blur p-6 hover:border-[#00a99a]/40 hover:bg-black/60 transition group">
