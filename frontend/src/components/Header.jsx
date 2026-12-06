@@ -66,7 +66,7 @@ export default function Header({ currentView = 'landing', onViewChange, auth, on
               key={id}
               type="button"
               onClick={() => handleNavigation(id)}
-              className={`nav-link cursor-pointer ${id === 'pricing' && sitePage === 'pricing' ? '!text-[#635bff]' : ''}`}
+              className={`nav-link cursor-pointer ${id === 'pricing' && sitePage === 'pricing' ? 'nav-active' : ''}`}
             >
               {label}
             </button>

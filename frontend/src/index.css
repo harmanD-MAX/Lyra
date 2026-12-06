@@ -747,6 +747,18 @@ html {
   transform-origin: 0 0;
   overflow: hidden;
 }
+.page-band {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+.page-band::after {
+  /* soft white wash in the middle so centred text stays easy to read */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 55% 60% at 50% 55%, rgba(246, 249, 252, 0.55), rgba(246, 249, 252, 0) 75%);
+}
 .hero-band-canvas {
   filter: saturate(1.1);
   animation: band-in 1.6s cubic-bezier(.2, .7, .2, 1) both;
@@ -967,7 +979,7 @@ body {
 .nav-link { position: relative; white-space: nowrap; padding: 0.45rem 0.8rem; border-radius: 9999px; color: #0a2540; transition: color 200ms; }
 .nav-link:hover { color: #635bff; }
 .nav-link::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #ffffff; box-shadow: 0 6px 16px -6px rgba(50, 50, 93, 0.4); opacity: 0; transform: scale(0.85); transition: opacity 200ms, transform 250ms cubic-bezier(.2, .9, .25, 1.2); z-index: -1; }
-.nav-link:hover::before { opacity: 1; transform: none; }
+.nav-link:hover::before, .nav-active::before { opacity: 1; transform: none; }
 
 /* ---- Player ------------------------------------------------------------- */
 .player-stage { position: relative; overflow: hidden; }

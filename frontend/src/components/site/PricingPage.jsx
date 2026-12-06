@@ -176,8 +176,8 @@ export default function PricingPage({ onStart }) {
   return (
     <main className="relative text-white overflow-x-hidden">
       {/* header band */}
-      <section className="relative pt-36 pb-16 px-4 sm:px-6 overflow-hidden">
-        <div className="hero-band absolute inset-x-0 -top-[10%] h-[95%] pointer-events-none" aria-hidden="true">
+      <section className="relative pt-36 pb-24 px-4 sm:px-6 overflow-hidden">
+        <div className="page-band absolute inset-x-0 top-0 bottom-0 pointer-events-none" aria-hidden="true">
           <GradientMesh className="hero-band-canvas" />
         </div>
         <div className="relative max-w-3xl mx-auto text-center">
