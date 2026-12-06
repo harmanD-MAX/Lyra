@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48000
 SAVE_EVERY = 500
-BATCH = 8                                   # T4 (16 GB) handles 8 windows of 0.36 s at 48 kHz
+BATCH_PER_GPU = 6                           # windows of 0.36 s at 48 kHz per T4 (16 GB)
 PRESETS = {"standard": 60, "best": 100}     # passes over the clips (epochs); TITAN converges fast
 MIN_STEPS, MAX_STEPS = 3000, 20000
 
@@ -73,6 +73,30 @@ def _set(info: dict, **changes) -> dict:
         return st
 
 
+def _gpus() -> int:
+    try:
+        import torch
+        return torch.cuda.device_count() if torch.cuda.is_available() else 0
+    except Exception:
+        return 0
+
+
+def _log(info: dict, line: str):
+    try:
+        with open(os.path.join(titan_dir(info), "train.log"), "a", encoding="utf-8") as f:
+            f.write(time.strftime("%H:%M:%S ") + line.rstrip() + "\n")
+    except Exception:
+        pass
+
+
+def _log_tail(info: dict, n: int = 30) -> list:
+    try:
+        with open(os.path.join(titan_dir(info), "train.log"), encoding="utf-8", errors="replace") as f:
+            return [l.rstrip() for l in f.readlines()[-n:]]
+    except Exception:
+        return []
+
+
 def _clips(info: dict) -> list:
     return sorted(glob.glob(os.path.join(info["dir"], "seedvc_training", "clips", "*.wav")))
 
@@ -100,6 +124,8 @@ def status(model_id: str) -> dict:
         "installed": installed(info),
         "clips": len(clips),
         "saved_step": saved,
+        "gpu_count": _gpus(),
+        "log_tail": _log_tail(info) if st.get("state") in ("error", "stopped") or running else [],
     }
 
 
@@ -117,11 +143,15 @@ def _work(model_id: str, preset: str):
         clips = _clips(info)
         if not clips:
             raise RuntimeError("No training clips yet. Add songs in Train Seed-VC first (they are prepared there).")
+        _log(info, f"Start ({preset}): {len(clips)} clips")
         _set(info, state="preparing", message=f"Slicing {len(clips)} clips at 48 kHz...", progress=1)
         slices = voice_training.preprocess(clips, sr=SAMPLE_RATE)
         minutes = sum(len(c) for c in slices) / SAMPLE_RATE / 60
         epochs = PRESETS.get(preset, PRESETS["standard"])
-        steps = int(min(MAX_STEPS, max(MIN_STEPS, epochs * len(slices) / BATCH)))
+        gpus = max(1, _gpus())
+        batch = BATCH_PER_GPU * gpus
+        steps = int(min(MAX_STEPS, max(MIN_STEPS, epochs * len(slices) / batch)))
+        _log(info, f"{len(slices)} slices ({minutes:.0f} min), {steps} steps, batch {batch} on {gpus} GPU(s)")
         _set(info, message=f"Reading voice features of {len(slices)} slices ({minutes:.0f} min)...", progress=3,
              total_steps=steps, minutes=round(minutes, 1), preset=preset)
         items = voice_training.extract_features(
@@ -141,19 +171,22 @@ def _work(model_id: str, preset: str):
             per_step = inf["elapsed"] / done_now
             left = (steps - inf["step"]) * per_step
             _set(info, state="training", progress=round(12 + 85 * p, 1), step=inf["step"],
-                 saved_step=(inf["step"] // SAVE_EVERY) * SAVE_EVERY,
-                 message=f"Training step {inf['step']}/{steps} · about {_fmt(left)} left")
+                 saved_step=(inf["step"] // SAVE_EVERY) * SAVE_EVERY, eta_seconds=int(left),
+                 message=f"Training step {inf['step']}/{steps}{' on both GPUs' if gpus > 1 else ''} · about {_fmt(left)} left")
+            if inf["step"] % 500 == 0:
+                _log(info, f"step {inf['step']}/{steps}, mel loss {inf['loss_mel']:.2f}")
 
         _set(info, state="training", message="Starting training (downloading TITAN the first time)...", progress=12)
         net_g, cfg = voice_training.train(
-            items, steps=steps, batch_size=BATCH, sample_rate=SAMPLE_RATE, pretrain="titan",
+            items, steps=steps, batch_size=batch, sample_rate=SAMPLE_RATE, pretrain="titan",
             ckpt_path=_ckpt(info), save_every=SAVE_EVERY, progress=on_progress,
-            should_stop=lambda: _JOB["stop"])
+            should_stop=lambda: _JOB["stop"], multi_gpu=gpus > 1)
         _set(info, message="Saving the model and building its index...", progress=98)
         d = titan_dir(info)
         voice_training.export_checkpoint(net_g, cfg, os.path.join(d, "model.pth"), f"{info['name']} (TITAN)")
         voice_training.build_index(items, os.path.join(d, "model.index"))
         pretrain = getattr(net_g, "pretrain", None)
+        _log(info, f"Done ({'TITAN' if pretrain == 'titan' else 'RVC v2'} pretrain)")
         del net_g, items
         try:
             os.remove(_ckpt(info))
@@ -162,10 +195,18 @@ def _work(model_id: str, preset: str):
         _set(info, state="done", progress=100, step=steps, saved_step=steps, pretrain=pretrain,
              message=f"Done. {info['name']} now sings with the new {'TITAN ' if pretrain == 'titan' else ''}RVC model.")
     except voice_training.TrainingStopped as e:
+        _log(info, f"Stopped at step {e.step}")
         _set(info, state="stopped", saved_step=e.step, message=f"Stopped at step {e.step}. Press Continue to resume.")
     except Exception as e:
+        import traceback
         logger.error(f"TITAN training failed: {e}", exc_info=True)
-        _set(info, state="error", message=str(e))
+        _log(info, "ERROR: " + "".join(traceback.format_exception_only(type(e), e)).strip())
+        for line in traceback.format_exc().splitlines()[-12:]:
+            _log(info, "  " + line)
+        msg = str(e) or type(e).__name__
+        if "out of memory" in msg.lower():
+            msg = "The GPU ran out of memory. Stop anything else using the GPU (a render or Seed-VC training) and press Continue."
+        _set(info, state="error", message=msg)
     finally:
         _JOB.update(voice=None, stop=False)
         try:

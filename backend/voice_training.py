@@ -322,7 +322,7 @@ class TrainingStopped(Exception):
 def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None, use_pretrained: bool = True,
           progress: Callable[[float, dict], None] = lambda p, info: None, seed: int = 1234,
           sample_rate: int = SR, pretrain: str = "rvc", ckpt_path: Optional[str] = None,
-          save_every: int = 0, should_stop: Optional[Callable[[], bool]] = None):
+          save_every: int = 0, should_stop: Optional[Callable[[], bool]] = None, multi_gpu: bool = False):
     """
     ckpt_path + save_every: save the full training state every `save_every` steps and continue
     from it on the next call (a Kaggle session can end mid-training).
@@ -373,6 +373,14 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
         first_step = int(resume["step"]) + 1
         logger.info(f"Continuing training from step {first_step - 1}")
 
+    # Several GPUs: each one runs part of every batch (the weights stay in net_g / net_d)
+    n_gpu = torch.cuda.device_count() if device.type == "cuda" else 0
+    if multi_gpu and n_gpu >= 2 and batch_size >= 2:
+        g_run, d_run = torch.nn.DataParallel(net_g), torch.nn.DataParallel(net_d)
+        logger.info(f"Training on {n_gpu} GPUs")
+    else:
+        g_run, d_run = net_g, net_d
+
     def save_state(step: int):
         if not ckpt_path:
             return
@@ -409,14 +417,14 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
         bs = phone.shape[0]
         lengths = torch.full((bs,), n, dtype=torch.long, device=device)
         spec = mel.spec(wav)[:, :, :n]
-        y_hat, ids_slice, x_mask, z_mask, (z, z_p, m_p, logs_p, m_q, logs_q) = net_g(
+        y_hat, ids_slice, x_mask, z_mask, (z, z_p, m_p, logs_p, m_q, logs_q) = g_run(
             phone, lengths, pitch, pitchf, spec, lengths, sid[:bs]
         )
         y = commons.slice_segments(wav.unsqueeze(1), ids_slice * hop, seg_frames * hop)
         y_hat = y_hat[:, :, : y.shape[-1]]
 
         # Discriminator
-        y_d_r, y_d_g, _, _ = net_d(y, y_hat.detach())
+        y_d_r, y_d_g, _, _ = d_run(y, y_hat.detach())
         loss_d = _discriminator_loss(y_d_r, y_d_g)
         optim_d.zero_grad()
         loss_d.backward()
@@ -425,7 +433,7 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
         del y_d_r, y_d_g
 
         # Generator
-        y_d_r, y_d_g, fmap_r, fmap_g = net_d(y, y_hat)
+        y_d_r, y_d_g, fmap_r, fmap_g = d_run(y, y_hat)
         loss_mel = torch.nn.functional.l1_loss(mel.mel(y.squeeze(1)), mel.mel(y_hat.squeeze(1))) * tc["c_mel"]
         loss_kl = _kl_loss(z_p, logs_q, m_p, logs_p, z_mask) * tc["c_kl"]
         loss_fm = _feature_loss(fmap_r, fmap_g)
@@ -473,7 +481,7 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
         if resources.LITE and step % 4 == 0:
             time.sleep(0.005)
 
-    del net_d, optim_g, optim_d, mel
+    del g_run, d_run, net_d, optim_g, optim_d, mel
     if device.type == "mps":
         try:
             torch.mps.empty_cache()

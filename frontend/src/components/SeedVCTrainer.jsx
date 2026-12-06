@@ -25,6 +25,22 @@ const PRESETS = [
 ];
 const SONG_COUNTS = [15, 20, 25, 30, 40];
 
+/** TITAN RVC training status of one singer (polled). */
+export function useTitan(modelId, active = true, everyMs = 10000) {
+  const [t, setT] = useState(null);
+  const load = useCallback(() => {
+    if (!modelId || modelId === 'raw') { setT(null); return Promise.resolve(); }
+    return fetch(`/api/titan/${modelId}`).then((r) => (r.ok ? r.json() : null)).then((d) => setT(d)).catch(() => {});
+  }, [modelId]);
+  useEffect(() => {
+    if (!active) return undefined;
+    load();
+    const id = setInterval(load, everyMs);
+    return () => clearInterval(id);
+  }, [active, everyMs, load]);
+  return [t, setT, load];
+}
+
 const TITAN_PRESETS = [
   { id: 'standard', label: 'Standard', time: '~1.5 h' },
   { id: 'best', label: 'Best', time: '~2.5 h' },
@@ -35,11 +51,10 @@ const TITAN_PRESETS = [
  * starting from the TITAN pretrain. When done, RVC sings with it automatically.
  */
 function TitanPanel({ modelId, name, clips }) {
-  const [t, setT] = useState(null);
+  const [t, setT] = useTitan(modelId, true, 5000);
   const [preset, setPreset] = useState('standard');
   const [err, setErr] = useState('');
-  const load = useCallback(() => fetch(`/api/titan/${modelId}`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setT(d)).catch(() => {}), [modelId]);
-  useEffect(() => { load(); const id = setInterval(load, 5000); return () => clearInterval(id); }, [load]);
+  const [showLog, setShowLog] = useState(false);
   const call = async (path, body) => {
     setErr('');
     try {
@@ -60,7 +75,7 @@ function TitanPanel({ modelId, name, clips }) {
         </div>
         <p className="text-xs text-white/60 mt-1">
           Trains a new 48 kHz RVC model on the same clean clips, starting from TITAN. Fewer cracks, more air, same likeness.
-          When it's done, RVC sings with it automatically. Uses one GPU; progress is saved every 500 steps.
+          When it's done, RVC sings with it automatically. {(t?.gpu_count || 0) > 1 ? 'Trains on both GPUs.' : 'Trains on the GPU.'} Progress is saved every 500 steps.
         </p>
       </div>
       {st.installed && !st.running && (
@@ -79,7 +94,15 @@ function TitanPanel({ modelId, name, clips }) {
         </div>
       ) : clips > 0 ? (
         <div className="space-y-2.5">
-          {st.state && st.state !== 'done' && st.message && <p className="text-[11px] text-white/55">{st.message}</p>}
+          {st.state === 'error' ? (
+            <div className="rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-xs text-[#9f1239] space-y-1.5">
+              <div className="flex items-start gap-2"><AlertCircle className="w-4 h-4 shrink-0 text-[#e11d48]" /> <span><b>TITAN training failed:</b> {st.message}</span></div>
+              {st.log_tail?.length > 0 && (
+                <button type="button" onClick={() => setShowLog((v) => !v)} className="underline text-[11px]">{showLog ? 'Hide' : 'Show'} details</button>
+              )}
+              {showLog && <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-[10px] font-mono bg-[#ffffff] rounded-lg p-2 text-[#0a2540]/80">{st.log_tail.join('\n')}</pre>}
+            </div>
+          ) : st.state && st.state !== 'done' && st.message && <p className="text-[11px] text-white/55">{st.message}</p>}
           <div className="flex flex-wrap gap-2">
             {TITAN_PRESETS.map((p) => (
               <button key={p.id} type="button" onClick={() => setPreset(p.id)}
