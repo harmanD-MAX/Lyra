@@ -129,120 +129,6 @@ function TiltCard({ children, className = '', glow = GOLD, onClick }) {
 }
 
 /* ---------------------------------------------------------------------------
- * Interactive pitch-correction demo (illustrative, same idea as melody.py)
- * ------------------------------------------------------------------------- */
-
-const DEMO_NOTES = [60, 62, 64, 67, 64, 62, 60];
-const DEMO_FPS = 60;
-
-function buildDemoCurve() {
-  const offsets = [0.38, -0.42, 0.27, -0.33, 0.41, -0.22, 0.3];
-  const pts = [];
-  DEMO_NOTES.forEach((n, i) => {
-    const len = 52;
-    for (let k = 0; k < len; k++) {
-      const t = k / DEMO_FPS;
-      const drift = 0.22 * Math.sin(2 * Math.PI * 1.3 * t + i);
-      const wobble = 0.12 * Math.sin(2 * Math.PI * 11 * t + i * 2) + 0.06 * Math.sin(2 * Math.PI * 17 * t);
-      pts.push({ note: n, i, k, len, raw: n + offsets[i] + drift + wobble });
-    }
-  });
-  return pts;
-}
-
-function correctDemo(pts, strength, steadiness, vibrato) {
-  return pts.map((p) => {
-    const t = p.k / DEMO_FPS;
-    const edge = Math.min(1, p.k / 6, (p.len - 1 - p.k) / 6);
-    const centre = p.note + [0.38, -0.42, 0.27, -0.33, 0.41, -0.22, 0.3][p.i];
-    const dev = p.raw - centre;
-    const steadied = centre + dev * (1 - steadiness * 0.95 * edge);
-    const snapped = steadied + (p.note - centre) * strength;
-    const vib = vibrato * 0.3 * Math.max(0, Math.min(1, (t - 0.25) / 0.25)) * Math.sin(2 * Math.PI * 5.5 * Math.max(0, t - 0.25));
-    return snapped + vib * edge;
-  });
-}
-
-function PitchDemo() {
-  const [strength, setStrength] = useState(0.85);
-  const [steadiness, setSteadiness] = useState(0.6);
-  const [vibrato, setVibrato] = useState(0.4);
-  const [showRaw, setShowRaw] = useState(true);
-  const pts = useMemo(() => buildDemoCurve(), []);
-  const corrected = useMemo(() => correctDemo(pts, strength, steadiness, vibrato), [pts, strength, steadiness, vibrato]);
-
-  const W = 760, H = 300, lo = 58.5, hi = 68.5;
-  const KEY = 64;
-  const x = (i) => KEY + 10 + (i / (pts.length - 1)) * (W - KEY - 14);
-  const y = (m) => H - ((m - lo) / (hi - lo)) * H;
-  const path = (vals) => vals.map((v, i) => {
-    const gap = i > 0 && pts[i].i !== pts[i - 1].i;
-    return `${i === 0 || gap ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-  }).join(' ');
-  const cents = (vals) => {
-    const s = vals.reduce((a, v, i) => a + Math.abs(v - pts[i].note), 0) / vals.length;
-    return Math.round(s * 100);
-  };
-
-  return (
-    <div className="grid lg:grid-cols-[1fr_280px] gap-6">
-      <div className="relative rounded-3xl border border-[#ffffff]/80 bg-gradient-to-br from-[#ffffff]/75 to-[#f1efff]/60 backdrop-blur p-4 sm:p-6 overflow-hidden shadow-[0_30px_60px_-30px_rgba(50,50,93,0.35)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <span className="text-sm font-semibold text-white">Your melody</span>
-          <div className="flex items-center gap-4 text-xs font-medium text-white/60">
-            {showRaw && <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dotted border-[#fb7185]" /> You</span>}
-            <span className="inline-flex items-center gap-1.5"><span className="w-4 h-1 rounded-full bg-gradient-to-r from-[#635bff] to-[#e5468f]" /> Lyra</span>
-            <span className="rounded-full bg-[#00a99a]/12 text-[#00806f] px-2.5 py-1 font-semibold">{Math.max(0, 100 - cents(corrected))}% in tune</span>
-          </div>
-        </div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
-          <defs>
-            <linearGradient id="demo-g" x1="0" x2="1"><stop offset="0" stopColor="#635bff" /><stop offset="0.6" stopColor="#e5468f" /><stop offset="1" stopColor="#ff8a4c" /></linearGradient>
-          </defs>
-          <filter id="demo-sh" x="-10%" y="-60%" width="120%" height="220%"><feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#32325d" floodOpacity="0.14" /></filter>
-          {/* piano keys */}
-          {Array.from({ length: 10 }, (_, k) => 59 + k).filter((m) => ![1, 3, 6, 8, 10].includes(m % 12)).map((m) => (
-            <line key={m} x1={KEY + 4} x2={W} y1={y(m)} y2={y(m)} stroke="rgba(99,91,255,0.07)" />
-          ))}
-          <rect x="0" y="0" width={KEY} height={H} rx="8" fill="#ffffff" stroke="rgba(10,37,64,0.1)" />
-          {Array.from({ length: 10 }, (_, k) => 59 + k).filter((m) => [4, 11].includes(m % 12)).map((m) => (
-            <line key={m} x1="0" x2={KEY} y1={y(m + 0.5)} y2={y(m + 0.5)} stroke="rgba(10,37,64,0.12)" />
-          ))}
-          {Array.from({ length: 10 }, (_, k) => 59 + k).filter((m) => [1, 3, 6, 8, 10].includes(m % 12)).map((m) => (
-            <rect key={m} x="0" y={y(m) - H / (hi - lo) * 0.3} width={KEY * 0.62} height={H / (hi - lo) * 0.6} rx="4" fill="#0a2540" />
-          ))}
-          {/* the notes of the melody */}
-          {Object.values(pts.reduce((acc, p, k) => { (acc[p.i] ||= { note: p.note, a: k, b: k }).b = k; return acc; }, {})).map((n) => (
-            <rect key={n.a} x={x(n.a)} y={y(n.note) - 9} width={x(n.b) - x(n.a)} height="18" rx="9" fill="#ffffff" filter="url(#demo-sh)" />
-          ))}
-          {showRaw && <path d={path(pts.map((p) => p.raw))} fill="none" stroke="rgba(251,113,133,0.6)" strokeWidth="2" strokeDasharray="1 5" strokeLinecap="round" />}
-          <path d={path(corrected)} fill="none" stroke="url(#demo-g)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 4px 8px rgba(229,70,143,0.35))', transition: 'd 300ms ease' }} />
-        </svg>
-      </div>
-      <div className="flex flex-col gap-3">
-        {[
-          ['Correction', strength, setStrength, 'How firmly notes land on the scale'],
-          ['Steadiness', steadiness, setSteadiness, 'Removes shaky drift, keeps vibrato'],
-          ['Vibrato bloom', vibrato, setVibrato, 'Adds trained-singer vibrato to long notes'],
-        ].map(([label, val, set, hint]) => (
-          <label key={label} className="block rounded-2xl bg-[#ffffff]/85 border border-[#ffffff] p-4 shadow-[0_16px_32px_-20px_rgba(50,50,93,0.45)] backdrop-blur">
-            <div className="flex items-baseline justify-between mb-2">
-              <span className="text-sm font-semibold text-white">{label}</span>
-              <span className="text-xl font-bold bg-gradient-to-r from-[#635bff] to-[#e5468f] bg-clip-text text-transparent" style={{ fontFamily: 'var(--font-display)' }}>{Math.round(val * 100)}%</span>
-            </div>
-            <input type="range" min="0" max="1" step="0.01" value={val} onChange={(e) => set(parseFloat(e.target.value))} className="lyra-range w-full" />
-            <span className="text-xs text-white/50">{hint}</span>
-          </label>
-        ))}
-        <button type="button" onClick={() => setShowRaw((v) => !v)} className="mt-auto text-sm font-semibold rounded-full bg-[#0a2540] px-4 py-3 hover:bg-[#635bff] transition cursor-pointer" style={{ color: '#ffffff' }}>
-          {showRaw ? 'Hide' : 'Show'} original take
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------------------------
  * Section heading used across the page
  * ------------------------------------------------------------------------- */
 function SectionHead({ eyebrow, icon: Icon, color = GOLD, title, children, center = false }) {
@@ -507,6 +393,32 @@ export default function LandingPage({ onLaunchStudio }) {
                 ))}
               </div>
             </Reveal>
+
+            <Reveal delay={1150}>
+              <div className="mt-6 max-w-lg mx-auto lg:mx-0 rounded-2xl bg-[#ffffff]/70 border border-[#ffffff] backdrop-blur p-4 shadow-[0_18px_36px_-24px_rgba(50,50,93,0.45)] text-left">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex -space-x-1.5">
+                      {[['AS', 'from-[#635bff] to-[#8f88ff]'], ['SN', 'from-[#e5468f] to-[#ff8a4c]'], ['KK', 'from-[#00a99a] to-[#635bff]'], ['You', 'from-[#0a2540] to-[#425466]']].map(([t, g]) => (
+                        <span key={t} className={`w-9 h-9 rounded-full grid place-items-center text-[10px] font-bold ring-2 ring-[#ffffff] bg-gradient-to-br ${g}`} style={{ color: '#ffffff' }}>{t}</span>
+                      ))}
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-white">Arijit, Sonu, KK or you</div>
+                      <div className="text-xs text-white/55">Train your own voice from a playlist</div>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-4 pt-3 border-t border-[#0a2540]/[0.07] flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-white/50 mr-0.5">Start from</span>
+                  {[['YouTube', '#ff4e45'], ['Spotify', '#1ed760'], ['Instagram', '#d62976'], ['Upload', '#635bff'], ['Record', '#fb7185']].map(([t, c]) => (
+                    <span key={t} className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[#ffffff] border border-[#0a2540]/[0.06] text-[11px] font-medium text-white/80">
+                      <span className="w-2 h-2 rounded-full" style={{ background: c }} />{t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
           </div>
 
           <Reveal delay={300}>
@@ -518,14 +430,6 @@ export default function LandingPage({ onLaunchStudio }) {
           </Reveal>
         </div>
 
-        <button
-          type="button"
-          onClick={() => document.getElementById('guide')?.scrollIntoView({ behavior: 'smooth' })}
-          className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/40 hover:text-white/80 transition cursor-pointer"
-          aria-label="Scroll down"
-        >
-          <ChevronDown className="w-6 h-6 animate-bounce" />
-        </button>
       </section>
 
       <FeatureRibbon />
@@ -541,16 +445,6 @@ export default function LandingPage({ onLaunchStudio }) {
       <GuideSection />
 
       <BenchmarkSection />
-
-      {/* =============================================================== DEMO */}
-      <section id="demo" className="relative py-24 sm:py-32 px-4 sm:px-6 border-t border-white/[0.05]">
-        <div className="max-w-6xl mx-auto">
-          <SectionHead eyebrow="Play with it" icon={SlidersHorizontal} color={TEAL} title="Drag the sliders. Watch a shaky take become a melody." />
-          <Reveal delay={150} className="mt-12">
-            <PitchDemo />
-          </Reveal>
-        </div>
-      </section>
 
       {/* ============================================================ MY VOICE */}
       <section id="myvoice" className="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
