@@ -106,13 +106,25 @@ _KEEP = {
     "converted_vocals.wav", "converted_vocals_untuned.wav", "converted_vocals_tuned.wav",
     "vocal_processed.wav", "vocal_processed.mp3",
     "accompaniment.wav", "accompaniment.mp3", "instrumental.wav",
-    "vocals.wav", "vocals.mp3", "input_audio.wav"
+    "vocals.wav", "vocals.mp3", "input_audio.wav",
+    # the clean lead the voice was made from: "Re-sing" / "Fix this part" / re-render need it
+    "vocals_lead_dry.wav", "vocals_lead_dry_restored.wav", "input_speed_fixed.wav",
 }
 
 
 def cleanup_job(job_dir: str) -> float:
     """Delete intermediates and uncompressed duplicates of a finished job. Returns MB freed."""
     freed = 0
+    keep = set(_KEEP)
+    try:  # whatever the pipeline recorded as its inputs is kept too
+        import json
+        with open(os.path.join(job_dir, "pipeline_state.json")) as f:
+            st = json.load(f)
+        for k in ("converter_input", "accompaniment", "guide_lead"):
+            if st.get(k):
+                keep.add(os.path.basename(st[k]))
+    except Exception:
+        pass
     for name in os.listdir(job_dir):
         path = os.path.join(job_dir, name)
         # Drop redundant scratch directories
@@ -123,7 +135,7 @@ def cleanup_job(job_dir: str) -> float:
         if os.path.isdir(path):
             freed += _dir_size(path)
             shutil.rmtree(path, ignore_errors=True)
-        elif name not in _KEEP:
+        elif name not in keep:
             freed += os.path.getsize(path)
             os.remove(path)
     return freed / 1e6

@@ -196,12 +196,16 @@ def check(source_path: str, converted_path: str, language: str = "hi") -> List[d
     lines = source_lines(src, language)
     if not lines:
         return []
-    texts = transcribe([conv[int(l["start"] * 16000): int(l["end"] * 16000)] for l in lines], language)
+    # Whisper's line times are only approximate, so the original is read again from exactly the same
+    # window as the converted vocal: both texts then always describe the same moment
+    cut = lambda y, l: y[int(l["start"] * 16000): int(l["end"] * 16000)]
+    n = len(lines)
+    texts = transcribe([cut(src, l) for l in lines] + [cut(conv, l) for l in lines], language)
     out = []
-    for l, tc in zip(lines, texts):
-        sc, judged = judge(l["text"], tc, l["end"] - l["start"])
+    for l, ts, tc in zip(lines, texts[:n], texts[n:]):
+        sc, judged = judge(ts, tc, l["end"] - l["start"])
         out.append({"start": round(l["start"], 2), "end": round(l["end"], 2), "score": round(sc, 2),
-                    "source_text": l["text"], "converted_text": tc, "judged": judged,
+                    "source_text": ts, "converted_text": tc, "judged": judged,
                     "weak": bool(judged and sc < WEAK_BELOW)})
     return out
 

@@ -616,11 +616,14 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
         # lines and their original words come from Whisper's own timestamps on the original vocal
         found = wordcheck.source_lines(src16, "hi")
         spans = [(l["start"], l["end"]) for l in found]
-        src_texts = [l["text"] for l in found]
         if spans:
+            # all three read from exactly the same windows, so the texts describe the same moment
             m16, a16 = wordcheck.load16(lead_out), wordcheck.load16(alt_path)
             cut = lambda y, a, b: y[int(a * 16000): int(b * 16000)]
-            texts = wordcheck.transcribe([cut(m16, a, b) for a, b in spans] + [cut(a16, a, b) for a, b in spans], "hi")
+            k = len(spans)
+            got = wordcheck.transcribe([cut(src16, a, b) for a, b in spans] + [cut(m16, a, b) for a, b in spans]
+                                       + [cut(a16, a, b) for a, b in spans], "hi")
+            src_texts, texts = got[:k], got[k:]
     else:
         spans = wordcheck.phrases(src16)
     if not spans:
@@ -756,13 +759,14 @@ def _word_check_and_fix(job_dir: str, p: "JobParams", model_info: dict, engine: 
 
 def _clarity_params(p: "JobParams", model_info: dict) -> "JobParams":
     """
-    RVC settings that favour clear words over likeness: protect keeps more of the original
-    consonant features, and a lower index rate leans less on the voice's stored snippets.
+    RVC settings that favour clear words over likeness: a low protect value keeps more of the
+    original consonant features, and a lower index rate leans less on the voice's stored snippets.
     Used to re-sing a line when the other engine is not available.
     """
     from dataclasses import replace
     base = p.index_rate if p.index_rate is not None else model_info.get("default_index_rate", 0.28)
-    return replace(p, protect=0.5, index_rate=max(0.05, float(base) * 0.4))
+    # protect: LOWER keeps more of the original consonant sound (0.5 would switch it off)
+    return replace(p, protect=0.12, index_rate=max(0.05, float(base) * 0.35))
 
 
 # ---------------------------------------------------------------------------
@@ -1082,6 +1086,17 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         "master": master,
     }
 
+def _job_file(job_dir: str, recorded: Optional[str], fallbacks=()) -> Optional[str]:
+    """A file a finished job recorded, found again even if the job folder moved or it was cleaned up."""
+    cands = []
+    if recorded:
+        cands += [recorded, os.path.join(job_dir, os.path.basename(recorded))]
+    cands += [os.path.join(job_dir, f) for f in fallbacks]
+    for c in cands:
+        if c and os.path.exists(c) and os.path.getsize(c) > 1000:
+            return c
+    return None
+
 
 def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
                      progress: Callable[[int, str], None]) -> dict:
@@ -1095,6 +1110,14 @@ def rerender_section(job_dir: str, start: float, end: float, overrides: dict,
         raise ValueError("Section re-render needs a neural voice target (not 'raw').")
     if end <= start:
         raise ValueError("end must be after start")
+    # the job folder may have moved (My Songs) and older jobs had their clean lead deleted:
+    # fall back to the full vocal stem, which every job keeps
+    state["converter_input"] = _job_file(job_dir, state.get("converter_input"),
+                                         ("vocals_lead_dry_restored.wav", "vocals_lead_dry.wav", "vocals.wav"))
+    if not state["converter_input"]:
+        raise FileNotFoundError("This song's vocal is no longer on the server, so it can't be re-sung. Convert it again.")
+    state["accompaniment"] = _job_file(job_dir, state.get("accompaniment"), ("accompaniment.wav", "instrumental.wav"))
+    state["guide_lead"] = _job_file(job_dir, state.get("guide_lead"))
 
     pad = 0.5  # render with context so the model's edges are clean
     src, sr = sf.read(state["converter_input"], always_2d=True)
