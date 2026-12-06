@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import LyraLogo from './LyraLogo';
 import AccountMenu from './AccountMenu';
+import GradientMesh from './landing/GradientMesh';
 import {
   Compass, Music2, Play, Pause,
   Download, Volume2, VolumeX, ArrowRight,
@@ -1069,7 +1070,7 @@ export default function StudioView({
   const isRecordedTake = Boolean(audioFile && audioFile.name?.startsWith('vocal_recording_'));
 
   return (
-    <div className="flex flex-col md:flex-row min-h-[100dvh] md:h-screen w-full bg-[#f6f9fc] text-white overflow-x-clip md:overflow-hidden font-sans select-none">
+    <div className="flex flex-col md:flex-row min-h-[100dvh] md:h-screen w-full text-white overflow-x-clip md:overflow-hidden font-sans select-none">
 
       {/* HTML5 Audio Engine for Available Stems */}
       {activeStemKeys.map((stemKey) => (
@@ -1164,7 +1165,7 @@ export default function StudioView({
       {/* =========================================================================
           SIDEBAR (slide-in drawer on mobile)
          ========================================================================= */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:z-20 md:translate-x-0 md:w-60 lg:w-64 md:overflow-visible bg-[#f6f9fc] md:bg-[#f6f9fc]/90 backdrop-blur-xl border-r border-white/[0.06] flex flex-col justify-between gap-5 p-4 flex-shrink-0`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:z-20 md:translate-x-0 md:w-60 lg:w-64 md:overflow-visible bg-[#f6f3ff] md:bg-[#ffffff]/40 backdrop-blur-xl border-r border-[#ffffff]/70 flex flex-col justify-between gap-5 p-4 flex-shrink-0`}>
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
             <button
@@ -1187,29 +1188,31 @@ export default function StudioView({
             <PlusCircle /> New song
           </button>
 
-          <nav className="space-y-1">
-            <div className="px-3 pb-1 eyebrow !text-[10px] text-white/30">Workspace</div>
-            {[
-              { id: 'studio', label: 'Studio', icon: Compass },
-              { id: 'my-songs', label: 'My Songs', icon: Music2, count: cloudSavedJobs.length },
-            ].map(({ id, label, icon: Icon, count }) => {
-              const on = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => { setActiveTab(id); setMobileNavOpen(false); }}
-                  className={`relative w-full flex items-center justify-between gap-3 px-3 h-10 rounded-xl text-sm transition-all cursor-pointer ${on ? 'bg-white/[0.08] text-white font-semibold' : 'text-white/60 hover:text-white hover:bg-white/[0.04]'}`}
-                >
-                  {on && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-[#635bff]" />}
-                  <span className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 ${on ? 'text-[#635bff]' : ''}`} />
-                    {label}
-                  </span>
-                  {count > 0 && <span className="chip chip-gold !h-5 !px-2 !text-[10px]">{count}</span>}
-                </button>
-              );
-            })}
+          <nav>
+            <div className="px-3 pb-2 eyebrow !text-[10px] text-white/35">Workspace</div>
+            <div className="relative space-y-1">
+              <span className="nav-pill" style={{ transform: `translateY(${activeTab === 'my-songs' ? 44 : 0}px)` }} aria-hidden="true" />
+              {[
+                { id: 'studio', label: 'Studio', icon: Compass },
+                { id: 'my-songs', label: 'My Songs', icon: Music2, count: cloudSavedJobs.length },
+              ].map(({ id, label, icon: Icon, count }) => {
+                const on = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => { setActiveTab(id); setMobileNavOpen(false); }}
+                    className={`relative w-full flex items-center justify-between gap-3 pl-7 pr-3 h-10 rounded-full text-sm transition-colors duration-300 cursor-pointer ${on ? 'text-white font-semibold' : 'text-white/60 hover:text-white'}`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 transition-transform duration-300 ${on ? 'text-[#635bff] scale-110' : ''}`} />
+                      {label}
+                    </span>
+                    {count > 0 && <span className="chip chip-gold !h-5 !px-2 !text-[10px]">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
           </nav>
 
           {auth?.user ? (
@@ -1253,48 +1256,27 @@ export default function StudioView({
           )}
         </div>
 
-        {/* Engine & storage status */}
-        <div className="panel-inset p-3 text-[11px] space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-white/55 font-medium">Voice engines</span>
-            <span className="flex items-center gap-1.5 text-[#00a99a] font-mono text-[10px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#00a99a] shadow-[0_0_6px_#00a99a]" /> Online
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1">
-            <span
-              className={`chip !h-5 !text-[10px] ${sysInfo?.seedvc_available ? 'chip-teal' : ''}`}
-              title={sysInfo?.seedvc_available ? 'Seed-VC singing engine installed' : 'Run backend/tools/setup_seedvc.sh to enable Seed-VC'}
-            >
-              Seed-VC {sysInfo?.seedvc_available ? '✓' : '· off'}
-            </span>
-            <span className="chip chip-gold !h-5 !text-[10px]">RVC v2 ✓</span>
-          </div>
-          <div className="text-[10px] text-white/40 font-mono flex items-center gap-1.5">
-            <Cpu className="w-3 h-3" />
-            {sysInfo?.torch_device === 'cuda' ? 'NVIDIA GPU' : sysInfo?.torch_device === 'mps' ? 'Apple Silicon' : 'CPU'} acceleration
-          </div>
-          {storage && (
-            <div className="pt-2.5 border-t border-white/[0.06] space-y-2">
-              <div className="flex items-center justify-between text-white/55">
-                <span className="flex items-center gap-1.5"><HardDrive className="w-3 h-3" /> Storage</span>
-                <span className={`font-mono text-[10px] ${storage.free_gb < 6 ? 'text-rose-300' : 'text-white/50'}`}>{storage.free_gb} GB free</span>
-              </div>
-              <div className="text-[10px] text-white/40 font-mono">
-                {storage.profile === 'lite' ? 'Lite mode' : 'Standard mode'} · songs {storage.songs_mb} MB
-              </div>
-              <button
-                type="button"
-                onClick={freeUpSpace}
-                disabled={cleaning}
-                className="btn btn-secondary btn-sm w-full"
-                title="Deletes temporary files from finished songs. Your masters, stems and MIDI are kept."
-              >
-                {cleaning ? <><span className="ring-loader !w-3 !h-3" /> Cleaning…</> : 'Free up space'}
-              </button>
+        {/* Storage (only shown when the server reports it) */}
+        {storage && (
+          <div className="panel-inset p-3 text-[11px] space-y-2">
+            <div className="flex items-center justify-between text-white/55">
+              <span className="flex items-center gap-1.5"><HardDrive className="w-3 h-3" /> Storage</span>
+              <span className={`font-mono text-[10px] ${storage.free_gb < 6 ? 'text-rose-500' : 'text-white/50'}`}>{storage.free_gb} GB free</span>
             </div>
-          )}
-        </div>
+            <div className="text-[10px] text-white/40 font-mono">
+              {storage.profile === 'lite' ? 'Lite mode' : 'Standard mode'} · songs {storage.songs_mb} MB
+            </div>
+            <button
+              type="button"
+              onClick={freeUpSpace}
+              disabled={cleaning}
+              className="btn btn-secondary btn-sm w-full"
+              title="Deletes temporary files from finished songs. Your masters, stems and MIDI are kept."
+            >
+              {cleaning ? <><span className="ring-loader !w-3 !h-3" /> Cleaning…</> : 'Free up space'}
+            </button>
+          </div>
+        )}
       </aside>
 
       {/* =========================================================================
@@ -1467,7 +1449,8 @@ export default function StudioView({
 
                   {/* Stage: live aura + 3D orb, real waveform, scrubber */}
                   <div className="md:flex-1 md:min-h-0 flex">
-                    <div className="panel-inset p-3 sm:p-4 flex flex-col gap-3 min-h-0 flex-1 min-w-0">
+                    <div className={`panel-inset player-stage ${isPlaying ? 'is-live' : ''} p-3 sm:p-4 flex flex-col gap-3 min-h-0 flex-1 min-w-0`}>
+                      <div className="stage-mesh" aria-hidden="true"><GradientMesh /></div>
                       <div className="flex items-center justify-between gap-3 flex-shrink-0">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
                           <span className="chip chip-gold max-w-full truncate">
@@ -1649,8 +1632,8 @@ export default function StudioView({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <button type="button" onClick={() => skipTime(-10)} className="btn btn-secondary btn-icon" title="Back 10 seconds">
+                    <div className="dock">
+                      <button type="button" onClick={() => skipTime(-10)} className="btn btn-ghost btn-icon" title="Back 10 seconds">
                         <RotateCcw />
                       </button>
                       <button
@@ -1669,7 +1652,7 @@ export default function StudioView({
                           <Play key="play" className="icon-swap w-6 h-6 fill-current ml-0.5" />
                         )}
                       </button>
-                      <button type="button" onClick={() => skipTime(10)} className="btn btn-secondary btn-icon" title="Forward 10 seconds">
+                      <button type="button" onClick={() => skipTime(10)} className="btn btn-ghost btn-icon" title="Forward 10 seconds">
                         <RotateCw />
                       </button>
                     </div>
@@ -1702,7 +1685,7 @@ export default function StudioView({
 
                   {/* Acoustic rack */}
                   {showAcousticPanel && (
-                    <div className="panel-inset p-3 space-y-2.5 animate-fadeIn flex-shrink-0">
+                    <div className="panel-inset p-3 sm:p-4 space-y-3 animate-scaleIn flex-shrink-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <Sliders className="w-4 h-4 text-[#635bff]" />
@@ -1736,18 +1719,16 @@ export default function StudioView({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-5 gap-y-2.5">
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                         {[
                           { label: 'Lead vocal', val: vocalGainDb, set: setVocalGainDb, min: 0, max: 6, step: 0.2, fmt: (v) => `+${v} dB` },
                           { label: 'Music level', val: instGainDb, set: setInstGainDb, min: -14, max: 0, step: 0.5, fmt: (v) => `${v} dB` },
                           { label: 'Hall reverb', val: hallReverb, set: setHallReverb, min: 0, max: 0.25, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
                           { label: 'Spatial depth', val: spatialDepth, set: setSpatialDepth, min: 0, max: 0.15, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
                         ].map((k) => (
-                          <label key={k.label} className="block">
-                            <div className="flex justify-between text-[11px] mb-1.5">
-                              <span className="text-white/65">{k.label}</span>
-                              <span className="font-mono text-[#635bff]">{k.fmt(k.val)}</span>
-                            </div>
+                          <label key={k.label} className="knob-card block">
+                            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-white/45">{k.label}</div>
+                            <div className="mt-1.5 mb-2.5 knob-value">{k.fmt(k.val)}</div>
                             <FillRange value={k.val} min={k.min} max={k.max} step={k.step} onChange={(e) => k.set(parseFloat(e.target.value))} />
                           </label>
                         ))}

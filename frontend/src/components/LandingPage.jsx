@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import LyraLogo from './LyraLogo';
 import Glyph3D from './three/Glyph3D';
-import HeroVoiceRing from './landing/HeroVoiceRing';
+import HeroFlow from './landing/HeroFlow';
 import GradientMesh from './landing/GradientMesh';
 import { StepArt, TuneIllustration, BenchmarkChart, EngineScoreBar } from './landing/Illustrations';
 
@@ -563,7 +563,7 @@ export default function LandingPage({ onLaunchStudio }) {
   const launch = (model, opts) => onLaunchStudio && onLaunchStudio(model, opts);
 
   return (
-    <main className="relative bg-[#f6f9fc] text-white overflow-x-hidden">
+    <main className="relative text-white overflow-x-hidden">
       {/* ================================================================ HERO */}
       <section id="hero" className="relative min-h-[100svh] flex items-center overflow-hidden pt-28 pb-20 px-4 sm:px-6">
         {/* flowing gradient band with a slanted lower edge */}
@@ -616,9 +616,7 @@ export default function LandingPage({ onLaunchStudio }) {
           </div>
 
           <Reveal delay={300}>
-            <div className="hero-float">
-              <HeroVoiceRing />
-            </div>
+            <HeroFlow />
           </Reveal>
         </div>
 
