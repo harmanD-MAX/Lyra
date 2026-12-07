@@ -795,7 +795,8 @@ def convert_voice(
     singing_style: Optional[str] = None,
     pitch_options: Optional[dict] = None,
     output_name: str = "converted_vocals.wav",
-    progress_cb=None
+    progress_cb=None,
+    info_override: Optional[dict] = None,
 ) -> dict:
     """
     Render a vocal through an RVC v2 model (a built-in singer or a personal
@@ -807,7 +808,7 @@ def convert_voice(
     (100 fps) used for MIDI export.
     """
     os.makedirs(output_dir, exist_ok=True)
-    model_info = resolve_model_info(model_name)
+    model_info = info_override or resolve_model_info(model_name)
     singer_name = model_info["name"]
     converted_out = os.path.join(output_dir, output_name)
     is_personal = model_info.get("kind") == "personal"
