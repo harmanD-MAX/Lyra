@@ -195,6 +195,20 @@ export default function StudioView({
 }) {
   const [showComposerTools, setShowComposerTools] = useState(false);
   const [showReelStudio, setShowReelStudio] = useState(false);
+  // Instagram reel as the source: the converted song opens in Reel Studio on that same video
+  const [reelUrl, setReelUrl] = useState('');
+  const [openReelWhenDone, setOpenReelWhenDone] = useState(false);
+  const [reelTrack, setReelTrack] = useState('master');      // which version of the song the reel uses
+  const [audioVersion, setAudioVersion] = useState(0);       // bumps when the song is re-rendered (rack, autotune)
+  useEffect(() => {
+    if (openReelWhenDone && currentJob?.results?.reel_id) {
+      setOpenReelWhenDone(false);
+      setReelTrack('master');
+      Object.values(stemAudiosRef.current || {}).forEach((el) => { try { el?.pause(); } catch (e) { /* ignore */ } });
+      setIsPlaying(false);
+      setShowReelStudio(true);
+    }
+  }, [openReelWhenDone, currentJob?.results?.reel_id]);
   const [showHelper, setShowHelper] = useState(false);
   const helperStatus = useHelperStatus(true, 15000);
   // Optional reference mastering: master to sound like a finished song the user picks
@@ -984,6 +998,7 @@ export default function StudioView({
 
   /** Re-fetch the given stems into blobs and swap them in without moving the playhead. */
   const reloadStems = (keys) => {
+    setAudioVersion((v) => v + 1);          // Reel Studio reloads the song too
     const cb = Date.now().toString();
     keys.forEach((key) => {
       fetch(getStemSource(key, cb))
@@ -1141,9 +1156,10 @@ export default function StudioView({
     else if (ingestMethod === 'spotify') setMode('spotify');
     else if (ingestMethod === 'youtube') setMode('youtube');
     else if (ingestMethod === 'record') setMode('record');
+    setOpenReelWhenDone(ingestMethod === 'instagram');
 
     onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, // quality helpers always run on their own: old-song restore, best engine per line, expression
-      vintage: 'auto', expression: true, bothEngines: 'auto', plain: plainConversion });
+      vintage: 'auto', expression: true, bothEngines: 'auto', plain: plainConversion, reelUrl: reelUrl.trim() });
   };
 
   // Check if current input method has a valid song selected
@@ -1151,6 +1167,7 @@ export default function StudioView({
     (ingestMethod === 'file' && audioFile) ||
     (ingestMethod === 'spotify' && spotifyUrl && spotifyUrl.trim()) ||
     (ingestMethod === 'youtube' && youtubeUrl && youtubeUrl.trim()) ||
+    (ingestMethod === 'instagram' && /instagram\.com|instagr\.am/i.test(reelUrl)) ||
     (ingestMethod === 'record' && audioFile)
   );
 
@@ -1165,6 +1182,213 @@ export default function StudioView({
   const ringColor = hexToRgb(ringSinger?.color || '#a78bfa');
   const ringInitials = ringSinger?.initials || (selectedModel === 'raw' ? 'You' : singerName.slice(0, 2).toUpperCase());
   const isRecordedTake = Boolean(audioFile && audioFile.name?.startsWith('vocal_recording_'));
+
+  // The song controls on the right of the player; Reel Studio shows the same block (inReel):
+  // there "Listen to" picks which version of the song the reel uses.
+  const stemToReelTrack = (id) => (id === 'master_clean' ? 'clean' : id === 'instrumental' ? 'instrumental' : id.startsWith('vocal') ? 'vocal' : 'master');
+  const renderSongControls = (inReel = false) => (
+      <div className="flex flex-col gap-3 min-h-0 min-w-0 lg:overflow-hidden">
+        <div className="flex flex-col gap-2 flex-shrink-0">
+          <span className="eyebrow !text-[10px] text-white/40">Listen to</span>
+          <div className="seg w-fit max-w-full flex-wrap">
+          {availableStems.map((stem) => (
+            <button
+              key={stem.id}
+              type="button"
+              onClick={() => (inReel ? setReelTrack(stemToReelTrack(stem.id)) : selectTrack(stem.id))}
+              title={stem.hint}
+              className="seg-item"
+              data-active={inReel ? reelTrack === stemToReelTrack(stem.id) : activeTrack === stem.id}
+              data-tone="gold"
+            >
+              {stem.id === 'vocal_arijit' ? `${singerName.split(' ')[0]} solo` : stem.label}
+            </button>
+          ))}
+        </div>
+          <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={handleToggleAutotune}
+          disabled={isAutotuning || isCloudOnly}
+          aria-pressed={autotuneOn}
+          className={`btn btn-sm ${autotuneOn ? 'btn-outline-teal' : 'btn-secondary'}`}
+          title={isCloudOnly
+            ? "This song's vocal stem isn't on the server, so autotune can't be applied"
+            : autotuneOn
+              ? 'Autotune is on: in key, steady notes, vibrato on long notes. Click to hear the vocal without it.'
+              : 'Apply soulful autotune to the vocal'}
+        >
+          {isAutotuning ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Waves />}
+          Autotune {autotuneOn ? 'on' : 'off'}
+        </button>
+            {isCloudSaved && (
+          <span className="chip chip-gold !h-8 !text-[11px] gap-1.5 shrink-0" title="Master 3D is safely backed up to Cloudflare R2 cloud storage">
+            <Cloud className="w-3.5 h-3.5 text-[#635bff]" /> Cloudflare R2 Master
+          </span>
+        )}
+          </div>
+        </div>
+
+        <div className="panel-inset p-3 space-y-3 flex-shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-[#635bff]" />
+            <h4 className="text-sm font-semibold text-white" style={{ fontFamily: 'var(--font-sans)', letterSpacing: 0 }}>Acoustic rack</h4>
+            {remixSuccessMsg && (
+              <span className="chip chip-green animate-fadeIn"><Check className="w-3 h-3" /> Applied</span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleApplyRemix({ vocalGainDb: 0, instGainDb: 0, hallReverb: 0, spatialDepth: 0 })}
+              disabled={isRemixing}
+              className="btn btn-outline-teal btn-sm"
+              title="Re-create the Clean Natural mix (no reverb or delay)"
+            >
+              <Headphones /> Clean
+            </button>
+            <button
+              type="button"
+              onClick={() => handleApplyRemix({ vocalGainDb: 2.5, instGainDb: -4.5, hallReverb: 0.05, spatialDepth: 0.03 })}
+              disabled={isRemixing}
+              className="btn btn-outline-gold btn-sm"
+              title="Lush hall reverb and 3D spatial depth enveloping the vocal over the mix"
+            >
+              <Sparkles /> 3D
+            </button>
+            <button type="button" onClick={() => handleApplyRemix()} disabled={isRemixing} className="btn btn-primary btn-sm" title="Apply the slider values to the master">
+              {isRemixing ? <span className="ring-loader !w-3.5 !h-3.5" /> : <RefreshCw />} Apply
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+          {[
+            { label: 'Lead vocal', val: vocalGainDb, set: setVocalGainDb, min: 0, max: 6, step: 0.2, fmt: (v) => `+${v} dB` },
+            { label: 'Music level', val: instGainDb, set: setInstGainDb, min: -14, max: 0, step: 0.5, fmt: (v) => `${v} dB` },
+            { label: 'Hall reverb', val: hallReverb, set: setHallReverb, min: 0, max: 0.25, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
+            { label: 'Spatial depth', val: spatialDepth, set: setSpatialDepth, min: 0, max: 0.15, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
+          ].map((k) => (
+            <label key={k.label} className="block">
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-white/60">{k.label}</span>
+                <span className="font-mono font-semibold text-[#635bff]">{k.fmt(k.val)}</span>
+              </div>
+              <FillRange value={k.val} min={k.min} max={k.max} step={k.step} onChange={(e) => k.set(parseFloat(e.target.value))} />
+            </label>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-[11px]">
+          <span className="text-white/55" title="Optional: master your mix to sound like a finished song">Match a song</span>
+          <div className="flex items-center gap-1.5">
+            <label className="btn btn-secondary btn-sm cursor-pointer max-w-[200px]" title="Pick a finished song; Apply masters your mix to its loudness and tone">
+              <Upload /> <span className="truncate">{referenceSong ? referenceSong.name : 'Choose song'}</span>
+              <input type="file" accept="audio/*" className="hidden" onChange={(e) => { setReferenceSong(e.target.files?.[0] || null); setClearReference(false); }} />
+            </label>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setReferenceSong(null); setClearReference(true); }}>
+              {clearReference ? 'Removed on Apply' : 'Remove'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+    {/* Results of the quality helpers + Fix this part */}
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto space-y-2 pr-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {qa.old_song?.on && (
+          <span className="chip chip-teal !h-8 !px-3" title={`Top end stopped at ${qa.old_song.rolloff_hz} Hz${qa.old_song.mono ? ', mono' : ''}`}>
+            Old song restored{qa.old_song.speed_fixed ? ` · tape speed ${qa.old_song.tuning_cents > 0 ? '+' : ''}${qa.old_song.tuning_cents}¢ fixed` : ''}
+          </span>
+        )}
+        {qa.best_engine?.lines > 0 && (
+          <span className="chip !h-8 !px-3" title="Both engines sang the song; each line uses the one with clearer words, truer pitch and no cracks">
+            Best engine per line · {qa.best_engine.alt_engine === 'seedvc' ? 'Seed-VC' : 'RVC'} on {qa.best_engine.from_alt} of {qa.best_engine.lines}
+          </span>
+        )}
+        {qa.long_notes?.notes > 0 && (
+          <span className="chip !h-8 !px-3" title="Long held notes sung again with extra quality steps">
+            {qa.long_notes.notes} long notes polished
+          </span>
+        )}
+        {qa.source_warning && (
+          <span className="chip chip-rose !h-auto !py-1.5 !px-3 max-w-full whitespace-normal" title={qa.source_warning}>
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {qa.source_warning}
+          </span>
+        )}
+        {qa.range?.warning && (
+          <span className="chip chip-rose !h-8 !px-3 max-w-full truncate" title={qa.range.warning}>
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
+          </span>
+        )}
+      </div>
+      {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}
+      {sysInfo?.seedvc_available && (currentResults?.model_name || '') !== 'raw' && (
+        <button type="button" onClick={useAsVoiceSample} disabled={savingSample || isCloudOnly} className="btn btn-ghost btn-sm !px-2 !h-7 text-[11px]"
+          title={`If ${singerName} sang the original of this song, use that vocal as the sample Seed-VC copies`}>
+          {savingSample ? <span className="ring-loader !w-3 !h-3" /> : <Mic />} Use original vocal as {singerName}'s Seed-VC voice
+        </button>
+      )}
+      {sampleMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{sampleMsg}</div>}
+    </div>
+
+    {/* Export bar */}
+    <div className="grid grid-cols-2 gap-1.5 pt-3 mt-auto border-t border-white/[0.06] flex-shrink-0 [&>div]:contents [&_.btn]:w-full [&_.chip]:w-full [&_.chip]:justify-center">
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <button type="button" onClick={() => setShowComposerTools(true)} className="btn btn-outline-teal btn-sm" title="Stems, MIDI, key/BPM and section re-render">
+          <Layers /> Stems · MIDI
+        </button>
+        {!inReel && (
+        <button
+          type="button"
+          onClick={() => {
+            Object.values(stemAudiosRef.current || {}).forEach((el) => { try { el?.pause(); } catch (e) { } });
+            setIsPlaying(false);
+            setShowReelStudio(true);
+          }}
+          className="btn btn-outline-gold btn-sm"
+          title="Put this song on an Instagram reel or any video, then edit and export"
+        >
+          <Clapperboard /> Create reel
+        </button>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {currentResults.saved_to_cloud ? (
+          <span className="chip chip-green !h-8 !px-3" title="The Master 3D mix is saved in cloud storage">
+            <CheckCircle2 className="w-3.5 h-3.5" /> Saved to cloud
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleSaveToCloud()}
+            disabled={isSavingToCloud}
+            className="btn btn-outline-gold btn-sm"
+            title="Save the Master 3D mix (~2.8 MB) to cloud storage"
+          >
+            {isSavingToCloud ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Cloud />}
+            {isSavingToCloud ? 'Saving…' : 'Save to cloud'}
+          </button>
+        )}
+        <a
+          href={currentResults.master_remastered_wav || `/api/audio/${currentJob.id}/master_wav`}
+          download={`${currentResults.title || 'ReCover_Song'}_Master_3D.wav`}
+          className="btn btn-secondary btn-sm"
+        >
+          <Download className="text-[#635bff]" /> Master WAV
+        </a>
+        <a
+          href={currentResults.master_remastered_mp3 || `/api/audio/${currentJob.id}/master_mp3`}
+          download={`${currentResults.title || 'ReCover_Song'}_Master_3D.mp3`}
+          className="btn btn-secondary btn-sm"
+        >
+          <Download className="text-[#635bff]" /> Master MP3
+        </a>
+      </div>
+    </div>
+      </div>
+  );
 
   return (
     <div className="flex flex-col md:flex-row min-h-[100dvh] md:h-screen w-full text-white overflow-x-clip md:overflow-hidden font-sans select-none">
@@ -1690,205 +1914,7 @@ export default function StudioView({
                     </div>
 
                     {/* RIGHT: every control, always visible */}
-                    <div className="flex flex-col gap-3 min-h-0 min-w-0 lg:overflow-hidden">
-                      <div className="flex flex-col gap-2 flex-shrink-0">
-                        <span className="eyebrow !text-[10px] text-white/40">Listen to</span>
-                        <div className="seg w-fit max-w-full flex-wrap">
-                        {availableStems.map((stem) => (
-                          <button
-                            key={stem.id}
-                            type="button"
-                            onClick={() => selectTrack(stem.id)}
-                            title={stem.hint}
-                            className="seg-item"
-                            data-active={activeTrack === stem.id}
-                            data-tone="gold"
-                          >
-                            {stem.id === 'vocal_arijit' ? `${singerName.split(' ')[0]} solo` : stem.label}
-                          </button>
-                        ))}
-                      </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleToggleAutotune}
-                        disabled={isAutotuning || isCloudOnly}
-                        aria-pressed={autotuneOn}
-                        className={`btn btn-sm ${autotuneOn ? 'btn-outline-teal' : 'btn-secondary'}`}
-                        title={isCloudOnly
-                          ? "This song's vocal stem isn't on the server, so autotune can't be applied"
-                          : autotuneOn
-                            ? 'Autotune is on: in key, steady notes, vibrato on long notes. Click to hear the vocal without it.'
-                            : 'Apply soulful autotune to the vocal'}
-                      >
-                        {isAutotuning ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Waves />}
-                        Autotune {autotuneOn ? 'on' : 'off'}
-                      </button>
-                          {isCloudSaved && (
-                        <span className="chip chip-gold !h-8 !text-[11px] gap-1.5 shrink-0" title="Master 3D is safely backed up to Cloudflare R2 cloud storage">
-                          <Cloud className="w-3.5 h-3.5 text-[#635bff]" /> Cloudflare R2 Master
-                        </span>
-                      )}
-                        </div>
-                      </div>
-
-                      <div className="panel-inset p-3 space-y-3 flex-shrink-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Sliders className="w-4 h-4 text-[#635bff]" />
-                          <h4 className="text-sm font-semibold text-white" style={{ fontFamily: 'var(--font-sans)', letterSpacing: 0 }}>Acoustic rack</h4>
-                          {remixSuccessMsg && (
-                            <span className="chip chip-green animate-fadeIn"><Check className="w-3 h-3" /> Applied</span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => handleApplyRemix({ vocalGainDb: 0, instGainDb: 0, hallReverb: 0, spatialDepth: 0 })}
-                            disabled={isRemixing}
-                            className="btn btn-outline-teal btn-sm"
-                            title="Re-create the Clean Natural mix (no reverb or delay)"
-                          >
-                            <Headphones /> Clean
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleApplyRemix({ vocalGainDb: 2.5, instGainDb: -4.5, hallReverb: 0.05, spatialDepth: 0.03 })}
-                            disabled={isRemixing}
-                            className="btn btn-outline-gold btn-sm"
-                            title="Lush hall reverb and 3D spatial depth enveloping the vocal over the mix"
-                          >
-                            <Sparkles /> 3D
-                          </button>
-                          <button type="button" onClick={() => handleApplyRemix()} disabled={isRemixing} className="btn btn-primary btn-sm" title="Apply the slider values to the master">
-                            {isRemixing ? <span className="ring-loader !w-3.5 !h-3.5" /> : <RefreshCw />} Apply
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                        {[
-                          { label: 'Lead vocal', val: vocalGainDb, set: setVocalGainDb, min: 0, max: 6, step: 0.2, fmt: (v) => `+${v} dB` },
-                          { label: 'Music level', val: instGainDb, set: setInstGainDb, min: -14, max: 0, step: 0.5, fmt: (v) => `${v} dB` },
-                          { label: 'Hall reverb', val: hallReverb, set: setHallReverb, min: 0, max: 0.25, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
-                          { label: 'Spatial depth', val: spatialDepth, set: setSpatialDepth, min: 0, max: 0.15, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
-                        ].map((k) => (
-                          <label key={k.label} className="block">
-                            <div className="flex justify-between text-[11px] mb-1">
-                              <span className="text-white/60">{k.label}</span>
-                              <span className="font-mono font-semibold text-[#635bff]">{k.fmt(k.val)}</span>
-                            </div>
-                            <FillRange value={k.val} min={k.min} max={k.max} step={k.step} onChange={(e) => k.set(parseFloat(e.target.value))} />
-                          </label>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-[11px]">
-                        <span className="text-white/55" title="Optional: master your mix to sound like a finished song">Match a song</span>
-                        <div className="flex items-center gap-1.5">
-                          <label className="btn btn-secondary btn-sm cursor-pointer max-w-[200px]" title="Pick a finished song; Apply masters your mix to its loudness and tone">
-                            <Upload /> <span className="truncate">{referenceSong ? referenceSong.name : 'Choose song'}</span>
-                            <input type="file" accept="audio/*" className="hidden" onChange={(e) => { setReferenceSong(e.target.files?.[0] || null); setClearReference(false); }} />
-                          </label>
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setReferenceSong(null); setClearReference(true); }}>
-                            {clearReference ? 'Removed on Apply' : 'Remove'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                  {/* Results of the quality helpers + Fix this part */}
-                  <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto space-y-2 pr-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {qa.old_song?.on && (
-                        <span className="chip chip-teal !h-8 !px-3" title={`Top end stopped at ${qa.old_song.rolloff_hz} Hz${qa.old_song.mono ? ', mono' : ''}`}>
-                          Old song restored{qa.old_song.speed_fixed ? ` · tape speed ${qa.old_song.tuning_cents > 0 ? '+' : ''}${qa.old_song.tuning_cents}¢ fixed` : ''}
-                        </span>
-                      )}
-                      {qa.best_engine?.lines > 0 && (
-                        <span className="chip !h-8 !px-3" title="Both engines sang the song; each line uses the one with clearer words, truer pitch and no cracks">
-                          Best engine per line · {qa.best_engine.alt_engine === 'seedvc' ? 'Seed-VC' : 'RVC'} on {qa.best_engine.from_alt} of {qa.best_engine.lines}
-                        </span>
-                      )}
-                      {qa.long_notes?.notes > 0 && (
-                        <span className="chip !h-8 !px-3" title="Long held notes sung again with extra quality steps">
-                          {qa.long_notes.notes} long notes polished
-                        </span>
-                      )}
-                      {qa.source_warning && (
-                        <span className="chip chip-rose !h-auto !py-1.5 !px-3 max-w-full whitespace-normal" title={qa.source_warning}>
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {qa.source_warning}
-                        </span>
-                      )}
-                      {qa.range?.warning && (
-                        <span className="chip chip-rose !h-8 !px-3 max-w-full truncate" title={qa.range.warning}>
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Song {qa.range.song} · voice {qa.range.voice}
-                        </span>
-                      )}
-                    </div>
-                    {fixMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{fixMsg}</div>}
-                    {sysInfo?.seedvc_available && (currentResults?.model_name || '') !== 'raw' && (
-                      <button type="button" onClick={useAsVoiceSample} disabled={savingSample || isCloudOnly} className="btn btn-ghost btn-sm !px-2 !h-7 text-[11px]"
-                        title={`If ${singerName} sang the original of this song, use that vocal as the sample Seed-VC copies`}>
-                        {savingSample ? <span className="ring-loader !w-3 !h-3" /> : <Mic />} Use original vocal as {singerName}'s Seed-VC voice
-                      </button>
-                    )}
-                    {sampleMsg && <div className="text-[11px] text-white/55 animate-fadeIn">{sampleMsg}</div>}
-                  </div>
-
-                  {/* Export bar */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-3 mt-auto border-t border-white/[0.06] flex-shrink-0 [&>div]:contents [&_.btn]:w-full [&_.chip]:w-full [&_.chip]:justify-center">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button type="button" onClick={() => setShowComposerTools(true)} className="btn btn-outline-teal btn-sm" title="Stems, MIDI, key/BPM and section re-render">
-                        <Layers /> Stems · MIDI
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          Object.values(stemAudiosRef.current || {}).forEach((el) => { try { el?.pause(); } catch (e) { } });
-                          setIsPlaying(false);
-                          setShowReelStudio(true);
-                        }}
-                        className="btn btn-outline-gold btn-sm"
-                        title="Put this song on an Instagram reel or any video, then edit and export"
-                      >
-                        <Clapperboard /> Create reel
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {currentResults.saved_to_cloud ? (
-                        <span className="chip chip-green !h-8 !px-3" title="The Master 3D mix is saved in cloud storage">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Saved to cloud
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleSaveToCloud()}
-                          disabled={isSavingToCloud}
-                          className="btn btn-outline-gold btn-sm"
-                          title="Save the Master 3D mix (~2.8 MB) to cloud storage"
-                        >
-                          {isSavingToCloud ? <span className="ring-loader !w-3.5 !h-3.5" /> : <Cloud />}
-                          {isSavingToCloud ? 'Saving…' : 'Save to cloud'}
-                        </button>
-                      )}
-                      <a
-                        href={currentResults.master_remastered_wav || `/api/audio/${currentJob.id}/master_wav`}
-                        download={`${currentResults.title || 'ReCover_Song'}_Master_3D.wav`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <Download className="text-[#635bff]" /> Master WAV
-                      </a>
-                      <a
-                        href={currentResults.master_remastered_mp3 || `/api/audio/${currentJob.id}/master_mp3`}
-                        download={`${currentResults.title || 'ReCover_Song'}_Master_3D.mp3`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <Download className="text-[#635bff]" /> Master MP3
-                      </a>
-                    </div>
-                  </div>
-                    </div>
+                    {renderSongControls()}
                   </div>
                 </div>
               )}
@@ -1943,7 +1969,7 @@ export default function StudioView({
                         data-tone="gold"
                         onClick={() => {
                           setCreationCategory('sang_by_me');
-                          if (ingestMethod === 'spotify' || ingestMethod === 'youtube') {
+                          if (ingestMethod === 'spotify' || ingestMethod === 'youtube' || ingestMethod === 'instagram') {
                             setIngestMethod('record');
                           }
                         }}
@@ -1982,6 +2008,7 @@ export default function StudioView({
                                 { id: 'file', label: 'Upload', icon: Upload },
                                 { id: 'spotify', label: 'Spotify', icon: LinkIcon },
                                 { id: 'youtube', label: 'YouTube', icon: Disc },
+                                { id: 'instagram', label: 'Reel', icon: Clapperboard },
                               ]
                           ).map((tab) => {
                             const Icon = tab.icon;
@@ -2113,6 +2140,38 @@ export default function StudioView({
                               </div>
                             )}
                           </>
+                        )}
+
+                        {/* Instagram reel link: convert its sound, then edit the reel with the new song */}
+                        {ingestMethod === 'instagram' && (
+                          <div className="flex-1 panel-inset p-4 flex flex-col justify-center gap-3 animate-fadeIn">
+                            <div className="flex items-center gap-3">
+                              <span className="w-10 h-10 rounded-xl grid place-items-center border bg-[#d62976]/10 border-[#d62976]/25 text-[#d62976]">
+                                <Clapperboard className="w-4 h-4" />
+                              </span>
+                              <div>
+                                <div className="text-sm font-semibold text-white">Instagram reel link</div>
+                                <div className="text-[11px] text-white/45">ReCover re-sings the reel's song, then opens the video editor with it.</div>
+                              </div>
+                            </div>
+                            <div className="field">
+                              <input type="url" placeholder="https://www.instagram.com/reel/…" value={reelUrl} onChange={(e) => setReelUrl(e.target.value)} />
+                              {reelUrl && (
+                                <button type="button" onClick={() => setReelUrl('')} className="text-white/40 hover:text-white cursor-pointer" title="Clear"><X className="w-4 h-4" /></button>
+                              )}
+                            </div>
+                            {reelUrl && !/instagram\.com|instagr\.am/i.test(reelUrl) && (
+                              <span className="text-[11px] text-[#e11d48]">That isn't an Instagram link.</span>
+                            )}
+                            {helperStatus?.online ? (
+                              <span className="self-start chip chip-green"><CheckCircle2 className="w-3 h-3" /> Downloads through your computer ({helperStatus.helper?.name || 'helper'})</span>
+                            ) : (
+                              <button type="button" onClick={() => setShowHelper(true)} className="self-start text-[11px] text-white/40 hover:text-white underline underline-offset-2 cursor-pointer"
+                                title="Instagram often blocks downloads from cloud servers; the helper downloads on your computer instead">
+                                Instagram blocking downloads? Download through your computer
+                              </button>
+                            )}
+                          </div>
                         )}
 
                         {/* Spotify / YouTube link */}
@@ -2495,6 +2554,10 @@ export default function StudioView({
         open={showReelStudio}
         onClose={() => setShowReelStudio(false)}
         job={currentJob}
+        reelId={currentResults?.reel_id || ''}
+        songTrack={reelTrack}
+        audioVersion={audioVersion}
+        songPanel={currentResults && showReelStudio ? renderSongControls(true) : null}
         onOpenHelper={() => setShowHelper(true)}
         helperOnline={!!helperStatus?.online}
       />

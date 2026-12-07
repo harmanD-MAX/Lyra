@@ -444,6 +444,7 @@ def run_pipeline(job_id: str, params: "studio_pipeline.JobParams"):
             "thumbnail": meta_info.get("thumbnail", ""),
             "duration": meta_info.get("duration", 0),
             "uploader": meta_info.get("uploader", ""),
+            "reel_id": meta_info.get("reel_id") or "",
             "singer": target_name,
             "model_name": params.model_name,
             "mode": params.mode,
@@ -542,6 +543,7 @@ async def start_conversion(
     audio_file: Optional[UploadFile] = File(None),
     youtube_url: Optional[str] = Form(None),
     spotify_url: Optional[str] = Form(None),
+    reel_url: Optional[str] = Form(None),
     mode: str = Form("convert"),
     model_name: str = Form("arijit_singh"),
     engine: str = Form("auto"),
@@ -577,7 +579,7 @@ async def start_conversion(
     plain: bool = Form(False),
 ):
     _require_user(request)
-    url = spotify_url or youtube_url
+    url = spotify_url or youtube_url or reel_url
     if not audio_file and not url:
         raise HTTPException(status_code=400, detail="Please provide an audio file, YouTube URL, or Spotify URL.")
     if mode not in ("convert", "my_voice"):
@@ -586,11 +588,12 @@ async def start_conversion(
         raise HTTPException(status_code=400, detail="'Keep my voice (raw)' is only available in My Voice mode.")
 
 
-    source_type = "file" if audio_file else _url_source(url)
+    source_type = "file" if audio_file else ("reel" if reel_url else _url_source(url))
     job_id = job_manager.create_job(metadata={
         "source_type": source_type,
         "youtube_url": youtube_url,
         "spotify_url": spotify_url,
+        "reel_url": reel_url,
         "filename": audio_file.filename if audio_file else None,
         "model_name": model_name,
         "mode": mode,

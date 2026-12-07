@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   X, Upload, Link as LinkIcon, Play, Pause, Scissors, Trash2, Undo2, Redo2, ZoomIn, ZoomOut,
   Music, Film, Type, Crop, Palette, Download, Share2, Wand2, Volume2, VolumeX, Plus, Clapperboard,
-  Copy, Check, SkipBack, Magnet, AlertCircle, Loader2, FileAudio,
+  Copy, Check, SkipBack, Magnet, AlertCircle, Loader2, FileAudio, SlidersHorizontal,
 } from 'lucide-react';
 
 /*
@@ -55,6 +55,7 @@ const LOOKS = [
   { id: 'mono', label: 'B & W', a: { brightness: 0, contrast: 1.12, saturation: 0 } },
 ];
 const TEXT_COLORS = ['#ffffff', '#635bff', '#00a99a', '#e5468f', '#facc15', '#000000'];
+const SONG_TAB = { id: 'song', label: 'Song', icon: SlidersHorizontal };
 const TABS = [
   { id: 'audio', label: 'Audio', icon: Music },
   { id: 'frame', label: 'Frame', icon: Crop },
@@ -108,13 +109,15 @@ function loudestStart(peaks, perSecond, len) {
   return Math.round((bestI / perSecond) * 10) / 10;
 }
 
-function defaultProject(duration, song) {
+function defaultProject(duration, song, { aligned = false, track = 'master' } = {}) {
   const sd = song?.duration || 0;
   const len = Math.min(duration, sd || duration);
-  const start = song ? loudestStart(song.peaks, song.per_second, len) : 0;
+  // aligned: the song was made from this very video, so it starts where the video starts
+  const start = aligned ? 0 : song ? loudestStart(song.peaks, song.per_second, len) : 0;
   return {
     clips: [{ id: uid(), in: 0, out: duration }],
-    songs: sd ? [{ id: uid(), track: 'master', in: start, out: Math.min(sd, start + len), at: 0, volume: 1, fade_in: 0.3, fade_out: Math.min(1.2, len / 4) }] : [],
+    songs: sd ? [{ id: uid(), track, in: start, out: Math.min(sd, start + len), at: 0, volume: 1,
+      fade_in: aligned ? 0 : 0.3, fade_out: aligned ? 0.3 : Math.min(1.2, len / 4) }] : [],
     video: { volume: 0, fade_in: 0, fade_out: 0 },
     canvas: { aspect: '9:16', fit: 'fill', zoom: 1, pan_x: 0, pan_y: 0 },
     adjust: { brightness: 0, contrast: 1, saturation: 1 },
@@ -189,7 +192,8 @@ const Waveform = React.memo(function Waveform({ peaks, perSecond, from, to, widt
   return <canvas ref={ref} style={{ width: Math.min(width, 8000), height }} className="pointer-events-none block" />;
 });
 
-export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnline }) {
+export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnline, reelId = '', songTrack = 'master',
+  audioVersion = 0, songPanel = null }) {
   const jobId = job?.id;
   const results = job?.results || {};
   const songTitle = results.title || job?.metadata?.title || 'My song';
@@ -243,7 +247,9 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
 
   // ---- editor ui ----
   const [selected, setSelected] = useState(null); // {kind: 'clip'|'song'|'text', id}
-  const [tab, setTab] = useState('audio');
+  const [tab, setTab] = useState(songPanel ? 'song' : 'audio');
+  const hasSongPanel = Boolean(songPanel);
+  useEffect(() => { if (open && hasSongPanel) setTab('song'); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [time, setTime] = useState(0);
   const timeRef = useRef(0);
   const [playing, setPlaying] = useState(false);
@@ -298,10 +304,11 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
         .then((d) => { if (alive) setSongs((s) => ({ ...s, [t.id]: d })); })
         .catch(() => { if (alive) setSongs((s) => ({ ...s, [t.id]: { missing: true } })); });
     });
-    // resume the last reel made for this song
+    // resume the reel made with this song (Instagram source), else the last reel made for it
     const last = lsGet(`lyra.reel.${jobId}`);
-    if (last?.reelId) {
-      fetch(`/api/reels/${last.reelId}`)
+    const resumeId = last?.reelId || reelId;
+    if (resumeId) {
+      fetch(`/api/reels/${resumeId}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((m) => {
           if (!alive || !m || m.status !== 'ready') return;
@@ -317,16 +324,45 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
         .catch(() => {});
     }
     return () => { alive = false; };
-  }, [open, jobId, songTitle, setProject]);
+  }, [open, jobId, songTitle, setProject, reelId]);
 
   // default project once the video and the main song are known
   useEffect(() => {
     if (stage !== 'edit' || !reel || project) return;
     if (!songs.master) return;
-    const p = defaultProject(reel.duration, songs.master.missing ? null : songs.master);
+    const aligned = Boolean(reelId && reel.id === reelId);
+    const p = defaultProject(reel.duration, songs.master.missing ? null : songs.master, { aligned, track: aligned ? songTrack : 'master' });
     projectRef.current = p;
     setProjectState(p);
-  }, [stage, reel, project, songs.master]);
+  }, [stage, reel, project, songs.master, reelId, songTrack]);
+
+  // "Listen to" in the Song tab: the reel's song pieces switch to that version of the song
+  useEffect(() => {
+    if (!projectRef.current || !songTrack) return;
+    const p = projectRef.current;
+    if (!p.songs?.some((x) => TRACKS.some((t) => t.id === x.track) && x.track !== songTrack)) return;
+    checkpoint();
+    setProject({ ...p, songs: p.songs.map((x) => (TRACKS.some((t) => t.id === x.track) ? { ...x, track: songTrack } : x)) });
+  }, [songTrack]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the song was re-rendered (acoustic rack, autotune): load the new audio
+  useEffect(() => {
+    if (!open || !jobId || !audioVersion) return undefined;
+    let alive = true;
+    TRACKS.forEach((t) => { delete buffersRef.current[t.id]; });
+    setBuffersReady((b) => {
+      const next = { ...b };
+      TRACKS.forEach((t) => { delete next[t.id]; });
+      return next;
+    });
+    TRACKS.forEach((t) => {
+      fetch(`/api/reels/song/${jobId}/${t.id}?t=${audioVersion}`)
+        .then((r) => (r.ok ? r.json() : { missing: true }))
+        .then((d) => { if (alive) setSongs((s) => ({ ...s, [t.id]: d })); })
+        .catch(() => {});
+    });
+    return () => { alive = false; };
+  }, [audioVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // keep the project for this reel (survives closing the studio)
   useEffect(() => {
@@ -1216,7 +1252,7 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
         {/* side panel */}
         <div className="lg:w-[340px] shrink-0 border-t lg:border-t-0 lg:border-l border-white/[0.07] flex flex-col min-h-0 max-h-[42vh] lg:max-h-none">
           <div className="flex border-b border-white/[0.07] shrink-0">
-            {TABS.map((t) => (
+            {(songPanel ? [SONG_TAB, ...TABS] : TABS).map((t) => (
               <button
                 key={t.id} type="button" onClick={() => setTab(t.id)}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs transition-colors ${tab === t.id ? 'text-[#a39dff] border-b-2 border-[#635bff]' : 'text-white/55 hover:text-white'}`}
@@ -1226,6 +1262,9 @@ export default function ReelStudio({ open, onClose, job, onOpenHelper, helperOnl
             ))}
           </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-5">
+            {tab === 'song' && songPanel && (
+              <div className="reel-song-panel">{songPanel}</div>
+            )}
             {tab === 'audio' && (
               <>
                 <section className="space-y-2.5">

@@ -128,6 +128,31 @@ def download_link(kind: str, url: str, work_dir: str, progress: Callable) -> dic
             "uploader": meta.get("artist") or m.get("uploader") or ""}
 
 
+def ingest_reel(url: str, job_dir: str, progress: Callable) -> dict:
+    """
+    An Instagram reel (or any video link): download it once into a Reel Studio project tied to
+    this song, and take its sound as the song to convert. The finished song then opens in Reel
+    Studio on the same video, already lined up from the start.
+    """
+    import reel_studio
+    outputs = os.path.dirname(os.path.abspath(job_dir))
+    job_id = os.path.basename(os.path.abspath(job_dir))
+    rid, rdir = reel_studio.new_reel(outputs, job_id)
+    progress(6, "Downloading the reel...")
+    m = reel_studio.import_video(rdir, url=url)
+    if m.get("status") != "ready":
+        raise RuntimeError(m.get("message") or "Could not download the reel")
+    video = os.path.join(rdir, m["source"])
+    out = os.path.join(job_dir, "input_audio.wav")
+    proc = subprocess.run(["ffmpeg", "-y", "-i", video, "-vn", "-ar", "44100", "-ac", "2", out],
+                          capture_output=True, text=True)
+    if proc.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) < 1000:
+        raise RuntimeError("This reel has no sound to convert.")
+    progress(12, "Got the reel's audio")
+    return {"audio_path": out, "title": (m.get("title") or "Instagram reel")[:80], "thumbnail": "",
+            "duration": m.get("duration", 0), "uploader": m.get("uploader", ""), "reel_id": rid}
+
+
 def ingest(source_type: str, file_path: Optional[str], url: Optional[str], work_dir: str,
            name: str, progress: Callable) -> dict:
     """Bring any source to a 44.1 kHz stereo WAV. Returns {"audio_path", meta...}."""
@@ -719,8 +744,11 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     target_name = "Your Voice" if is_raw else model_info["name"]
 
     progress(5, f"Starting Lyra pipeline ({'My Voice' if p.mode == 'my_voice' else 'Convert'} → {target_name})...")
-    src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
-    meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader")}
+    if p.source_type == "reel":
+        src = ingest_reel(p.url, job_dir, progress)
+    else:
+        src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
+    meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader", "reel_id")}
 
     # 0. Old song mode: detect an old recording and put it back at standard tuning
     vintage = None
