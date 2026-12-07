@@ -181,9 +181,11 @@ def download_video(url: str, rdir: str) -> dict:
         msg = str(e)
         low = msg.lower()
         if "instagram" in url.lower() and "proxy" not in low and any(
-                k in low for k in ("login", "cookie", "rate-limit", "rate limit", "private", "401")):
-            raise RuntimeError("Instagram blocked this server's download. Start the Lyra download helper on your "
-                               "computer (links then download there), or upload the video file instead.")
+                k in low for k in ("login", "cookie", "rate-limit", "rate limit", "private", "401", "429",
+                                   "too many requests")):
+            raise RuntimeError("Instagram is refusing downloads from this server right now (it limits cloud "
+                               "servers). Start the download helper on your computer (links then download there), "
+                               "or save the reel to your phone/computer and upload the video file instead.")
         raise RuntimeError(f"Could not download this video: {msg[-300:]}")
     if info and info.get("entries"):
         info = next((e for e in info["entries"] if e), info)  # carousel: first video

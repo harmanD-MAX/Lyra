@@ -33,6 +33,13 @@ class JobManager:
                     self._jobs = json.load(f)
             except Exception:
                 self._jobs = {}
+            # a song that was being made when the server stopped will never finish: say so
+            for job in self._jobs.values():
+                if job.get("status") in ("queued", "processing"):
+                    job["status"] = "error"
+                    job["error"] = ("ReCover restarted while making this song (the server ran out of memory "
+                                    "or was stopped). Please convert it again.")
+                    job["message"] = job["error"]
 
     def _save(self):
         try:

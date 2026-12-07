@@ -93,9 +93,15 @@ cd "$ROOT_DIR/backend"
 rm -f /tmp/uvicorn.log /tmp/cloudflared.log /tmp/lt.log
 python3 -m uvicorn app:app --host 127.0.0.1 --port 8000 > /tmp/uvicorn.log 2>&1 &
 SERVER_PID=$!
+RESTARTS=0
+# memory log: when the server is killed for running out of RAM, the last lines show what was using it
+( while true; do echo "$(date +%H:%M:%S) $(free -m | awk '/Mem:/{print "RAM used "$3" MB of "$2" MB"}') \
+  | top: $(ps -eo rss,comm --sort=-rss | awk 'NR>1 && NR<=4{printf "%s %d MB; ", $2, $1/1024}')"; sleep 15; done ) > /tmp/mem.log 2>&1 &
+MEM_PID=$!
 TUNNEL_PID=""
 
 cleanup() {
+  [ -n "${MEM_PID:-}" ] && kill "$MEM_PID" 2>/dev/null || true
   [ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2>/dev/null || true
   [ -n "${TUNNEL_PID:-}" ] && kill "$TUNNEL_PID" 2>/dev/null || true
   pkill -9 -f "cloudflared tunnel" 2>/dev/null || true
@@ -193,8 +199,29 @@ start_tunnel() {
 }
 start_tunnel
 
-# keep tunnel alive and display URL as soon as available
-while kill -0 "$SERVER_PID" 2>/dev/null; do
+# keep tunnel alive and display URL as soon as available; restart the backend if it dies
+while true; do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    RESTARTS=$((RESTARTS + 1))
+    echo ""
+    if dmesg 2>/dev/null | tail -n 20 | grep -qi "out of memory\|killed process"; then
+      echo "⚠️  The backend ran out of memory (RAM) and was stopped by the system."
+    else
+      echo "⚠️  The backend stopped."
+    fi
+    echo "   Memory just before: $(tail -n 2 /tmp/mem.log 2>/dev/null | tr '\n' ' ')"
+    echo "   Last server lines:"; tail -n 6 /tmp/uvicorn.log 2>/dev/null | sed 's/^/     /'
+    if [ "$RESTARTS" -gt 5 ]; then
+      echo "❌ Backend stopped 5 times; not restarting again. Re-run this cell."
+      break
+    fi
+    echo "🔄 Restarting the backend (same link, keep this tab)..."
+    cp /tmp/uvicorn.log "/tmp/uvicorn.crash$RESTARTS.log" 2>/dev/null || true
+    python3 -m uvicorn app:app --host 127.0.0.1 --port 8000 > /tmp/uvicorn.log 2>&1 &
+    SERVER_PID=$!
+    for i in {1..60}; do curl -s http://127.0.0.1:8000/api/info >/dev/null 2>&1 && break; sleep 2; done
+    echo "✅ Backend is back. The song that was running is marked as failed; convert it again."
+  fi
   if [ -z "$URL" ]; then
     if [ -f /tmp/cloudflared.log ]; then
       URL=$(grep -oE "https://[a-zA-Z0-9-]+\.trycloudflare\.com" /tmp/cloudflared.log 2>/dev/null | head -n 1 || true)

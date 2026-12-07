@@ -541,6 +541,7 @@ def _url_source(url: Optional[str]) -> Optional[str]:
 async def start_conversion(
     request: Request,
     audio_file: Optional[UploadFile] = File(None),
+    reel_video: Optional[UploadFile] = File(None),
     youtube_url: Optional[str] = Form(None),
     spotify_url: Optional[str] = Form(None),
     reel_url: Optional[str] = Form(None),
@@ -580,7 +581,9 @@ async def start_conversion(
 ):
     _require_user(request)
     url = spotify_url or youtube_url or reel_url
-    if not audio_file and not url:
+    if reel_video:
+        url = None
+    if not audio_file and not url and not reel_video:
         raise HTTPException(status_code=400, detail="Please provide an audio file, YouTube URL, or Spotify URL.")
     if mode not in ("convert", "my_voice"):
         raise HTTPException(status_code=400, detail="mode must be 'convert' or 'my_voice'")
@@ -588,7 +591,7 @@ async def start_conversion(
         raise HTTPException(status_code=400, detail="'Keep my voice (raw)' is only available in My Voice mode.")
 
 
-    source_type = "file" if audio_file else ("reel" if reel_url else _url_source(url))
+    source_type = "file" if audio_file else ("reel" if (reel_url or reel_video) else _url_source(url))
     job_id = job_manager.create_job(metadata={
         "source_type": source_type,
         "youtube_url": youtube_url,
@@ -604,7 +607,8 @@ async def start_conversion(
     params = studio_pipeline.JobParams(
         mode=mode,
         source_type=source_type,
-        file_path=_save_upload(audio_file, job_id) if audio_file else None,
+        file_path=(_save_upload(audio_file, job_id) if audio_file
+                   else _save_upload(reel_video, f"{job_id}_reel") if reel_video else None),
         url=None if audio_file else url,
         model_name=model_name,
         engine=engine if engine in ("auto", "rvc", "seedvc") else "auto",

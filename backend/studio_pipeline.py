@@ -128,7 +128,7 @@ def download_link(kind: str, url: str, work_dir: str, progress: Callable) -> dic
             "uploader": meta.get("artist") or m.get("uploader") or ""}
 
 
-def ingest_reel(url: str, job_dir: str, progress: Callable) -> dict:
+def ingest_reel(url: Optional[str], job_dir: str, progress: Callable, upload_path: Optional[str] = None) -> dict:
     """
     An Instagram reel (or any video link): download it once into a Reel Studio project tied to
     this song, and take its sound as the song to convert. The finished song then opens in Reel
@@ -138,8 +138,8 @@ def ingest_reel(url: str, job_dir: str, progress: Callable) -> dict:
     outputs = os.path.dirname(os.path.abspath(job_dir))
     job_id = os.path.basename(os.path.abspath(job_dir))
     rid, rdir = reel_studio.new_reel(outputs, job_id)
-    progress(6, "Downloading the reel...")
-    m = reel_studio.import_video(rdir, url=url)
+    progress(6, "Reading the reel video..." if upload_path else "Downloading the reel...")
+    m = reel_studio.import_video(rdir, url=None if upload_path else url, upload_path=upload_path)
     if m.get("status") != "ready":
         raise RuntimeError(m.get("message") or "Could not download the reel")
     video = os.path.join(rdir, m["source"])
@@ -745,7 +745,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
 
     progress(5, f"Starting Lyra pipeline ({'My Voice' if p.mode == 'my_voice' else 'Convert'} → {target_name})...")
     if p.source_type == "reel":
-        src = ingest_reel(p.url, job_dir, progress)
+        src = ingest_reel(p.url, job_dir, progress, upload_path=p.file_path)
     else:
         src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
     meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader", "reel_id")}

@@ -197,6 +197,8 @@ export default function StudioView({
   const [showReelStudio, setShowReelStudio] = useState(false);
   // Instagram reel as the source: the converted song opens in Reel Studio on that same video
   const [reelUrl, setReelUrl] = useState('');
+  const [reelVideo, setReelVideo] = useState(null);           // or the reel's video file, uploaded
+  const reelLinkOk = /instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i.test(reelUrl);
   const [openReelWhenDone, setOpenReelWhenDone] = useState(false);
   const [reelTrack, setReelTrack] = useState('master');      // which version of the song the reel uses
   const [audioVersion, setAudioVersion] = useState(0);       // bumps when the song is re-rendered (rack, autotune)
@@ -1159,7 +1161,7 @@ export default function StudioView({
     setOpenReelWhenDone(ingestMethod === 'instagram');
 
     onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, // quality helpers always run on their own: old-song restore, best engine per line, expression
-      vintage: 'auto', expression: true, bothEngines: 'auto', plain: plainConversion, reelUrl: reelUrl.trim() });
+      vintage: 'auto', expression: true, bothEngines: 'auto', plain: plainConversion, reelUrl: reelUrl.trim(), reelVideo });
   };
 
   // Check if current input method has a valid song selected
@@ -1167,7 +1169,7 @@ export default function StudioView({
     (ingestMethod === 'file' && audioFile) ||
     (ingestMethod === 'spotify' && spotifyUrl && spotifyUrl.trim()) ||
     (ingestMethod === 'youtube' && youtubeUrl && youtubeUrl.trim()) ||
-    (ingestMethod === 'instagram' && /instagram\.com|instagr\.am/i.test(reelUrl)) ||
+    (ingestMethod === 'instagram' && (reelVideo || reelLinkOk)) ||
     (ingestMethod === 'record' && audioFile)
   );
 
@@ -2160,9 +2162,27 @@ export default function StudioView({
                                 <button type="button" onClick={() => setReelUrl('')} className="text-white/40 hover:text-white cursor-pointer" title="Clear"><X className="w-4 h-4" /></button>
                               )}
                             </div>
-                            {reelUrl && !/instagram\.com|instagr\.am/i.test(reelUrl) && (
-                              <span className="text-[11px] text-[#e11d48]">That isn't an Instagram link.</span>
+                            {reelUrl && !reelLinkOk && (
+                              <span className="text-[11px] text-[#e11d48]">
+                                {/instagram\.com\/direct\//i.test(reelUrl)
+                                  ? "That's a chat link (instagram.com/direct/...). Open the reel itself, tap Share → Copy link."
+                                  : 'Paste a reel or post link, like instagram.com/reel/...'}
+                              </span>
                             )}
+                            <div className="flex items-center gap-2 text-[11px] text-white/45">
+                              <span className="h-px flex-1 bg-[#0a2540]/10" /> or <span className="h-px flex-1 bg-[#0a2540]/10" />
+                            </div>
+                            <label className="flex items-center gap-3 rounded-xl border border-dashed border-[#0a2540]/15 bg-[#ffffff]/70 px-3 py-2.5 cursor-pointer hover:border-[#d62976]/50">
+                              <Upload className="w-4 h-4 text-[#d62976] shrink-0" />
+                              <span className="min-w-0 flex-1 text-xs">
+                                <span className="block font-semibold text-white truncate">{reelVideo ? reelVideo.name : 'Upload the reel video'}</span>
+                                <span className="block text-white/45">{reelVideo ? `${(reelVideo.size / 1e6).toFixed(1)} MB · used instead of the link` : 'Saved the reel? MP4 or MOV, under 100 MB. Always works.'}</span>
+                              </span>
+                              {reelVideo && (
+                                <button type="button" onClick={(e) => { e.preventDefault(); setReelVideo(null); }} className="text-white/40 hover:text-white" title="Remove"><X className="w-4 h-4" /></button>
+                              )}
+                              <input type="file" accept="video/*,.mp4,.mov,.webm" className="hidden" onChange={(e) => { setReelVideo(e.target.files?.[0] || null); e.target.value = ''; }} />
+                            </label>
                             {helperStatus?.online ? (
                               <span className="self-start chip chip-green"><CheckCircle2 className="w-3 h-3" /> Downloads through your computer ({helperStatus.helper?.name || 'helper'})</span>
                             ) : (

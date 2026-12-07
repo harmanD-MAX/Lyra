@@ -272,8 +272,8 @@ export default function App() {
       setErrorMsg('Please paste a valid YouTube song URL.');
       return;
     }
-    if (activeMode === 'instagram' && !(options.reelUrl || '').trim()) {
-      setErrorMsg('Please paste an Instagram reel link.');
+    if (activeMode === 'instagram' && !options.reelVideo && !(options.reelUrl || '').trim()) {
+      setErrorMsg('Paste an Instagram reel link or upload the reel video.');
       return;
     }
     if (activeMode === 'spotify' && !spotifyUrl.trim()) {
@@ -292,7 +292,8 @@ export default function App() {
     } else if (activeMode === 'spotify') {
       formData.append('spotify_url', spotifyUrl.trim());
     } else if (activeMode === 'instagram') {
-      formData.append('reel_url', options.reelUrl.trim());
+      if (options.reelVideo) formData.append('reel_video', options.reelVideo);
+      else formData.append('reel_url', options.reelUrl.trim());
     }
 
     const c = creative;
