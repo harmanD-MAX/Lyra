@@ -37,7 +37,7 @@ import resources
 import separation
 import studio_pipeline
 import seedvc_voice
-import titan_rvc
+import rvc_imports
 import voices
 import reel_studio
 import helper_bridge
@@ -862,58 +862,64 @@ async def seedvc_voice_upload(model_id: str, files: list[UploadFile] = File(...)
 async def seedvc_voice_stop(model_id: str):
     seedvc_voice.stop(_seedvc_voice_or_404(model_id))
     return seedvc_voice.status(model_id)
-
-
 # ---------------------------------------------------------------------------
-# TITAN RVC: a smoother RVC model trained on the singer's Seed-VC clips (see titan_rvc.py)
+# Imported RVC models for a built-in singer (see rvc_imports.py)
 # ---------------------------------------------------------------------------
 
-@app.get("/api/titan/{model_id}")
-async def titan_status(model_id: str):
+def _rvc_imports_call(fn, *args):
     try:
-        return titan_rvc.status(model_id)
+        return fn(*args)
     except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown voice")
+        raise HTTPException(status_code=404, detail="Unknown voice or model")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@app.post("/api/titan/{model_id}/train")
-async def titan_train(model_id: str, request: Request):
-    """Body: {preset?: standard|best, restart?}."""
-    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+@app.get("/api/rvc_models/{model_id}")
+async def rvc_models_list(model_id: str):
+    return _rvc_imports_call(rvc_imports.list_models, model_id)
+
+
+@app.post("/api/rvc_models/{model_id}/import_url")
+async def rvc_models_import_url(model_id: str, request: Request):
+    body = await request.json()
+    def run():
+        added = rvc_imports.import_url(model_id, body.get("url", ""), (body.get("name") or "").strip()[:60])
+        rvc_imports.set_active(model_id, added["id"])
+        return {"added": added, **rvc_imports.list_models(model_id)}
+    return await asyncio.get_running_loop().run_in_executor(None, _rvc_imports_call, run)
+
+
+@app.post("/api/rvc_models/{model_id}/upload")
+async def rvc_models_upload(model_id: str, files: list[UploadFile] = File(...), name: str = Form("")):
+    saved = [(_save_upload(f, f"rvcimp_{int(time.time() * 1000)}_{i}"), f.filename) for i, f in enumerate(files)]
+    def run():
+        added = rvc_imports.import_files(model_id, saved, name.strip()[:60])
+        rvc_imports.set_active(model_id, added["id"])
+        return {"added": added, **rvc_imports.list_models(model_id)}
     try:
-        return titan_rvc.start(model_id, preset=str(body.get("preset") or "standard"), restart=bool(body.get("restart")))
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown voice")
-    except RuntimeError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        return await asyncio.get_running_loop().run_in_executor(None, _rvc_imports_call, run)
+    finally:
+        for p, _ in saved:
+            try:
+                os.remove(p)
+            except Exception:
+                pass
 
 
-@app.post("/api/titan/{model_id}/use_now")
-async def titan_use_now(model_id: str):
-    try:
-        return await asyncio.get_running_loop().run_in_executor(None, titan_rvc.use_now, model_id)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown voice")
-    except RuntimeError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+@app.post("/api/rvc_models/{model_id}/use")
+async def rvc_models_use(model_id: str, request: Request):
+    body = await request.json()
+    return _rvc_imports_call(rvc_imports.set_active, model_id, str(body.get("id") or "original"))
 
 
-@app.post("/api/titan/{model_id}/enable")
-async def titan_enable(model_id: str, request: Request):
-    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
-    try:
-        return titan_rvc.set_enabled(model_id, bool(body.get("on", True)))
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown voice")
+@app.delete("/api/rvc_models/{model_id}/{mid}")
+async def rvc_models_delete(model_id: str, mid: str):
+    return _rvc_imports_call(rvc_imports.delete, model_id, mid)
 
 
-@app.post("/api/titan/{model_id}/stop")
-async def titan_stop(model_id: str):
-    try:
-        titan_rvc.stop(model_id)
-        return titan_rvc.status(model_id)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown voice")
+rvc_imports.remove_titan_leftovers(audio_processor.MODELS_ROOT)
+
 
 @app.get("/api/storage")
 async def storage_status():
@@ -1791,7 +1797,6 @@ async def get_available_models():
             "has_index": os.path.exists(idx_path),
             "index_size_mb": round(os.path.getsize(idx_path)/(1024*1024), 2) if os.path.exists(idx_path) else 0,
             "kind": "singer",
-            "rvc_titan": bool(audio_processor.resolve_model_info(m["id"]).get("rvc_titan")),
         })
     for v in voices.list_custom_voices():
         models_list.append({

@@ -170,44 +170,6 @@ def _download_pretrained(name: str) -> Optional[str]:
         return None
 
 
-# TITAN: a stronger RVC v2 starting point (blaise-tk/TITAN on Hugging Face, used by Applio).
-# Same network shape as RVC v2, trained on far more singing, so fine-tunes come out smoother
-# with fewer cracks. File names are looked up in the repo at download time.
-TITAN_REPO = "blaise-tk/TITAN"
-
-
-def _download_titan(kind: str, sr_tag: str) -> Optional[str]:
-    """kind 'G' or 'D', sr_tag like '48k'. Returns a local path or None."""
-    import re
-    os.makedirs(PRETRAINED_DIR, exist_ok=True)
-    dest = os.path.join(PRETRAINED_DIR, f"TITAN-{kind}-{sr_tag}.pth")
-    if os.path.exists(dest) and os.path.getsize(dest) > 1_000_000:
-        return dest
-    names = []
-    try:
-        from huggingface_hub import list_repo_files
-        names = list_repo_files(TITAN_REPO)
-    except Exception as e:
-        logger.warning(f"Could not list {TITAN_REPO} ({e}); trying the usual file name")
-    if not names:
-        names = [f"models/medium/{sr_tag}/pretrained/{kind}-f0{sr_tag}-TITAN-Medium.pth"]
-
-    def ok(n):
-        b = os.path.basename(n)
-        return b.endswith(".pth") and re.match(rf"{kind}[-_]", b) and sr_tag in b and "titan" in n.lower()
-    cands = sorted([n for n in names if ok(n)], key=lambda n: (0 if "medium" in n.lower() else 1, len(n)))
-    for name in cands:
-        try:
-            url = f"https://huggingface.co/{TITAN_REPO}/resolve/main/{name}"
-            logger.info(f"Downloading TITAN {kind} {sr_tag}: {name}")
-            urllib.request.urlretrieve(url, dest + ".part")
-            os.replace(dest + ".part", dest)
-            return dest
-        except Exception as e:
-            logger.warning(f"TITAN download failed for {name}: {e}")
-    return None
-
-
 class _Mel:
     def __init__(self, cfg: dict, device):
         import librosa
@@ -262,8 +224,7 @@ def _kl_loss(z_p, logs_q, m_p, logs_p, z_mask):
     return (kl * z_mask).sum() / z_mask.sum()
 
 
-def build_models(cfg: dict, device, use_pretrained: bool = True, pretrain: str = "rvc"):
-    """pretrain: 'rvc' (original RVC v2) or 'titan'. Falls back to 'rvc' if TITAN does not fit."""
+def build_models(cfg: dict, device, use_pretrained: bool = True):
     sr_tag = f"{cfg['data']['sampling_rate'] // 1000}k"
     import torch
     from infer.module.models import MultiPeriodDiscriminatorV2, SynthesizerTrnMs768NSFsid
@@ -292,16 +253,7 @@ def build_models(cfg: dict, device, use_pretrained: bool = True, pretrain: str =
             return len(fits), len(own)
 
         used = None
-        if pretrain == "titan":
-            g, d = _download_titan("G", sr_tag), _download_titan("D", sr_tag)
-            if g and d:
-                try:
-                    load(net_g, g)
-                    load(net_d, d)
-                    used = "titan"
-                except Exception as e:
-                    logger.warning(f"TITAN pretrain does not fit this model ({e}); using the RVC v2 pretrain")
-        if used is None:
+        for _ in (0,):
             for net, name in ((net_g, f"f0G{sr_tag}.pth"), (net_d, f"f0D{sr_tag}.pth")):
                 path = _download_pretrained(name)
                 if path:
@@ -321,7 +273,7 @@ class TrainingStopped(Exception):
 
 def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None, use_pretrained: bool = True,
           progress: Callable[[float, dict], None] = lambda p, info: None, seed: int = 1234,
-          sample_rate: int = SR, pretrain: str = "rvc", ckpt_path: Optional[str] = None,
+          sample_rate: int = SR, ckpt_path: Optional[str] = None,
           save_every: int = 0, should_stop: Optional[Callable[[], bool]] = None, multi_gpu: bool = False):
     """
     ckpt_path + save_every: save the full training state every `save_every` steps and continue
@@ -355,7 +307,7 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
             resume = torch.load(ckpt_path, map_location="cpu")
         except Exception as e:
             logger.warning(f"Could not read the saved training state ({e}); starting over")
-    net_g, net_d = build_models(cfg, device, use_pretrained and resume is None, pretrain)
+    net_g, net_d = build_models(cfg, device, use_pretrained and resume is None)
     mel = _Mel(cfg, device)
     optim_g = torch.optim.AdamW(net_g.parameters(), tc["learning_rate"], betas=tc["betas"], eps=tc["eps"])
     optim_d = torch.optim.AdamW(net_d.parameters(), tc["learning_rate"], betas=tc["betas"], eps=tc["eps"])
@@ -517,19 +469,6 @@ def export_checkpoint(net_g, cfg: dict, path: str, name: str) -> str:
     }
     torch.save(ckpt, path)
     return path
-
-
-def export_from_state(state_path: str, sample_rate: int, path: str, name: str) -> int:
-    """Turn a saved training state (see train(ckpt_path=...)) into a usable model. Returns its step."""
-    import torch
-    state = torch.load(state_path, map_location="cpu")
-    cfg = _load_config(sample_rate)
-
-    class _G:  # export_checkpoint only needs state_dict()
-        def state_dict(self):
-            return state["g"]
-    export_checkpoint(_G(), cfg, path, name)
-    return int(state.get("step", 0))
 
 
 def build_index(items: List[dict], path: str) -> Optional[str]:

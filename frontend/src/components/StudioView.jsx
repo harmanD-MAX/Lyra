@@ -16,7 +16,8 @@ import ComposerTools from './ComposerTools';
 import ReelStudio from './ReelStudio';
 import DownloadHelper, { useHelperStatus } from './DownloadHelper';
 import ClassicSpectrum from './ClassicSpectrum';
-import SeedVCTrainer, { useSeedvcVoice, useTitan } from './SeedVCTrainer';
+import SeedVCTrainer, { useSeedvcVoice } from './SeedVCTrainer';
+import RvcModels from './RvcModels';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
 
 const GOLD = '#635bff';
@@ -216,10 +217,17 @@ export default function StudioView({
   const [creationCategory, setCreationCategory] = useState(mode === 'record' || mode === 'my_voice' ? 'sang_by_me' : 'cover');
   // Chosen neural engine for conversion: 'rvc' | 'seedvc'
   const [selectedEngine, setSelectedEngine] = useState('rvc');
-  // a TITAN RVC model trained for this singer: RVC becomes the main engine (status polled like Seed-VC's)
-  const [titan] = useTitan(selectedModel, selectedModel && selectedModel !== 'raw', 10000);
-  const titanReady = !!titan?.installed && titan?.enabled !== false;
-  useEffect(() => { if (titanReady) setSelectedEngine('rvc'); }, [titanReady, selectedModel]);
+  // ready-made RVC models imported for this singer (rvc_imports.py): which one is in use
+  const [showRvcModels, setShowRvcModels] = useState(false);
+  const [rvcModels, setRvcModels] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setRvcModels(null);
+    if (!selectedModel || selectedModel === 'raw') return undefined;
+    fetch(`/api/rvc_models/${selectedModel}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (alive) setRvcModels(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, [selectedModel, showRvcModels]);
+  const rvcImport = rvcModels && rvcModels.active !== 'original' ? rvcModels.models.find((m) => m.id === rvcModels.active) : null;
   // Is Seed-VC really ready for the chosen singer? Checked again every 20 s until it is
   // (it may still be installing in the background on Kaggle).
   const [engineInfo, setEngineInfo] = useState(null);
@@ -2304,7 +2312,7 @@ export default function StudioView({
                         <span className="eyebrow text-white/45"><span className="text-[#635bff]">03</span> Engine & pitch</span>
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
                           {[
-                            { id: 'rvc', name: titanReady ? 'RVC · TITAN' : 'RVC v2', sub: titanReady ? 'Smooth, airy · 48 kHz' : 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
+                            { id: 'rvc', name: 'RVC v2', sub: rvcImport ? `Model: ${rvcImport.name}` : 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
                             { id: 'seedvc', name: 'Seed-VC', sub: 'Clear lyrics · 44.1 kHz', icon: Waves, color: TEAL },
                           ].map((en) => {
                             const blocked = (en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown')
@@ -2337,20 +2345,9 @@ export default function StudioView({
                             );
                           })}
                         </div>
-                        {titan && !(titan.running || titan.installed || titan.state === 'error' || titan.state === 'stopped') && titan.clips > 0 && (
-                          <button type="button" onClick={() => setShowSeedvcTrainer(true)} className="mt-1.5 block text-[11px] font-medium text-[#635bff] underline">
-                            New: train a smoother TITAN RVC model for this voice →
-                          </button>
-                        )}
-                        {titan && (titan.running || titan.installed || titan.state === 'error' || titan.state === 'stopped') && (
-                          <button type="button" onClick={() => setShowSeedvcTrainer(true)}
-                            className={`mt-1.5 flex items-center gap-1.5 text-[11px] underline text-left ${titan.state === 'error' && !titan.running ? 'text-[#e11d48] font-medium' : titan.running ? 'text-[#635bff] font-medium' : 'text-white/45 hover:text-[#635bff]'}`}>
-                            {titan.running && <span className="ring-loader !w-2.5 !h-2.5 !border inline-block" />}
-                            {titan.running
-                              ? `TITAN training ${Math.round(titan.progress || 0)}%${titan.eta_seconds ? ` · about ${titan.eta_seconds >= 3600 ? `${Math.floor(titan.eta_seconds / 3600)} h ` : ''}${Math.round((titan.eta_seconds % 3600) / 60)} min left` : ''}`
-                              : titan.state === 'error' ? `TITAN training failed: ${titan.message || 'see details'}`
-                                : titan.state === 'stopped' && !titan.installed ? `TITAN training paused at step ${titan.saved_step || 0} · continue`
-                                  : 'RVC · TITAN trained on this voice · train again'}
+                        {rvcModels && (
+                          <button type="button" onClick={() => setShowRvcModels(true)} className="mt-1.5 block text-[11px] text-white/45 hover:text-[#635bff] underline text-left">
+                            RVC model: {rvcImport ? rvcImport.name : 'original'} · try a ready-made model
                           </button>
                         )}
                         {engineInfo?.seedvc_installed && selectedModel !== 'raw' && seedvcState === 'ready' && !seedvcTraining?.running && (
@@ -2410,6 +2407,8 @@ export default function StudioView({
         isPersonal={isPersonal}
         onDeleted={() => { setShowSeedvcTrainer(false); setSelectedModel('arijit_singh'); onVoicesChanged?.(); }}
       />
+
+      <RvcModels open={showRvcModels} onClose={() => setShowRvcModels(false)} modelId={selectedModel} singerName={voiceName} />
 
       {/* Save-to-cloud confirmation */}
       {showCloudModal && (

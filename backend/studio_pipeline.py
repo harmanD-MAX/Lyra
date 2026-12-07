@@ -438,12 +438,12 @@ def _render(source: str, out_name: str, job_dir: str, p: "JobParams", model_info
         r = audio_processor.convert_voice(**kw)
     except Exception as e_rvc:
         original = audio_processor.AVAILABLE_MODELS.get(p.model_name)
-        if not (model_info or {}).get("rvc_titan") or not original:
+        if not (model_info or {}).get("rvc_import") or not original:
             raise
-        # the TITAN model failed: sing with the singer's original RVC model instead of failing the song
-        logger.warning(f"TITAN RVC model failed ({e_rvc}); using the original RVC model")
+        # the imported model failed: sing with the singer's original RVC model instead of failing the song
+        logger.warning(f"Imported RVC model failed ({e_rvc}); using the original RVC model")
         if progress:
-            progress(74, "TITAN model failed for this song; using the original RVC model...")
+            progress(74, "The imported model failed for this song; using the original RVC model...")
         audio_processor.unload_vc_cache()
         r = audio_processor.convert_voice(**kw, info_override=original)
     return {"path": r["path"], "f0": r["f0"], "fps": r["fps"], "engine": "rvc" if r["engine"] == "rvc" else r["engine"]}

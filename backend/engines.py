@@ -112,8 +112,6 @@ def choose_engine(model_info: dict, requested: str = "auto") -> tuple:
     opts = engine_options(model_info)
     if requested in opts and opts[requested]:
         return requested, "chosen in settings"
-    if model_info.get("rvc_titan") and opts["rvc"]:
-        return "rvc", "TITAN RVC model trained for this voice"
     bench = read_engine_choices().get(model_info["id"])
     if bench and opts.get(bench["engine"]):
         return bench["engine"], "benchmark winner for this voice"
