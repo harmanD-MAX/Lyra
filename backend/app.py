@@ -37,7 +37,6 @@ import resources
 import separation
 import studio_pipeline
 import seedvc_voice
-import rvc_imports
 import voices
 import reel_studio
 import helper_bridge
@@ -862,63 +861,18 @@ async def seedvc_voice_upload(model_id: str, files: list[UploadFile] = File(...)
 async def seedvc_voice_stop(model_id: str):
     seedvc_voice.stop(_seedvc_voice_or_404(model_id))
     return seedvc_voice.status(model_id)
-# ---------------------------------------------------------------------------
-# Imported RVC models for a built-in singer (see rvc_imports.py)
-# ---------------------------------------------------------------------------
-
-def _rvc_imports_call(fn, *args):
+def _remove_titan_leftovers():
+    """TITAN training was removed: free the space its files used on the server."""
     try:
-        return fn(*args)
-    except KeyError:
-        raise HTTPException(status_code=404, detail="Unknown voice or model")
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        for name in os.listdir(audio_processor.MODELS_ROOT):
+            d = os.path.join(audio_processor.MODELS_ROOT, name, "rvc_titan")
+            if os.path.isdir(d):
+                shutil.rmtree(d, ignore_errors=True)
+    except Exception as e:
+        logger.warning(f"TITAN cleanup skipped: {e}")
 
 
-@app.get("/api/rvc_models/{model_id}")
-async def rvc_models_list(model_id: str):
-    return _rvc_imports_call(rvc_imports.list_models, model_id)
-
-
-@app.post("/api/rvc_models/{model_id}/import_url")
-async def rvc_models_import_url(model_id: str, request: Request):
-    body = await request.json()
-    def run():
-        added = rvc_imports.import_url(model_id, body.get("url", ""), (body.get("name") or "").strip()[:60])
-        rvc_imports.set_active(model_id, added["id"])
-        return {"added": added, **rvc_imports.list_models(model_id)}
-    return await asyncio.get_running_loop().run_in_executor(None, _rvc_imports_call, run)
-
-
-@app.post("/api/rvc_models/{model_id}/upload")
-async def rvc_models_upload(model_id: str, files: list[UploadFile] = File(...), name: str = Form("")):
-    saved = [(_save_upload(f, f"rvcimp_{int(time.time() * 1000)}_{i}"), f.filename) for i, f in enumerate(files)]
-    def run():
-        added = rvc_imports.import_files(model_id, saved, name.strip()[:60])
-        rvc_imports.set_active(model_id, added["id"])
-        return {"added": added, **rvc_imports.list_models(model_id)}
-    try:
-        return await asyncio.get_running_loop().run_in_executor(None, _rvc_imports_call, run)
-    finally:
-        for p, _ in saved:
-            try:
-                os.remove(p)
-            except Exception:
-                pass
-
-
-@app.post("/api/rvc_models/{model_id}/use")
-async def rvc_models_use(model_id: str, request: Request):
-    body = await request.json()
-    return _rvc_imports_call(rvc_imports.set_active, model_id, str(body.get("id") or "original"))
-
-
-@app.delete("/api/rvc_models/{model_id}/{mid}")
-async def rvc_models_delete(model_id: str, mid: str):
-    return _rvc_imports_call(rvc_imports.delete, model_id, mid)
-
-
-rvc_imports.remove_titan_leftovers(audio_processor.MODELS_ROOT)
+_remove_titan_leftovers()
 
 
 @app.get("/api/storage")

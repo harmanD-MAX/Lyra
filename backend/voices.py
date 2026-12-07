@@ -111,8 +111,7 @@ def delete_voice(voice_id: str) -> bool:
 def resolve_model(model_name: str, builtin: dict) -> dict:
     """Return a model-info dict for a built-in singer or a personal voice."""
     if model_name in builtin:
-        import rvc_imports
-        return rvc_imports.override(builtin[model_name])     # an imported RVC model, when one is chosen
+        return builtin[model_name]
     meta = read_meta(model_name)
     if meta:
         return {

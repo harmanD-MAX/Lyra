@@ -434,18 +434,7 @@ def _render(source: str, out_name: str, job_dir: str, p: "JobParams", model_info
         protect=p.protect, style_strength=p.style_strength, pitch_options=opts,
         output_name=out_name, progress_cb=progress,
     )
-    try:
-        r = audio_processor.convert_voice(**kw)
-    except Exception as e_rvc:
-        original = audio_processor.AVAILABLE_MODELS.get(p.model_name)
-        if not (model_info or {}).get("rvc_import") or not original:
-            raise
-        # the imported model failed: sing with the singer's original RVC model instead of failing the song
-        logger.warning(f"Imported RVC model failed ({e_rvc}); using the original RVC model")
-        if progress:
-            progress(74, "The imported model failed for this song; using the original RVC model...")
-        audio_processor.unload_vc_cache()
-        r = audio_processor.convert_voice(**kw, info_override=original)
+    r = audio_processor.convert_voice(**kw)
     return {"path": r["path"], "f0": r["f0"], "fps": r["fps"], "engine": "rvc" if r["engine"] == "rvc" else r["engine"]}
 
 def _note_name(midi: float) -> str:

@@ -17,7 +17,6 @@ import ReelStudio from './ReelStudio';
 import DownloadHelper, { useHelperStatus } from './DownloadHelper';
 import ClassicSpectrum from './ClassicSpectrum';
 import SeedVCTrainer, { useSeedvcVoice } from './SeedVCTrainer';
-import RvcModels from './RvcModels';
 import { decodeTrack, createAnalyser } from './audio/spectrum';
 
 const GOLD = '#635bff';
@@ -217,17 +216,6 @@ export default function StudioView({
   const [creationCategory, setCreationCategory] = useState(mode === 'record' || mode === 'my_voice' ? 'sang_by_me' : 'cover');
   // Chosen neural engine for conversion: 'rvc' | 'seedvc'
   const [selectedEngine, setSelectedEngine] = useState('rvc');
-  // ready-made RVC models imported for this singer (rvc_imports.py): which one is in use
-  const [showRvcModels, setShowRvcModels] = useState(false);
-  const [rvcModels, setRvcModels] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    setRvcModels(null);
-    if (!selectedModel || selectedModel === 'raw') return undefined;
-    fetch(`/api/rvc_models/${selectedModel}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (alive) setRvcModels(d); }).catch(() => {});
-    return () => { alive = false; };
-  }, [selectedModel, showRvcModels]);
-  const rvcImport = rvcModels && rvcModels.active !== 'original' ? rvcModels.models.find((m) => m.id === rvcModels.active) : null;
   // Is Seed-VC really ready for the chosen singer? Checked again every 20 s until it is
   // (it may still be installing in the background on Kaggle).
   const [engineInfo, setEngineInfo] = useState(null);
@@ -2312,7 +2300,7 @@ export default function StudioView({
                         <span className="eyebrow text-white/45"><span className="text-[#635bff]">03</span> Engine & pitch</span>
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
                           {[
-                            { id: 'rvc', name: 'RVC v2', sub: rvcImport ? `Model: ${rvcImport.name}` : 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
+                            { id: 'rvc', name: 'RVC v2', sub: 'Tight pitch · 48 kHz', icon: Zap, color: GOLD },
                             { id: 'seedvc', name: 'Seed-VC', sub: 'Clear lyrics · 44.1 kHz', icon: Waves, color: TEAL },
                           ].map((en) => {
                             const blocked = (en.id === 'seedvc' && selectedModel !== 'raw' && seedvcState !== 'ready' && seedvcState !== 'unknown')
@@ -2345,11 +2333,6 @@ export default function StudioView({
                             );
                           })}
                         </div>
-                        {rvcModels && (
-                          <button type="button" onClick={() => setShowRvcModels(true)} className="mt-1.5 block text-[11px] text-white/45 hover:text-[#635bff] underline text-left">
-                            RVC model: {rvcImport ? rvcImport.name : 'original'} · try a ready-made model
-                          </button>
-                        )}
                         {engineInfo?.seedvc_installed && selectedModel !== 'raw' && seedvcState === 'ready' && !seedvcTraining?.running && (
                           <button type="button" onClick={() => setShowSeedvcTrainer(true)} className="mt-1.5 text-[11px] text-white/45 hover:text-[#00a99a] underline">
                             {seedvcTraining?.trained ? 'Seed-VC trained on this voice · train again' : 'Train Seed-VC on this voice for a closer likeness'}
@@ -2407,8 +2390,6 @@ export default function StudioView({
         isPersonal={isPersonal}
         onDeleted={() => { setShowSeedvcTrainer(false); setSelectedModel('arijit_singh'); onVoicesChanged?.(); }}
       />
-
-      <RvcModels open={showRvcModels} onClose={() => setShowRvcModels(false)} modelId={selectedModel} singerName={voiceName} />
 
       {/* Save-to-cloud confirmation */}
       {showCloudModal && (
