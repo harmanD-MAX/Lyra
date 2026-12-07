@@ -78,9 +78,18 @@ function TitanPanel({ modelId, name, clips }) {
           When it's done, RVC sings with it automatically. {(t?.gpu_count || 0) > 1 ? 'Trains on both GPUs.' : 'Trains on the GPU.'} Progress is saved every 500 steps.
         </p>
       </div>
-      {st.installed && !st.running && (
+      {st.installed && (
         <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" /> TITAN model is trained and in use. Pick <b>RVC v2</b> on the song page.
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          {st.using_step
+            ? <span>Using the model from <b>step {st.using_step}</b>{st.total_steps ? ` of ${st.total_steps}` : ''}. {st.running ? 'Training continues; the final model replaces it when done.' : 'Press Continue any time to train it further.'}</span>
+            : <span>TITAN model is trained and in use. Pick <b>RVC · TITAN</b> on the song page.</span>}
+        </div>
+      )}
+      {st.saved_step > 0 && st.state !== 'done' && st.saved_step !== st.using_step && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => call('use_now')} className="btn btn-secondary btn-sm"><CheckCircle2 /> Use step {st.saved_step} now</button>
+          <span className="text-[11px] text-white/50">Try the model saved so far. {st.running ? 'Stop training before converting songs (they share the GPUs).' : ''}</span>
         </div>
       )}
       {st.running ? (

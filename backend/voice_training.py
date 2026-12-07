@@ -518,6 +518,19 @@ def export_checkpoint(net_g, cfg: dict, path: str, name: str) -> str:
     return path
 
 
+def export_from_state(state_path: str, sample_rate: int, path: str, name: str) -> int:
+    """Turn a saved training state (see train(ckpt_path=...)) into a usable model. Returns its step."""
+    import torch
+    state = torch.load(state_path, map_location="cpu")
+    cfg = _load_config(sample_rate)
+
+    class _G:  # export_checkpoint only needs state_dict()
+        def state_dict(self):
+            return state["g"]
+    export_checkpoint(_G(), cfg, path, name)
+    return int(state.get("step", 0))
+
+
 def build_index(items: List[dict], path: str) -> Optional[str]:
     """FAISS IVF retrieval index over the user's HuBERT features (50 fps)."""
     import faiss

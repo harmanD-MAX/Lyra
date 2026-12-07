@@ -888,6 +888,16 @@ async def titan_train(model_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
+@app.post("/api/titan/{model_id}/use_now")
+async def titan_use_now(model_id: str):
+    try:
+        return await asyncio.get_running_loop().run_in_executor(None, titan_rvc.use_now, model_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 @app.post("/api/titan/{model_id}/stop")
 async def titan_stop(model_id: str):
     try:

@@ -159,6 +159,10 @@ def _work(model_id: str, preset: str):
             progress=lambda p: _set(info, progress=round(3 + 9 * p, 1)) if int(p * 100) % 5 == 0 else None)
         del slices
         audio_processor.clear_memory()
+        try:
+            voice_training.build_index(items, os.path.join(titan_dir(info), "model.index.early"))
+        except Exception as e_ix:
+            _log(info, f"Early index skipped: {e_ix}")
 
         last = {"t": 0.0}
 
@@ -186,6 +190,11 @@ def _work(model_id: str, preset: str):
         voice_training.export_checkpoint(net_g, cfg, os.path.join(d, "model.pth"), f"{info['name']} (TITAN)")
         voice_training.build_index(items, os.path.join(d, "model.index"))
         pretrain = getattr(net_g, "pretrain", None)
+        _set(info, using_step=None)
+        try:
+            os.remove(os.path.join(d, "model.index.early"))
+        except Exception:
+            pass
         _log(info, f"Done ({'TITAN' if pretrain == 'titan' else 'RVC v2'} pretrain)")
         del net_g, items
         try:
@@ -227,6 +236,41 @@ def start(model_id: str, preset: str = "standard", restart: bool = False) -> dic
     _JOB.update(voice=model_id, stop=False)
     _set(info, state="preparing", message="Starting...", progress=0, error=None)
     threading.Thread(target=_work, args=(model_id, preset if preset in PRESETS else "standard"), daemon=True).start()
+    return status(model_id)
+
+
+def use_now(model_id: str) -> dict:
+    """
+    Make a usable model from the last saved training step (every 500 steps), without waiting for
+    the end. Training (if running) carries on; when it finishes, the final model replaces this one.
+    """
+    import shutil
+    import audio_processor
+    import voice_training
+    info = _info(model_id)
+    if not os.path.exists(_ckpt(info)):
+        raise RuntimeError("No saved training step yet (the first one is saved at step 500).")
+    d = titan_dir(info)
+    tmp = os.path.join(d, "model.pth.tmp")
+    step = voice_training.export_from_state(_ckpt(info), SAMPLE_RATE, tmp, f"{info['name']} (TITAN step)")
+    idx = os.path.join(d, "model.index")
+    if not os.path.exists(idx):
+        early = idx + ".early"
+        orig = audio_processor.AVAILABLE_MODELS.get(model_id)
+        if os.path.exists(early):
+            shutil.copy(early, idx)
+        elif orig and os.path.exists(os.path.join(orig["dir"], orig["index"])):
+            shutil.copy(os.path.join(orig["dir"], orig["index"]), idx)    # same feature space (HuBERT v2)
+        else:
+            os.remove(tmp)
+            raise RuntimeError("No index to pair with the model yet.")
+    os.replace(tmp, os.path.join(d, "model.pth"))
+    try:
+        audio_processor.unload_vc_cache()       # the next render loads the new file
+    except Exception:
+        pass
+    _log(info, f"Using the model from step {step}")
+    _set(info, using_step=step)
     return status(model_id)
 
 
