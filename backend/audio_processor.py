@@ -27,7 +27,7 @@ AVAILABLE_MODELS = {
     "arijit_singh": {
         "id": "arijit_singh",
         "singing_style": "arijit_singh",
-        "default_index_rate": 0.28,
+        "default_index_rate": 0.20,
         "name": "Arijit Singh",
         "tagline": "Soulful & Emotional • Deep Chest Warmth",
         "dir": os.path.join(MODELS_ROOT, "arijit_singh"),
@@ -39,7 +39,7 @@ AVAILABLE_MODELS = {
     "sonu_nigam": {
         "id": "sonu_nigam",
         "singing_style": "sonu_nigam",
-        "default_index_rate": 0.28,
+        "default_index_rate": 0.20,
         "name": "Sonu Nigam",
         "tagline": "Golden Era Legend • Crystal Clear High Pitch & Classical Sur",
         "dir": os.path.join(MODELS_ROOT, "sonu_nigam"),
@@ -51,7 +51,7 @@ AVAILABLE_MODELS = {
     "kk": {
         "id": "kk",
         "singing_style": "kk",
-        "default_index_rate": 0.28,
+        "default_index_rate": 0.20,
         "name": "KK",
         "tagline": "Passionate Rock & Soul • High Belt Power & Emotional Depth",
         "dir": os.path.join(MODELS_ROOT, "kk"),

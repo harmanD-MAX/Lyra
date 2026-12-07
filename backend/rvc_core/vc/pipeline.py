@@ -446,7 +446,7 @@ class Pipeline(object):
                     logger.warning(f"Pitch correction exception (using raw pitch): {e_pitch}", exc_info=True)
 
             # Held notes keep the original singer's vibrato (cleanup and tuning shrink it)
-            if (pitch_options or {}).get("keep_vibrato", True):
+            if pitch_options and pitch_options.get("keep_vibrato", True):
                 try:
                     import melody
                     pitchf = melody.restore_vibrato(pitchf, sung_f0, fps=self.sr / self.window,

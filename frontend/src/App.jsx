@@ -307,10 +307,11 @@ export default function App() {
     if (options.vintage) formData.append('vintage', options.vintage);
     if (options.bothEngines) formData.append('both_engines', options.bothEngines);
     if (options.expression !== undefined) formData.append('expression', options.expression ? 'true' : 'false');
+    if (options.plain) formData.append('plain', 'true');
     formData.append('pitch_shift', 0);
-    formData.append('style_strength', 1.0);
+    formData.append('style_strength', 0.0);           // keep the original singer's delivery
     formData.append('f0_method', 'rmvpe');
-    formData.append('protect', 0.33);              // shields consonants & breaths
+    formData.append('protect', 0.25);              // keeps more real consonants & breaths
     formData.append('vocal_gain_db', 0.0);
     formData.append('inst_gain_db', -4.0);
     formData.append('reverb_amount', 0.0);

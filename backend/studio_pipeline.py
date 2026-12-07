@@ -52,8 +52,9 @@ class JobParams:
     pitch_shift: int = 0
     f0_method: str = "rmvpe"
     index_rate: Optional[float] = None
-    protect: float = 0.33
-    style_strength: float = 1.0
+    protect: float = 0.25          # lower keeps more of the real consonants and breaths
+    style_strength: float = 0.0    # the original singer's delivery is kept; no added "singer style" glides
+    plain: bool = False            # model only: no expression transfer, long-note pass or engine mixing
     has_music: bool = True
     split_backing: bool = True
     dereverb: bool = True
@@ -861,7 +862,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         f0, fps, engine = r["f0"], r["fps"], r["engine"]
 
         # 6a. Long-note mode for Seed-VC: held vowels sung again with more quality steps
-        if engine == "seedvc" and f0 is not None:
+        if engine == "seedvc" and f0 is not None and not p.plain:
             try:
                 ln = _seedvc_long_notes(job_dir, converter_input, lead_out, f0 / (2 ** (p.pitch_shift / 12.0)),
                                         fps, model_info, p, progress)
@@ -873,7 +874,7 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         # 6b. Best engine per line (when both engines are set up)
         best = None
         try:
-            best = _best_engine_per_line(job_dir, p, model_info, engine, converter_input, lead_out, f0, fps,
+            best = None if p.plain else _best_engine_per_line(job_dir, p, model_info, engine, converter_input, lead_out, f0, fps,
                                          pitch_options, key, strength, guide_lead, progress)
             if best:
                 analysis["best_engine"] = best
@@ -884,16 +885,21 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
         lowpass = None
         if old_song and vintage.get("rolloff_hz") and vintage["rolloff_hz"] < 15000:
             lowpass = float(vintage["rolloff_hz"]) + 1500.0
-        if p.expression or lowpass:
+        expr = p.expression and not p.plain
+        if expr or lowpass:
             try:
-                progress(87, "Bringing back the original's soft parts, breaths and consonants...")
-                modern = p.expression and not old_song
+                progress(87, "Bringing back the original's soft parts and breaths...")
+                modern = expr and not old_song
+                cover = p.mode == "convert"
+                # A cover's original consonants belong to another singer: layered over the new voice they
+                # smear words. RVC keeps consonants itself; Seed-VC gets a little help on Hindi aspirates.
+                cons = 0.0 if (cover and engine == "rvc") else 0.4 if cover else 0.6
                 analysis["expression"] = expression.apply(
                     converter_input, lead_out, lead_out,
-                    loudness=0.7 if p.expression else 0.0,
-                    consonants=(0.8 if modern else 0.6) if p.expression else 0.0,
-                    breaths=(0.6 if modern else 0.5) if p.expression else 0.0,
-                    presence=1.0 if modern else 0.0, lowpass_hz=lowpass)
+                    loudness=0.85 if expr else 0.0,
+                    consonants=cons if expr else 0.0,
+                    breaths=0.4 if expr else 0.0,
+                    presence=0.5 if modern else 0.0, lowpass_hz=lowpass)
             except Exception as e_ex:
                 logger.warning(f"Expression transfer skipped: {e_ex}")
     if vintage:

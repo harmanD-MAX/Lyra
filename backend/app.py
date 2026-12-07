@@ -548,7 +548,7 @@ async def start_conversion(
     pitch_shift: int = Form(0),
     f0_method: str = Form("rmvpe"),
     index_rate: Optional[float] = Form(None),
-    protect: float = Form(0.33),
+    protect: float = Form(0.25),
     vocal_gain_db: float = Form(0.0),
     inst_gain_db: float = Form(0.0),
     reverb_amount: float = Form(0.0),
@@ -559,7 +559,7 @@ async def start_conversion(
     has_music: bool = Form(True),
     apply_autotune: bool = Form(True),
     autotune_strength: Optional[float] = Form(None),
-    style_strength: float = Form(1.0),
+    style_strength: float = Form(0.0),
     split_backing: bool = Form(True),
     dereverb: bool = Form(True),
     pitch_mode: str = Form("auto"),
@@ -574,6 +574,7 @@ async def start_conversion(
     vintage: str = Form("auto"),
     both_engines: str = Form("auto"),
     expression: bool = Form(True),
+    plain: bool = Form(False),
 ):
     _require_user(request)
     url = spotify_url or youtube_url
@@ -627,6 +628,7 @@ async def start_conversion(
         vintage=vintage if vintage in ("auto", "on", "off") else "auto",
         both_engines=both_engines if both_engines in ("auto", "on", "off") else "auto",
         expression=bool(expression),
+        plain=bool(plain),
         vocal_gain_db=vocal_gain_db,
         inst_gain_db=inst_gain_db,
         reverb_amount=reverb_amount,

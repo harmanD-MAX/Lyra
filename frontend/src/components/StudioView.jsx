@@ -263,6 +263,8 @@ export default function StudioView({
   // auto-tune: on for your own singing (Vocal Take), off for AI covers, where the original singer
   // is already in tune and snapping the melody flattens slides and emotion
   const [fixPitch, setFixPitch] = useState(creationCategory === 'sang_by_me');
+  // plain conversion: the voice model only, no extras (to compare with the full pipeline)
+  const [plainConversion, setPlainConversion] = useState(false);
   useEffect(() => { setFixPitch(creationCategory === 'sang_by_me'); }, [creationCategory]);
 
   // Active playing audio track: 'master' | 'vocal_arijit' | 'instrumental' | 'vocal_original'
@@ -1141,7 +1143,7 @@ export default function StudioView({
     else if (ingestMethod === 'record') setMode('record');
 
     onStartConversion(ingestMethod, { engine: selectedEngine, fixPitch, // quality helpers always run on their own: old-song restore, best engine per line, expression
-      vintage: 'auto', expression: true, bothEngines: 'auto' });
+      vintage: 'auto', expression: true, bothEngines: 'auto', plain: plainConversion });
   };
 
   // Check if current input method has a valid song selected
@@ -2352,6 +2354,21 @@ export default function StudioView({
                             <span className="block text-[11px] text-white/45">{fixPitch ? 'Melody locked to the detected key' : 'Keep the raw, as-sung pitch'}</span>
                           </span>
                           <span className="switch" data-on={fixPitch} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPlainConversion(!plainConversion)}
+                          className="mt-2 w-full option-card !py-3"
+                          aria-pressed={plainConversion}
+                        >
+                          <span className="w-9 h-9 rounded-xl grid place-items-center shrink-0 bg-white/[0.05] border border-white/10 text-[#00a99a]">
+                            <Sliders className="w-4 h-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-white">Plain conversion</span>
+                            <span className="block text-[11px] text-white/45">{plainConversion ? 'Voice model only, no extras (to compare)' : 'Off: soft-part shaping, polish and engine mixing on'}</span>
+                          </span>
+                          <span className="switch" data-on={plainConversion} />
                         </button>
 
                       </div>
