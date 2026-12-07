@@ -86,6 +86,16 @@ function TitanPanel({ modelId, name, clips }) {
             : <span>TITAN model is trained and in use. Pick <b>RVC · TITAN</b> on the song page.</span>}
         </div>
       )}
+      {st.installed && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-white/55">Compare:</span>
+          {[[true, 'TITAN model'], [false, 'Original RVC model']].map(([on, label]) => (
+            <button key={label} type="button" onClick={() => call('enable', { on })}
+              className={`h-8 px-3 rounded-full text-xs font-semibold border transition cursor-pointer ${st.enabled === on ? 'bg-[#0a2540] border-[#0a2540]' : 'bg-[#ffffff] border-[#0a2540]/10 text-white/70'}`}
+              style={st.enabled === on ? { color: '#ffffff' } : undefined}>{label}</button>
+          ))}
+        </div>
+      )}
       {st.saved_step > 0 && st.state !== 'done' && st.saved_step !== st.using_step && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => call('use_now')} className="btn btn-secondary btn-sm"><CheckCircle2 /> Use step {st.saved_step} now</button>
@@ -130,6 +140,12 @@ function TitanPanel({ modelId, name, clips }) {
         </div>
       ) : (
         <p className="text-[11px] text-white/55">Add songs above first: TITAN trains on the same clean clips.</p>
+      )}
+      {st.state !== 'error' && st.log_tail?.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setShowLog((v) => !v)} className="text-[11px] text-white/50 underline">{showLog ? 'Hide' : 'Show'} training log</button>
+          {showLog && <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap text-[10px] font-mono bg-[#ffffff] rounded-lg p-2 text-[#0a2540]/80">{st.log_tail.join('\n')}</pre>}
+        </div>
       )}
       {err && <p className="text-xs text-rose-600">{err}</p>}
     </div>

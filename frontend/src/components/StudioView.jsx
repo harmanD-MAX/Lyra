@@ -218,7 +218,7 @@ export default function StudioView({
   const [selectedEngine, setSelectedEngine] = useState('rvc');
   // a TITAN RVC model trained for this singer: RVC becomes the main engine (status polled like Seed-VC's)
   const [titan] = useTitan(selectedModel, selectedModel && selectedModel !== 'raw', 10000);
-  const titanReady = !!titan?.installed;
+  const titanReady = !!titan?.installed && titan?.enabled !== false;
   useEffect(() => { if (titanReady) setSelectedEngine('rvc'); }, [titanReady, selectedModel]);
   // Is Seed-VC really ready for the chosen singer? Checked again every 20 s until it is
   // (it may still be installing in the background on Kaggle).

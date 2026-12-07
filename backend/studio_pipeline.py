@@ -639,6 +639,19 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
     if p.both_engines == "auto" and not _has_gpu():
         return {"skipped": "no GPU (turn it on to run it on the CPU)"}
     label = engines.ENGINE_LABELS.get(alt, alt)
+    if engine == "rvc":
+        # RVC leads: only sing the song again with Seed-VC when some RVC lines clearly failed
+        # (well off the melody or words missing); otherwise the whole extra render is wasted time.
+        spans0 = _phrases(converter_input)
+        if not spans0:
+            return None
+        main_p0, mfps0 = _pitch_track(lead_out)
+        failed = 0
+        for a, b in spans0:
+            pm, vm = _line_pitch(main_f0, fps, main_p0, mfps0, a, b)
+            failed += int(pm < SEEDVC_FAIL_PITCH or vm < SEEDVC_FAIL_VOICING)
+        if failed == 0:
+            return {"alt_engine": alt, "lines": len(spans0), "from_alt": 0, "skipped": "every RVC line is fine"}
     progress(79, f"Singing the song with {label} too, to keep the best engine for every line...")
     r_alt = _render(converter_input, "converted_vocals_alt.wav", job_dir, p, model_info, alt,
                     pitch_options, key, strength, guide_lead)
@@ -668,11 +681,9 @@ def _best_engine_per_line(job_dir: str, p: "JobParams", model_info: dict, engine
         pm, vm = _line_pitch(main_f0, fps, main_p, mfps, a, b)
         pa, va = _line_pitch(r_alt.get("f0"), r_alt.get("fps", fps), alt_p, afps, a, b)
         sm, sa = 0.6 * pm + 0.4 * vm, 0.6 * pa + 0.4 * va
-        if engine == "seedvc":
-            failed = pm < SEEDVC_FAIL_PITCH or vm < SEEDVC_FAIL_VOICING
-            use_alt = failed and sa > sm + SEEDVC_SWITCH_MARGIN
-        else:
-            use_alt = sa > sm + SWITCH_MARGIN
+        # either way round, the leading engine keeps every line unless that line clearly failed
+        failed = pm < SEEDVC_FAIL_PITCH or vm < SEEDVC_FAIL_VOICING
+        use_alt = failed and sa > sm + SEEDVC_SWITCH_MARGIN
         if use_alt:
             patch = alt_audio[int(a * asr): int(b * asr)]
             ref = main_audio[int(a * msr): int(b * msr)]

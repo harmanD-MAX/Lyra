@@ -113,7 +113,8 @@ def resolve_model(model_name: str, builtin: dict) -> dict:
     if model_name in builtin:
         info = builtin[model_name]
         titan = os.path.join(info["dir"], "rvc_titan")
-        if os.path.exists(os.path.join(titan, "model.pth")) and os.path.exists(os.path.join(titan, "model.index")):
+        if (os.path.exists(os.path.join(titan, "model.pth")) and os.path.exists(os.path.join(titan, "model.index"))
+                and not os.path.exists(os.path.join(titan, ".off"))):
             # a TITAN RVC model trained on this singer's clean clips replaces the downloaded one
             info = dict(info, pth=os.path.join("rvc_titan", "model.pth"), index=os.path.join("rvc_titan", "model.index"),
                         default_index_rate=0.5, rvc_titan=True, tagline=info.get("tagline", ""))

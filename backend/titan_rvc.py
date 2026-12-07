@@ -125,7 +125,8 @@ def status(model_id: str) -> dict:
         "clips": len(clips),
         "saved_step": saved,
         "gpu_count": _gpus(),
-        "log_tail": _log_tail(info) if st.get("state") in ("error", "stopped") or running else [],
+        "enabled": not os.path.exists(os.path.join(titan_dir(info), ".off")),
+        "log_tail": _log_tail(info),
     }
 
 
@@ -271,6 +272,24 @@ def use_now(model_id: str) -> dict:
         pass
     _log(info, f"Using the model from step {step}")
     _set(info, using_step=step)
+    return status(model_id)
+
+
+def set_enabled(model_id: str, on: bool) -> dict:
+    """Switch between the TITAN model and the voice's original RVC model (to compare them)."""
+    import audio_processor
+    info = _info(model_id)
+    flag = os.path.join(titan_dir(info), ".off")
+    if on:
+        if os.path.exists(flag):
+            os.remove(flag)
+    else:
+        open(flag, "w").close()
+    try:
+        audio_processor.unload_vc_cache()
+    except Exception:
+        pass
+    _log(info, "TITAN model switched " + ("on" if on else "off (original RVC model)"))
     return status(model_id)
 
 

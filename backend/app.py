@@ -898,6 +898,15 @@ async def titan_use_now(model_id: str):
         raise HTTPException(status_code=409, detail=str(e))
 
 
+@app.post("/api/titan/{model_id}/enable")
+async def titan_enable(model_id: str, request: Request):
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    try:
+        return titan_rvc.set_enabled(model_id, bool(body.get("on", True)))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Unknown voice")
+
+
 @app.post("/api/titan/{model_id}/stop")
 async def titan_stop(model_id: str):
     try:
