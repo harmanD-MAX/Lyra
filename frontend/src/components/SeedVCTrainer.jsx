@@ -86,6 +86,11 @@ function TitanPanel({ modelId, name, clips }) {
             : <span>TITAN model is trained and in use. Pick <b>RVC · TITAN</b> on the song page.</span>}
         </div>
       )}
+      {st.pretrain && (
+        <p className={`text-[11px] ${st.pretrain === 'titan' ? 'text-emerald-700' : 'text-amber-700'}`}>
+          {st.pretrain === 'titan' ? 'Started from the TITAN model.' : 'TITAN could not be loaded, so this trained from the normal RVC v2 model (less smooth). Check the log.'}
+        </p>
+      )}
       {st.installed && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] text-white/55">Compare:</span>

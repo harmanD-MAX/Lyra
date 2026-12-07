@@ -454,6 +454,7 @@ def train(items: List[dict], steps: int = 2000, batch_size: Optional[int] = None
             info = {
                 "step": step, "loss_mel": float(loss_mel.detach()), "loss_g": float(loss_g.detach()), "loss_d": float(loss_d.detach()),
                 "elapsed": time.time() - started, "steps_this_run": step - first_step + 1,
+                "pretrain": getattr(net_g, "pretrain", None), "resumed_from": first_step - 1,
             }
             progress(step / steps, info)
         if save_every and step % save_every == 0 and step < steps:

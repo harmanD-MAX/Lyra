@@ -168,6 +168,16 @@ def _work(model_id: str, preset: str):
         last = {"t": 0.0}
 
         def on_progress(p, inf):
+            if not last.get("told"):
+                last["told"] = True
+                pre = inf.get("pretrain")
+                _log(info, "Starting model: " + ("TITAN" if pre == "titan" else "RVC v2 (TITAN could not be loaded)"
+                                                 if pre == "rvc" else "none") +
+                     (f", continuing from step {inf['resumed_from']}" if inf.get("resumed_from") else ""))
+                _set(info, pretrain=pre)
+            if inf["step"] % 500 == 0 and last.get("logged") != inf["step"]:
+                last["logged"] = inf["step"]
+                _log(info, f"step {inf['step']}/{steps}, mel loss {inf['loss_mel']:.2f}")
             now = time.time()
             if now - last["t"] < 5 and inf["step"] != steps:
                 return
@@ -178,8 +188,6 @@ def _work(model_id: str, preset: str):
             _set(info, state="training", progress=round(12 + 85 * p, 1), step=inf["step"],
                  saved_step=(inf["step"] // SAVE_EVERY) * SAVE_EVERY, eta_seconds=int(left),
                  message=f"Training step {inf['step']}/{steps}{' on both GPUs' if gpus > 1 else ''} · about {_fmt(left)} left")
-            if inf["step"] % 500 == 0:
-                _log(info, f"step {inf['step']}/{steps}, mel loss {inf['loss_mel']:.2f}")
 
         _set(info, state="training", message="Starting training (downloading TITAN the first time)...", progress=12)
         net_g, cfg = voice_training.train(
