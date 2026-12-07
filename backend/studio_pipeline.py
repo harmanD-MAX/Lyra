@@ -128,6 +128,9 @@ def download_link(kind: str, url: str, work_dir: str, progress: Callable) -> dic
             "uploader": meta.get("artist") or m.get("uploader") or ""}
 
 
+MAX_SONG_SECONDS = 15 * 60
+
+
 def ingest_reel(url: Optional[str], job_dir: str, progress: Callable, upload_path: Optional[str] = None) -> dict:
     """
     An Instagram reel (or any video link): download it once into a Reel Studio project tied to
@@ -749,6 +752,14 @@ def run(job_dir: str, p: JobParams, progress: Callable[[int, str], None]) -> dic
     else:
         src = ingest(p.source_type, p.file_path, p.url, job_dir, "input_audio", progress)
     meta = {k: src.get(k, "") for k in ("title", "thumbnail", "duration", "uploader", "reel_id")}
+    # very long audio (hour-long videos, compilations) runs the server out of memory in separation
+    try:
+        secs = sf.info(src["audio_path"]).duration
+    except Exception:
+        secs = 0
+    if secs > MAX_SONG_SECONDS:
+        raise RuntimeError(f"This audio is {secs / 60:.0f} minutes long. ReCover handles songs up to "
+                           f"{MAX_SONG_SECONDS // 60} minutes; use a single song, not a long video or compilation.")
 
     # 0. Old song mode: detect an old recording and put it back at standard tuning
     vintage = None
